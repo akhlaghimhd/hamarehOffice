@@ -41,6 +41,7 @@
 | **تکنولوژی و قوانین پیاده‌سازی** | `Documents/13-Technology-Stack-and-Architecture.md` |
 | **گزارش پیشرفت محیط توسعه** | `Project/Development-Progress.md` |
 | **ممیزی نصب کامپوننت‌های shadcn-vue** | `Project/Shadcn-Components-Audit.md` |
+| **فارسی‌سازی، RTL و تاریخ شمسی** | `Project/Persian-Localization-and-Jalali.md` |
 
 ---
 
@@ -62,6 +63,7 @@
 - Setup اولیه Laravel + Inertia + Vue + shadcn-vue در محیط محلی راه‌اندازی شده و صفحه اصلی نمایش داده می‌شود.
 - جزئیات رفع مشکلات راه‌اندازی و کارهای باقی‌مانده در `Project/Development-Progress.md` ثبت شده است.
 - ممیزی اولیه کامپوننت‌های shadcn-vue در `Project/Shadcn-Components-Audit.md` ثبت شده؛ نصب همهٔ کامپوننت‌ها هنوز تکمیل/تأیید نشده است.
+- زیرساخت اولیه فارسی‌سازی و RTL و قالب‌بندی تاریخ شمسی در شاخه کاری `feature/persian-rtl-jalali` ثبت شده است؛ تقویم انتخاب تاریخ شمسی هنوز نیازمند پیاده‌سازی و تست دوطرفه است.
 
 ---
 
