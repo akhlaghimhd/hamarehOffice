@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3'
+import { ref } from 'vue'
 import logo from '../../../images/branding/logo-horizontal.png'
 const form = useForm({ email: '', password: '', remember: false })
+const showPassword = ref(false)
 const submit = () => form.post('/login')
 </script>
 <template>
@@ -36,7 +38,13 @@ const submit = () => form.post('/login')
                 <label for="password" class="block text-sm font-semibold text-slate-700">رمز عبور</label>
                 <a href="/forgot-password" class="text-xs font-semibold text-purple-700 hover:text-purple-900">رمز عبور را فراموش کرده‌اید؟</a>
               </div>
-              <input id="password" v-model="form.password" type="password" autocomplete="current-password" placeholder="رمز عبور خود را وارد کنید" class="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-purple-500 focus:bg-white focus:ring-4 focus:ring-purple-500/10" />
+              <div class="relative">
+                <input id="password" v-model="form.password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="رمز عبور خود را وارد کنید" class="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 pl-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-purple-500 focus:bg-white focus:ring-4 focus:ring-purple-500/10" />
+                <button type="button" :aria-label="showPassword ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'" :aria-pressed="showPassword" @click="showPassword = !showPassword" class="absolute inset-y-0 left-0 flex w-12 items-center justify-center rounded-l-xl text-slate-400 transition hover:text-purple-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-purple-500">
+                  <svg v-if="!showPassword" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                  <svg v-else xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.3 0 9.5 6 9.5 6a15 15 0 0 1-3 3.6M6.2 6.2C3.8 7.7 2.5 12 2.5 12s3.2 6 9.5 6c1 0 1.9-.2 2.7-.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+              </div>
               <p v-if="form.errors.password" class="mt-2 text-xs font-medium text-red-600">{{ form.errors.password }}</p>
             </div>
             <label class="flex cursor-pointer items-center gap-2.5 text-sm text-slate-600"><input v-model="form.remember" type="checkbox" class="size-4 rounded border-slate-300 accent-purple-700" />مرا به خاطر بسپار</label>

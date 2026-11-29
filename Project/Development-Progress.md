@@ -178,3 +178,12 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 - پیکربندی ایمیل: مقدار پیش‌فرض MAIL_MAILER=log در محیط توسعه باعث می‌شود لینک بازیابی در لاگ Laravel نوشته شود؛ برای ارسال واقعی به صندوق ایمیل باید SMTP تنظیم شود.
 - حساب تست: seeder فعلی پروژه حساب test@example.com را با رمز factory پیش‌فرض password می‌سازد؛ فقط برای محیط توسعه محلی و تست است، نه محیط عملیاتی.
 - تست باقی‌مانده: اجرای migrationها در Docker، بررسی build و تست end-to-end ارسال/استفاده از لینک بازیابی در محیط محلی.
+
+
+## اصلاح ورود و حساب آزمایشی (۲۹ نوامبر ۲۰۲۶)
+
+- کنترل نمایش/پنهان‌سازی رمز عبور به فرم ورود اضافه شد.
+- ایمیل ورود و درخواست بازیابی پیش از جست‌وجو trim و lowercase می‌شود.
+- Seeder مستقل `LocalTestUserSeeder` برای ساخت/به‌روزرسانی حساب آزمایشی اضافه شد؛ در صورت وجود حساب soft-deleted آن را restore می‌کند و فقط در محیط‌های local/testing اجرا می‌شود.
+- اجرای حساب تست با `php artisan db:seed --class=LocalTestUserSeeder` انجام می‌شود؛ ایمیل `test@example.com` و رمز `Test1234!`.
+- اجرای Seeder در محیط production عمداً مسدود است.

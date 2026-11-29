@@ -26,7 +26,7 @@ class AuthenticatedSessionController extends Controller
         ]);
 
         if (! Auth::attempt([
-            'email' => $credentials['email'],
+            'email' => mb_strtolower(trim($credentials['email'])),
             'password' => $credentials['password'],
             'status' => 'active',
         ], $request->boolean('remember'))) {
