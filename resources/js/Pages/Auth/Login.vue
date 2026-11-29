@@ -6,12 +6,13 @@ const submit = () => form.post('/login')
 </script>
 
 <template>
-  <Head title="ورود به سامانه" />
+  <Head title="ورود به هماره‌یار" />
   <main class="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
     <section class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
       <header class="mb-8 text-center">
         <div class="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary text-xl font-bold text-primary-foreground">هـ</div>
-        <h1 class="text-2xl font-bold text-slate-900">همراه آفیس</h1>
+        <h1 class="text-2xl font-bold text-slate-900">هماره‌یار</h1>
+        <p class="mt-2 text-sm text-slate-500">سامانه یکپارچه مدیریت و عملیات سازمانی</p>
         <p class="mt-2 text-sm text-slate-500">برای ورود به فضای کاری، اطلاعات حساب خود را وارد کنید.</p>
       </header>
       <form class="space-y-5" @submit.prevent="submit">
@@ -36,7 +37,7 @@ const submit = () => form.post('/login')
           {{ form.processing ? 'در حال ورود...' : 'ورود به سامانه' }}
         </button>
       </form>
-      <p class="mt-8 text-center text-xs text-slate-400">همراه آفیس · فضای یکپارچه مدیریت کسب‌وکار</p>
+      <p class="mt-8 text-center text-xs text-slate-400">هماره‌یار · محصولی از شرکت هماره</p>
     </section>
   </main>
 </template>
