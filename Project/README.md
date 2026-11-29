@@ -1,0 +1,62 @@
+# Project – فضای کاری اجرایی hamarehOffice
+
+این پوشه مخصوص **اجرا، هماهنگی و پیشرفت عملی پروژه** است.
+
+---
+
+## خلاصه قوانین و تصمیم‌های قفل‌شده (برای مرجع سریع)
+
+### تکنولوژی نهایی
+- **Backend:** Laravel 11
+- **Frontend:** Inertia.js + Vue 3 + TypeScript + Tailwind CSS + **shadcn-vue**
+- **Database:** MySQL (Single Database + `agency_id`)
+- **Primary Key:** UUID
+- **معماری:** Modular Monolith
+- **نسخه موبایل:** Mobile-First + حس اپلیکیشن
+
+### اصول مهم
+- تمام کارها از طریق **گیت** پیش می‌رود.
+- من فایل‌ها را آماده و در مخزن commit می‌کنم.
+- تو با دستورهایی که می‌دهم پروژه را روی لوکال دریافت و اجرا می‌کنی.
+- بازخورد می‌دهی و با هم جلو می‌رویم.
+- هیچ تغییر بزرگی بدون ثبت در اسناد و گیت انجام نمی‌شود.
+
+### اسناد اصلی مرجع
+| سند | مسیر |
+|------|------|
+| معرفی پروژه و اولویت‌ها | `Documents/01-Project-Introduction.md` |
+| کاربران و دسترسی‌ها | `Documents/02-Module-Users-Access.md` |
+| کاتالوگ مجوزها | `Documents/03-Permissions-Catalog.md` |
+| تسک و گردش‌کار | `Documents/04-Module-Tasks-Workflow.md` |
+| استخر تسک‌های سیستمی | `Documents/05-System-Tasks-Pool.md` |
+| محصولات، تولید، انبار، سفارشات | `Documents/06-*.md` |
+| مالی | `Documents/07-Module-Finance.md` |
+| نمایندگی‌ها | `Documents/08-Module-Agencies.md` |
+| بازاریابی | `Documents/09-Module-Marketing.md` |
+| مدیریت اسناد | `Documents/10-Module-Documents.md` |
+| قوانین دیتابیس | `Documents/11-Database-and-Data-Rules.md` |
+| قوانین کدنویسی و معماری | `Documents/12-Coding-and-Architecture-Rules.md` |
+| **تکنولوژی و قوانین پیاده‌سازی** | `Documents/13-Technology-Stack-and-Architecture.md` |
+
+---
+
+## نحوه همکاری (اجباری)
+
+1. من تغییرات را در گیت آماده و commit می‌کنم.
+2. به تو دستور مناسب `git pull` (یا clone) می‌دهم.
+3. تو پروژه را روی لوکال اجرا می‌کنی و بازخورد می‌دهی.
+4. بر اساس بازخورد ادامه می‌دهیم.
+
+**همیشه با گیت پیش می‌رویم.**
+
+---
+
+## وضعیت فعلی پروژه
+
+- تمام اسناد معماری ماژول‌ها نوشته شده.
+- استک تکنولوژی قفل شده.
+- آماده شروع Setup اولیه پروژه (نصب لاراول + Inertia + Vue + shadcn-vue).
+
+---
+
+برای شروع کار اجرایی، از اینجا جلو می‌رویم.
