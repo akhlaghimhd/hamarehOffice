@@ -1,74 +1,45 @@
 # بررسی نصب کامپوننت‌های shadcn-vue
 
 **تاریخ بررسی:** ۲۹ نوامبر ۲۰۲۶  
-**مبنای بررسی:** فهرست محلی فایل‌ها و وابستگی‌های ارائه‌شده در خروجی ترمینال؛ مقایسه با فهرست رسمی shadcn-vue.
+**وضعیت:** ممیزی اولیه؛ نصب کامل و build محلی تأیید نشده است.
 
-## نتیجه
+## نکتهٔ اصلاحی مهم
 
-در خروجی محلی، ۵۸ پوشهٔ کامپوننت در مسیر `resources/js/components/ui` مشاهده شد. فهرست رسمی فعلی ۷۲ کامپوننت دارد. بنابراین بر اساس خروجی موجود، ۱۴ کامپوننت در پروژه دیده نمی‌شوند.
+دستور نصب قبلی که از `shadcn-vue@latest` برای افزودن مواردی مانند `attachment` استفاده می‌کرد، برای پروژهٔ فعلی مناسب نیست. پروژه از Tailwind CSS 3.4.19 استفاده می‌کند و خطای CLI نشان داده که آیتم `attachment` فقط در رجیستری `new-york-v4` موجود است و نیاز به Tailwind v4 دارد.
 
-> این گزارش بر اساس فهرست فایل‌های ارسالی است، نه بررسی مستقیم working tree سیستم محلی. نصب نهایی و موفقیت build همهٔ کامپوننت‌ها هنوز در محیط محلی تأیید نشده است.
+**Tailwind پروژه را صرفاً برای رفع این خطا به v4 ارتقا ندهید و `components.json` را هم خالی نکنید.** این تغییر نیازمند برنامهٔ جداگانه و بررسی CSS، config و کامپوننت‌های فعلی است.
 
-## کامپوننت‌های مشاهده‌شده در پروژه
+## خروجی فایل‌های محلی که بررسی شده بود
 
-۵۸ دستهٔ موجود در خروجی:
+در خروجی ترمینال ارائه‌شده، ۵۸ پوشه در `resources/js/components/ui` مشاهده شد. این فهرست به‌تنهایی ثابت نمی‌کند که همهٔ ۵۸ مورد از کاتالوگ استاندارد shadcn-vue هستند یا هر کدام build می‌شوند.
+
+فهرست آن خروجی:
 Accordion, Alert Dialog, Alert, Aspect Ratio, Avatar, Badge, Breadcrumb, Button Group, Button, Calendar, Card, Carousel, Chart, Checkbox, Collapsible, Combobox, Command, Context Menu, Dialog, Drawer, Dropdown Menu, Empty, Field, Form, Hover Card, Input Group, Input, Item, Kbd, Label, Menubar, Native Select, Navigation Menu, Number Field, Pagination, Popover, Progress, Radio Group, Range Calendar, Resizable, Scroll Area, Select, Separator, Sheet, Sidebar, Skeleton, Slider, Sonner, Spinner, Stepper, Switch, Table, Tabs, Tags Input, Textarea, Toggle Group, Toggle, Tooltip.
 
-## کامپوننت‌های غایب در خروجی فعلی
+## اصلاح ادعای فهرست «۱۴ کامپوننت غایب»
 
-- Attachment
-- Bubble
-- Code Block
-- Data Table
-- Date Picker
-- Input OTP
-- Marker
-- Message
-- Message Scroller
-- Pin Input
-- Questionnaire
-- Toast
-- Trace
-- Typography
+مواردی مانند Attachment, Bubble, Message, Message Scroller, Marker, Questionnaire و Trace نباید به‌صورت خودکار «کامپوننت‌های استاندارد shadcn-vue که فقط نصب نشده‌اند» تلقی شوند. بعضی از این نام‌ها متعلق به registryهای دیگر، AI UI، نسخهٔ v4 یا کامپوننت‌های سفارشی‌اند. فهرست قبلی ۱۴ مورد، فهرست قابل اتکایی برای اجرای یک دستور نصب دسته‌ای نیست و باید کنار گذاشته شود.
 
-## نکات پیکربندی و سازگاری
+## سازگاری نسخه‌ها
 
-### RTL
+- Tailwind نصب‌شده طبق خروجی قبلی: `3.4.19`.
+- CLI/registry جدید ممکن است آیتم‌های `new-york-v4` را انتخاب کند؛ این آیتم‌ها برای Tailwind v4 هستند.
+- برای ادامهٔ پروژهٔ Tailwind v3 باید از مستندات v3 و نسخهٔ سازگار CLI استفاده شود. مستندات رسمی v3، نسخهٔ `shadcn-vue@1.0.3` را برای پروژه‌های Tailwind v3 معرفی می‌کند.
+- پروژه هم `reka-ui` و هم `radix-vue` را در خروجی وابستگی‌ها نشان داده بود. قبل از حذف یا مهاجرت هر کدام باید importها بررسی شوند.
 
-در `components.json` مقدار `rtl` برابر `false` است. برای رابط فارسی باید RTL بررسی و به‌صورت اصولی فعال شود؛ صرف تغییر این مقدار کافی نیست و لازم است CSS و کامپوننت‌های موجود نیز از نظر جهت بررسی شوند.
+## مسیر امن ادامه
 
-### وابستگی‌های UI
+1. از تغییرات فعلی working tree در Git commit یا backup تهیه شود.
+2. با `npx shadcn-vue@1.0.3 --help` و مستندات نسخهٔ v3، سازگاری CLI در محیط پروژه بررسی شود.
+3. فقط نام‌هایی از کاتالوگ رسمی v3 اضافه شوند که واقعاً در پروژه وجود ندارند؛ از نام‌های AI/registryهای دیگر به‌عنوان component پایه استفاده نشود.
+4. پس از نصب، `git diff` و `npm run build` بررسی شود.
+5. نصب و build هر کامپوننت در محیط محلی ثبت شود.
 
-خروجی وابستگی‌ها هم‌زمان این بسته‌ها را نشان می‌دهد:
-- `reka-ui` و `radix-vue`
-- `@lucide/vue` و `lucide-vue-next`
-
-پیش از حذف هر بسته باید importهای واقعی بررسی شوند. حذف خودکار انجام نشود.
-
-### Tailwind
-
-پروژه از `tailwindcss 3.4.19` استفاده می‌کند. قبل از نصب دسته‌ای کامپوننت‌های رجیستری جدید باید سازگاری نسخهٔ CLI و کلاس‌های تولیدشده با Tailwind 3 بررسی شود. ارتقا به Tailwind 4 نباید ضمنی یا بدون برنامه انجام شود.
-
-## دستور تکمیل کامپوننت‌های غایب
-
-CLI رسمی shadcn-vue گزینهٔ `add --all` دارد. برای جلوگیری از نصب مجدد/تغییر فایل‌های موجود، روش محدودتر این است که فقط موارد غایب اضافه شوند.
-
-پس از commit یا backup تغییرات محلی، در ریشهٔ پروژه اجرا شود:
-
-```bash
-npx shadcn-vue@latest add attachment bubble code-block data-table date-picker input-otp marker message message-scroller pin-input questionnaire toast trace typography
-```
-
-این دستور باید در محیط توسعه پروژه اجرا شود؛ در صورت استفاده از Node روی میزبان، این با قانون Docker پروژه مغایرت دارد و راهکار نهایی باید اجرای CLI در کانتینر Node پروژه باشد. در حال حاضر از اینجا دسترسی مستقیم به working tree محلی ندارم و این دستور را روی دستگاه کاربر اجرا نکرده‌ام.
-
-پس از نصب:
-1. تغییرات فایل‌ها و `package.json` را با `git diff` بررسی کن.
-2. اجرا کن: `npm run build` (یا دستور build موجود در `package.json`).
-3. صفحهٔ برنامه را باز کن و Console/Network را بررسی کن.
-4. نتیجه و هر خطای dependency را به این گزارش اضافه کن.
+در این مرحله هیچ نصب یا تغییر کدی روی working tree محلی کاربر انجام نشده است.
 
 ## منابع
 
-- فهرست رسمی کامپوننت‌ها: https://shadcn-vue.com/docs/components
-- راهنمای CLI و گزینهٔ `add --all`: https://shadcn-vue.com/docs/cli
-- پیکربندی `components.json`: https://shadcn-vue.com/docs/components-json
+- مستندات CLI: https://v3.shadcn-vue.com/docs/cli
+- مستندات components.json نسخهٔ v3: https://v3.shadcn-vue.com/docs/components-json
+- راهنمای v3 و Tailwind: https://v3.shadcn-vue.com/docs/installation
+- تغییرات رسمی و نسخهٔ Radix CLI: https://v3.shadcn-vue.com/docs/changelog
