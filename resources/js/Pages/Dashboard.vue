@@ -16,9 +16,9 @@ const cards = [
 <template>
   <AppLayout>
     <div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div><p class="mb-2 text-sm text-slate-500">نمای کلی سامانه</p><h1 class="text-2xl font-bold text-slate-900 sm:text-3xl">داشبورد</h1>
-        <p class="mt-2 text-sm text-slate-500">سلام {{ authUser.name }}، به فضای کاری همراه آفیس خوش آمدید.</p></div>
-      <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">مدیریت متمرکز کسب‌وکار</div>
+      <div><p class="mb-2 text-sm text-slate-500">نمای کلی هماره‌یار</p><h1 class="text-2xl font-bold text-slate-900 sm:text-3xl">داشبورد</h1>
+        <p class="mt-2 text-sm text-slate-500">سلام {{ authUser.name }}، به فضای کاری هماره‌یار خوش آمدید.</p></div>
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">مدیریت یکپارچه عملیات سازمان</div>
     </div>
     <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <article v-for="card in cards" :key="card.key" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
