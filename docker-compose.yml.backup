@@ -1,0 +1,24 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: hamarehoffice-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: hamarehoffice
+      MYSQL_ROOT_PASSWORD: secret
+      MYSQL_USER: hamareh
+      MYSQL_PASSWORD: secret
+    ports:
+      - "3307:3306"
+    volumes:
+      - hamarehoffice_db_data:/var/lib/mysql
+
+  redis:
+    image: redis:alpine
+    container_name: hamarehoffice-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+
+volumes:
+  hamarehoffice_db_data:
