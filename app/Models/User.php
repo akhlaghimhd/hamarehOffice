@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -11,26 +12,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable, SoftDeletes;
+    use HasFactory, HasUuids, Notifiable, SoftDeletes;
 
     protected $fillable = [
-        'agency_id',
-        'manager_id',
-        'name',
-        'last_name',
-        'employee_code',
-        'phone',
-        'avatar_path',
-        'user_type',
-        'status',
-        'email',
-        'password',
+        'agency_id', 'manager_id', 'name', 'last_name', 'employee_code',
+        'phone', 'avatar_path', 'user_type', 'status', 'email', 'password',
     ];
 
-    protected $hidden = [
-        'password',
-        'remember_token',
-    ];
+    protected $hidden = ['password', 'remember_token'];
 
     protected function casts(): array
     {
