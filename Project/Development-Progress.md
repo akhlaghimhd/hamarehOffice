@@ -187,3 +187,11 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 - Seeder مستقل `LocalTestUserSeeder` برای ساخت/به‌روزرسانی حساب آزمایشی اضافه شد؛ در صورت وجود حساب soft-deleted آن را restore می‌کند و فقط در محیط‌های local/testing اجرا می‌شود.
 - اجرای حساب تست با `php artisan db:seed --class=LocalTestUserSeeder` انجام می‌شود؛ ایمیل `test@example.com` و رمز `Test1234!`.
 - اجرای Seeder در محیط production عمداً مسدود است.
+
+
+## مدیریت فارسی محدودیت درخواست‌ها (۲۹ نوامبر ۲۰۲۶)
+
+- پاسخ HTTP 429 ناشی از محدودکننده تلاش ورود/بازیابی به صفحه Inertia فارسی هدایت می‌شود؛ دیگر صفحه خام انگلیسی Laravel/Symfony نمایش داده نمی‌شود.
+- صفحه `resources/js/Pages/Errors/TooManyRequests.vue` علت محدودیت، زمان تقریبی انتظار مبتنی بر هدر Retry-After و دکمه بازگشت به ورود را نمایش می‌دهد.
+- محدودیت امنیتی Rate Limit حفظ شده و حذف نشده است.
+- تست محلی لازم: ایجاد بیش از سقف تلاش‌های مجاز و بررسی نمایش صفحه فارسی و لینک بازگشت.

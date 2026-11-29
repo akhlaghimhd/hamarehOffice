@@ -3,6 +3,9 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Inertia\Inertia;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -17,5 +20,15 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
+            if ($exception->getStatusCode() !== 429) {
+                return null;
+            }
+
+            $retryAfter = (int) ($exception->getHeaders()['Retry-After'] ?? 60);
+
+            return Inertia::render('Errors/TooManyRequests', [
+                'retryAfter' => max(1, $retryAfter),
+            ])->toResponse($request)->setStatusCode(429);
+        });
     })->create();
