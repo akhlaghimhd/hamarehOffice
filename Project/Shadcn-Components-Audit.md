@@ -43,3 +43,13 @@ Accordion, Alert Dialog, Alert, Aspect Ratio, Avatar, Badge, Breadcrumb, Button 
 - مستندات components.json نسخهٔ v3: https://v3.shadcn-vue.com/docs/components-json
 - راهنمای v3 و Tailwind: https://v3.shadcn-vue.com/docs/installation
 - تغییرات رسمی و نسخهٔ Radix CLI: https://v3.shadcn-vue.com/docs/changelog
+
+## نتیجهٔ اجرای CLI پس از اصلاح تنظیمات
+
+**تاریخ:** ۲۹ نوامبر ۲۰۲۶
+
+- فایل `components.json` محلی با پشتیبان `components.json.backup` اصلاح شد.
+- اجرای `npx shadcn-vue@1.0.3 info` با موفقیت انجام شد و دیگر خطای `Invalid configuration` رخ نداد.
+- CLI پروژهٔ Laravel، فعال بودن TypeScript، فایل Tailwind و مسیرهای alias را به‌درستی تشخیص داد.
+- این نتیجه فقط اعتبار تنظیمات را تأیید می‌کند؛ هنوز نصب کامل کاتالوگ یا موفقیت build تأیید نشده است.
+- Tailwind همچنان در مسیر نسخهٔ 3 نگه داشته می‌شود.
