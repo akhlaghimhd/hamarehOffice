@@ -1,0 +1,23 @@
+{
+    "Welcome": "خوش آمدید",
+    "Dashboard": "داشبورد",
+    "Home": "خانه",
+    "Settings": "تنظیمات",
+    "Profile": "پروفایل",
+    "Logout": "خروج",
+    "Login": "ورود",
+    "Register": "ثبت‌نام",
+    "Email": "رایانامه",
+    "Password": "گذرواژه",
+    "Name": "نام",
+    "Save": "ذخیره",
+    "Cancel": "انصراف",
+    "Search": "جستجو",
+    "Create": "ایجاد",
+    "Edit": "ویرایش",
+    "Delete": "حذف",
+    "Submit": "ثبت",
+    "Today": "امروز",
+    "Date": "تاریخ",
+    "Time": "زمان"
+}
