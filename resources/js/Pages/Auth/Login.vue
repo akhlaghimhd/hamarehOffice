@@ -9,36 +9,36 @@ const submit = () => form.post('/login')
 <template>
   <Head title="ورود به هماره‌یار" />
 
-  <main class="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#f5f2fa] px-4 py-6 sm:px-6 lg:py-10">
-    <div class="pointer-events-none absolute -right-28 -top-32 size-80 rounded-full bg-purple-200/50 blur-3xl" />
-    <div class="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-fuchsia-100/70 blur-3xl" />
+  <main class="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#f7f5fa] px-4 py-5 sm:px-6">
+    <div class="pointer-events-none absolute -right-32 -top-32 size-80 rounded-full bg-purple-200/40 blur-3xl" />
+    <div class="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-fuchsia-100/60 blur-3xl" />
 
-    <section class="relative grid w-full max-w-5xl overflow-hidden rounded-[2rem] bg-white shadow-[0_28px_90px_-35px_rgba(55,20,90,0.28)] md:min-h-[590px] md:grid-cols-2">
-      <aside class="relative flex min-h-48 flex-col justify-between overflow-hidden bg-gradient-to-br from-[#351052] via-[#521477] to-[#8116b5] px-7 py-8 text-white sm:px-10 md:min-h-full md:px-12 md:py-12">
-        <div class="pointer-events-none absolute -left-20 top-24 size-64 rounded-full border border-white/10" />
-        <div class="pointer-events-none absolute -left-8 top-36 size-44 rounded-full border border-white/10" />
-        <div class="pointer-events-none absolute -bottom-24 right-10 size-64 rounded-full bg-fuchsia-500/20 blur-2xl" />
+    <section class="relative grid w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-[0_24px_70px_-38px_rgba(55,20,90,0.35)] md:min-h-[510px] md:grid-cols-2">
+      <aside class="relative flex min-h-0 flex-row items-center justify-between gap-4 overflow-hidden bg-gradient-to-br from-[#351052] via-[#521477] to-[#74169f] px-5 py-4 text-white sm:px-8 md:flex-col md:items-stretch md:justify-between md:px-10 md:py-10">
+        <div class="pointer-events-none absolute -left-20 top-24 hidden size-64 rounded-full border border-white/10 md:block" />
+        <div class="pointer-events-none absolute -left-8 top-36 hidden size-44 rounded-full border border-white/10 md:block" />
+        <div class="pointer-events-none absolute -bottom-24 right-10 hidden size-64 rounded-full bg-fuchsia-500/15 blur-2xl md:block" />
 
-        <div class="relative z-10">
-          <img :src="logo" alt="هماره" class="h-auto w-56 max-w-full object-contain object-right sm:w-64" />
-          <div class="mt-8 hidden h-px w-14 bg-fuchsia-300/80 md:block" />
-          <p class="mt-5 text-sm font-medium tracking-wide text-purple-100">سامانه یکپارچه مدیریت و عملیات سازمانی</p>
+        <div class="relative z-10 flex min-w-0 items-center gap-3 md:block">
+          <img :src="logo" alt="هماره" class="h-auto w-36 max-w-full object-contain object-right sm:w-44 md:w-56" />
+          <span class="whitespace-nowrap text-xs font-semibold text-purple-100 md:hidden">هماره‌یار</span>
+          <div class="mt-7 hidden h-px w-12 bg-fuchsia-300/80 md:block" />
+          <p class="mt-4 hidden text-sm font-medium text-purple-100 md:block">سامانه یکپارچه مدیریت و عملیات سازمانی</p>
         </div>
 
-        <div class="relative z-10 mt-8 md:mt-0">
-          <p class="text-2xl font-bold leading-relaxed sm:text-3xl">همه‌چیز برای<br class="hidden sm:block" /> مدیریت هوشمندتر</p>
-          <p class="mt-3 max-w-sm text-sm leading-7 text-purple-100/85">
-            فضای کاری یکپارچه هماره‌یار؛ برای هماهنگی بهتر، تصمیم‌گیری سریع‌تر و مدیریت متمرکز سازمان.
+        <div class="relative z-10 hidden md:block">
+          <p class="text-2xl font-bold leading-relaxed">کارها، تیم‌ها و فرایندها؛<br />در یک فضای یکپارچه.</p>
+          <p class="mt-3 max-w-xs text-sm leading-7 text-purple-100/85">
+            هماره‌یار، فضای کاری متمرکز برای مدیریت منظم‌تر فعالیت‌های سازمان.
           </p>
         </div>
 
-        <p class="relative z-10 mt-8 text-xs text-purple-200/70">محصولی از شرکت هماره</p>
+        <p class="relative z-10 hidden text-xs text-purple-200/70 md:block">محصولی از شرکت هماره</p>
       </aside>
 
-      <div class="flex items-center justify-center px-6 py-9 sm:px-10 md:px-12 lg:px-16">
+      <div class="flex items-center justify-center px-6 py-8 sm:px-10 md:px-12 lg:px-14">
         <div class="w-full max-w-sm">
-          <div class="mb-8">
-            <div class="mb-3 inline-flex size-11 items-center justify-center rounded-2xl bg-purple-50 text-xl font-black text-[#7416a6]">هـ</div>
+          <div class="mb-7">
             <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">خوش آمدید</h1>
             <p class="mt-2 text-sm leading-6 text-slate-500">برای ورود به فضای کاری، اطلاعات حساب خود را وارد کنید.</p>
           </div>
@@ -75,7 +75,7 @@ const submit = () => form.post('/login')
             </div>
 
             <label class="flex cursor-pointer items-center gap-2.5 text-sm text-slate-600">
-              <input v-model="form.remember" type="checkbox" class="size-4 rounded border-slate-300 text-purple-700 accent-purple-700 focus:ring-purple-500" />
+              <input v-model="form.remember" type="checkbox" class="size-4 rounded border-slate-300 accent-purple-700 focus:ring-purple-500" />
               مرا به خاطر بسپار
             </label>
 
@@ -88,7 +88,7 @@ const submit = () => form.post('/login')
             </button>
           </form>
 
-          <p class="mt-9 border-t border-slate-100 pt-5 text-center text-xs text-slate-400">هماره‌یار <span class="mx-1">·</span> محصولی از شرکت هماره</p>
+          <p class="mt-8 border-t border-slate-100 pt-4 text-center text-xs text-slate-400">هماره‌یار <span class="mx-1">·</span> محصولی از شرکت هماره</p>
         </div>
       </div>
     </section>
