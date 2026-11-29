@@ -1,11 +1,11 @@
 <?php
 
-use App\\Http\\Controllers\\Auth\\AuthenticatedSessionController;
-use App\\Http\\Controllers\\Auth\\NewPasswordController;
-use App\\Http\\Controllers\\Auth\\PasswordResetLinkController;
-use Illuminate\\Support\\Facades\\Route;
-use Illuminate\\Support\\Facades\\DB;
-use Inertia\\Inertia;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\NewPasswordController;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
