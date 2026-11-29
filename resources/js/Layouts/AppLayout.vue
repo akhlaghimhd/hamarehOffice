@@ -22,7 +22,7 @@ const navigation = [
       class="fixed inset-y-0 right-0 z-50 flex w-72 flex-col border-l border-slate-200 bg-white transition-transform duration-200 lg:translate-x-0">
       <div class="flex h-20 items-center gap-3 border-b border-slate-100 px-6">
         <div class="flex size-11 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">هـ</div>
-        <div><p class="font-bold text-slate-900">همراه آفیس</p><p class="text-xs text-slate-400">مدیریت یکپارچه کسب‌وکار</p></div>
+        <div><p class="font-bold text-slate-900">هماره‌یار</p><p class="text-xs text-slate-400">سامانه یکپارچه سازمانی</p></div>
       </div>
       <div class="px-4 pt-7">
         <p class="mb-3 px-3 text-xs font-semibold text-slate-400">فضای کاری</p>
@@ -45,9 +45,9 @@ const navigation = [
       <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-8">
         <div class="flex items-center gap-3">
           <button class="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="باز کردن منو" @click="mobileMenuOpen = true">☰</button>
-          <div><p class="text-sm font-semibold">فضای مدیریت</p><p class="hidden text-xs text-slate-400 sm:block">به همراه آفیس خوش آمدید</p></div>
+          <div><p class="text-sm font-semibold">فضای مدیریت هماره‌یار</p><p class="hidden text-xs text-slate-400 sm:block">به هماره‌یار خوش آمدید</p></div>
         </div>
-        <span class="text-xs text-slate-500">سامانه مدیریت کسب‌وکار</span>
+        <span class="text-xs text-slate-500">محصولی از شرکت هماره</span>
       </header>
       <main class="p-4 sm:p-6 lg:p-8"><slot /></main>
     </div>
