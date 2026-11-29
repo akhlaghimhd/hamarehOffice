@@ -39,6 +39,8 @@
 | قوانین دیتابیس | `Documents/11-Database-and-Data-Rules.md` |
 | قوانین کدنویسی و معماری | `Documents/12-Coding-and-Architecture-Rules.md` |
 | **تکنولوژی و قوانین پیاده‌سازی** | `Documents/13-Technology-Stack-and-Architecture.md` |
+| **گزارش پیشرفت محیط توسعه** | `Project/Development-Progress.md` |
+| **ممیزی نصب کامپوننت‌های shadcn-vue** | `Project/Shadcn-Components-Audit.md` |
 
 ---
 
@@ -57,7 +59,9 @@
 
 - تمام اسناد معماری ماژول‌ها نوشته شده.
 - استک تکنولوژی قفل شده (شامل Docker).
-- آماده شروع Setup اولیه پروژه با Laravel Sail + Inertia + Vue + shadcn-vue.
+- Setup اولیه Laravel + Inertia + Vue + shadcn-vue در محیط محلی راه‌اندازی شده و صفحه اصلی نمایش داده می‌شود.
+- جزئیات رفع مشکلات راه‌اندازی و کارهای باقی‌مانده در `Project/Development-Progress.md` ثبت شده است.
+- ممیزی اولیه کامپوننت‌های shadcn-vue در `Project/Shadcn-Components-Audit.md` ثبت شده؛ نصب همهٔ کامپوننت‌ها هنوز تکمیل/تأیید نشده است.
 
 ---
 
