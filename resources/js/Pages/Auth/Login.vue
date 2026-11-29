@@ -2,7 +2,7 @@
 import { Head, useForm } from '@inertiajs/vue3'
 
 const form = useForm({ email: '', password: '', remember: false })
-const submit = () => form.post(route('login.store'))
+const submit = () => form.post('/login')
 </script>
 
 <template>
