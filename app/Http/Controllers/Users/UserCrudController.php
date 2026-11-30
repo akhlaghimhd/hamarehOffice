@@ -19,10 +19,10 @@ class UserCrudController extends Controller
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.create'), Response::HTTP_FORBIDDEN);
 
         return Inertia::render('Users/Form', [
-            'mode' => 'create',
-            'user' => null,
+            'mode' => 'create', 'user' => null,
             'managers' => $this->managerOptions($actor),
-            'canActivate' => $actor->user_type === 'admin' || $actor->hasPermission('users.activate'),
+            'canActivate' => $this->canActivate($actor),
+            'canManageType' => $actor->user_type === 'admin',
         ]);
     }
 
@@ -34,6 +34,9 @@ class UserCrudController extends Controller
         $data = $request->validated();
         $this->validateManagerScope($actor, $data['manager_id'] ?? null);
         $data['agency_id'] = $actor->user_type === 'admin' ? null : $actor->agency_id;
+        if ($actor->user_type !== 'admin') {
+            $data['user_type'] = 'employee';
+        }
         $data['password'] = Hash::make($data['password']);
         $data['status'] = $this->canActivate($actor) ? $data['status'] : 'active';
 
@@ -53,6 +56,7 @@ class UserCrudController extends Controller
             'user' => $user->only('id', 'name', 'last_name', 'email', 'employee_code', 'phone', 'user_type', 'status', 'manager_id'),
             'managers' => $this->managerOptions($actor, $user->id),
             'canActivate' => $this->canActivate($actor),
+            'canManageType' => $actor->user_type === 'admin',
         ]);
     }
 
@@ -64,14 +68,10 @@ class UserCrudController extends Controller
 
         $data = $request->validated();
         $this->validateManagerScope($actor, $data['manager_id'] ?? null, $user->id);
-        if (! $this->canActivate($actor)) {
-            unset($data['status']);
-        }
-        if (empty($data['password'])) {
-            unset($data['password']);
-        } else {
-            $data['password'] = Hash::make($data['password']);
-        }
+        if (! $this->canActivate($actor)) unset($data['status']);
+        if ($actor->user_type !== 'admin') unset($data['user_type']);
+        if (empty($data['password'])) unset($data['password']);
+        else $data['password'] = Hash::make($data['password']);
 
         $user->fill($data)->save();
 
@@ -100,17 +100,13 @@ class UserCrudController extends Controller
     {
         $query = User::query()->where('status', 'active')->select('id', 'name', 'last_name', 'agency_id');
         if ($actor->user_type !== 'admin') {
-            if ($actor->agency_id !== null) {
-                $query->where('agency_id', $actor->agency_id);
-            } else {
-                $query->where(fn ($scope) => $scope->whereKey($actor->id)->orWhere('manager_id', $actor->id));
-            }
+            if ($actor->agency_id !== null) $query->where('agency_id', $actor->agency_id);
+            else $query->where(fn ($scope) => $scope->whereKey($actor->id)->orWhere('manager_id', $actor->id));
         }
         if ($excludeId) $query->where('id', '!=', $excludeId);
 
         return $query->orderBy('name')->get()->map(fn (User $manager) => [
-            'id' => $manager->id,
-            'name' => trim($manager->name.' '.$manager->last_name),
+            'id' => $manager->id, 'name' => trim($manager->name.' '.$manager->last_name),
         ]);
     }
 
