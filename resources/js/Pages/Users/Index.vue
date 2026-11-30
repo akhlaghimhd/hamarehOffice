@@ -53,7 +53,7 @@ const pageLabel = (label: string) => {
     <div class="mb-6 flex flex-col gap-5 xl:mb-8 xl:flex-row xl:items-end xl:justify-between">
       <div class="min-w-0">
         <div class="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-500">
-          <span class="flex size-7 items-center justify-center rounded-lg bg-amber-100 text-amber-800"><ShieldCheck class="size-4" /></span>
+          <span class="flex size-7 items-center justify-center rounded-lg bg-violet-100 text-violet-800"><ShieldCheck class="size-4" /></span>
           مدیریت دسترسی و اعضای سازمان
           <ChevronLeft class="size-3.5 text-slate-300" />
           <span class="text-slate-400">کاربران</span>
@@ -63,7 +63,7 @@ const pageLabel = (label: string) => {
       </div>
       <div class="flex items-center gap-3">
         <div class="flex items-center gap-3 rounded-2xl border border-white/80 bg-white/80 px-4 py-3 shadow-sm">
-          <div class="flex size-11 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><UsersRound class="size-5" /></div>
+          <div class="flex size-11 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><UsersRound class="size-5" /></div>
           <div>
             <p class="text-[11px] font-medium text-slate-400">کاربران در محدوده شما</p>
             <p class="mt-0.5 text-xl font-extrabold tabular-nums text-slate-900">{{ users.total.toLocaleString('fa-IR') }}</p>
@@ -73,15 +73,9 @@ const pageLabel = (label: string) => {
     </div>
 
     <section class="brand-hero relative isolate mb-6 overflow-hidden rounded-[26px] px-5 py-6 text-white shadow-[0_22px_55px_-30px_rgba(15,23,42,.65)] sm:px-8 sm:py-8">
-      <div class="hero-orbit hero-orbit-one" />
-      <div class="hero-orbit hero-orbit-two" />
-      <div class="hero-orbit hero-orbit-three" />
-      <div class="hero-glass-tile hero-tile-main hidden sm:block"><div class="absolute inset-3 rounded-[18px] border border-white/20 bg-white/5" /></div>
-      <div class="hero-glass-tile hero-tile-small hidden sm:block" />
-      <div class="hero-glass-tile hero-tile-low hidden sm:block" />
-      <div class="hero-orb hidden sm:block" />
+
       <div class="relative z-10 max-w-xl">
-        <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-amber-100 backdrop-blur">
+        <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-violet-100 backdrop-blur">
           <Sparkles class="size-3.5" /> فضای کاری هماره‌یار
         </div>
         <h2 class="text-xl font-bold leading-9 sm:text-2xl">تیم شما، یکپارچه و همیشه در جریان</h2>
@@ -146,10 +140,10 @@ const pageLabel = (label: string) => {
             <tr><th class="px-5 py-4">کاربر</th><th class="px-4 py-4">کد پرسنلی</th><th class="px-4 py-4">نوع حساب</th><th class="px-4 py-4">مدیر مستقیم</th><th class="px-5 py-4">وضعیت</th></tr>
           </thead>
           <tbody class="divide-y divide-slate-100/80">
-            <tr v-for="user in users.data" :key="user.id" class="group transition hover:bg-amber-50/30">
+            <tr v-for="user in users.data" :key="user.id" class="group transition hover:bg-violet-50/40">
               <td class="px-5 py-4">
                 <div class="flex items-center gap-3">
-                  <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-100 to-amber-50 text-sm font-bold text-slate-700 ring-1 ring-slate-200/70 transition group-hover:scale-105">{{ initial(user) }}</div>
+                  <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-100 to-violet-50 text-sm font-bold text-slate-700 ring-1 ring-slate-200/70 transition group-hover:scale-105">{{ initial(user) }}</div>
                   <div class="min-w-0"><p class="font-bold text-slate-800">{{ fullName(user) }}</p><p class="mt-1 truncate text-xs text-slate-400" dir="ltr">{{ user.email }}</p></div>
                 </div>
               </td>
@@ -165,7 +159,7 @@ const pageLabel = (label: string) => {
       <div class="space-y-3 p-3 md:hidden">
         <article v-for="user in users.data" :key="user.id" class="rounded-2xl border border-slate-100 bg-white p-3.5 shadow-sm">
           <div class="flex items-start gap-3">
-            <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-100 to-amber-50 font-bold text-slate-700">{{ initial(user) }}</div>
+            <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-100 to-violet-50 font-bold text-slate-700">{{ initial(user) }}</div>
             <div class="min-w-0 flex-1">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0"><p class="truncate text-sm font-bold text-slate-800">{{ fullName(user) }}</p><p class="mt-1 break-all text-[11px] text-slate-400" dir="ltr">{{ user.email }}</p></div>
