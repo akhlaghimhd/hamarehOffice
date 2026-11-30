@@ -52,6 +52,27 @@ class RoleScopeAndInheritanceTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'new-person@example.com']);
     }
 
+
+    public function test_role_cannot_inherit_from_a_parent_in_another_agency(): void
+    {
+        $agencyOne = Agency::create(['name' => 'نمایندگی یک', 'code' => 'AG-P1', 'status' => 'active']);
+        $agencyTwo = Agency::create(['name' => 'نمایندگی دو', 'code' => 'AG-P2', 'status' => 'active']);
+        $createRole = Permission::create(['name' => 'ایجاد نقش', 'slug' => 'roles.create', 'module' => 'roles', 'description' => 'ایجاد نقش در محدوده مجاز']);
+        $parent = Role::create(['agency_id' => $agencyTwo->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agencyTwo->id, 'name' => 'والد نمایندگی دوم', 'slug' => 'parent.other', 'is_system' => false]);
+        $actorRole = Role::create(['agency_id' => $agencyOne->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agencyOne->id, 'name' => 'مدیر نقش', 'slug' => 'role.creator', 'is_system' => false]);
+        $actorRole->permissions()->attach($createRole->id);
+        $actor = User::create(['agency_id' => $agencyOne->id, 'name' => 'Agency', 'last_name' => 'RoleAdmin', 'employee_code' => 'AG-00003', 'email' => 'role-admin@example.com', 'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active']);
+        $actor->roles()->attach($actorRole->id);
+
+        $response = $this->actingAs($actor)->post(route('roles.store'), [
+            'name' => 'نقش نامعتبر', 'slug' => 'invalid.child', 'description' => '',
+            'parent_id' => $parent->id, 'permission_ids' => [], 'denied_permission_ids' => [],
+        ]);
+
+        $response->assertStatus(422);
+        $this->assertDatabaseMissing('roles', ['slug' => 'invalid.child', 'agency_id' => $agencyOne->id]);
+    }
+
     public function test_agency_role_page_does_not_expose_other_agency_roles(): void
     {
         $agencyOne = Agency::create(['name' => 'نمایندگی یک', 'code' => 'AG-1', 'status' => 'active']);
