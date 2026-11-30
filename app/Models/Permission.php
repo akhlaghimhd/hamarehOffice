@@ -10,7 +10,7 @@ class Permission extends Model
 {
     use HasUuids;
 
-    protected $fillable = ['name', 'slug', 'module', 'description'];
+    protected $fillable = ['name', 'slug', 'module', 'description', 'admin_description'];
 
     public function roles(): BelongsToMany
     {
