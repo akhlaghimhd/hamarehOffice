@@ -17,6 +17,11 @@ class Permission extends Model
         return $this->belongsToMany(Role::class)->withTimestamps();
     }
 
+    public function deniedByRoles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'role_permission_denials')->withTimestamps();
+    }
+
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class)->withTimestamps();
