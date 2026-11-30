@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -15,16 +16,37 @@ use Inertia\Response;
 
 class NewPasswordController extends Controller
 {
-    public function create(Request $request, string $token): Response
+    public function create(Request $request, string $token): Response|RedirectResponse
     {
+        $email = mb_strtolower(trim((string) $request->query('email', '')));
+
+        if ($email === '') {
+            return redirect()->route('password.request')
+                ->withErrors(['email' => __('passwords.token')]);
+        }
+
+        $result = Password::broker()->validateReset([
+            'email' => $email,
+            'token' => $token,
+        ]);
+
+        if (! $result instanceof CanResetPassword) {
+            return redirect()->route('password.request')
+                ->withErrors(['email' => __($result)]);
+        }
+
         return Inertia::render('Auth/ResetPassword', [
-            'email' => $request->query('email', ''),
+            'email' => $email,
             'token' => $token,
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $request->merge([
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
+        ]);
+
         $request->validate([
             'token' => ['required'],
             'email' => ['required', 'email'],
