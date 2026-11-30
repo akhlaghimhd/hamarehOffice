@@ -11,6 +11,9 @@ use App\Models\User;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Encryption\DecryptException;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -26,6 +29,8 @@ class UserCrudController extends Controller
 
         return Inertia::render('Users/Form', [
             'mode' => 'create', 'user' => null,
+            'employeeCodeNumber' => $employeeCodeNumber = $this->newEmployeeCodeNumber(),
+            'employeeCodeToken' => Crypt::encryptString($employeeCodeNumber),
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'canManageRoles' => $canManageRoles,
             'canManageDirectPermissions' => $this->canManageDirectPermissions($actor),
@@ -42,9 +47,15 @@ class UserCrudController extends Controller
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.create'), Response::HTTP_FORBIDDEN);
         abort_unless($actor->user_type === 'admin' || $actor->agency_id !== null || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN, 'برای ایجاد کاربر در این محدوده، امکان تخصیص نقش لازم است.');
         $data = $request->validated();
+        $employeeCodePrefix = strtoupper($data['employee_code_prefix']);
+        try { $employeeCodeNumber = Crypt::decryptString($data['employee_code_token']); } catch (DecryptException) { throw ValidationException::withMessages(['employee_code_prefix' => 'کد پرسنلی معتبر نیست؛ صفحه را تازه‌سازی کنید.']); }
+        abort_unless(preg_match('/^\\d{5}$/', $employeeCodeNumber), Response::HTTP_UNPROCESSABLE_ENTITY, 'بخش عددی کد پرسنلی معتبر نیست.');
+        $employeeCode = $employeeCodePrefix.'-'.$employeeCodeNumber;
+        if (User::withTrashed()->where('employee_code', $employeeCode)->exists()) throw ValidationException::withMessages(['employee_code_prefix' => 'این کد پرسنلی قبلاً ثبت شده است.']);
         $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : [];
         $permissionIds = $this->canManageDirectPermissions($actor) ? ($data['permission_ids'] ?? []) : [];
         unset($data['role_ids'], $data['permission_ids'], $data['employee_code_prefix'], $data['employee_code_token']);
+        $data['employee_code'] = $employeeCode;
         $this->validateRoleScope($actor, $roleIds);
         $this->validateDirectPermissionScope($actor, $permissionIds);
 
@@ -96,6 +107,13 @@ class UserCrudController extends Controller
         $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : null;
         $permissionIds = $this->canManageDirectPermissions($actor) ? ($data['permission_ids'] ?? []) : null;
         unset($data['role_ids'], $data['permission_ids'], $data['employee_code'], $data['user_type'], $data['manager_id'], $data['employee_code_prefix'], $data['employee_code_token']);
+        if ($actor->user_type === 'admin' || $actor->hasPermission('users.edit')) {
+            $prefix = strtoupper((string) $request->validated('employee_code_prefix', explode('-', (string) $user->employee_code, 2)[0]));
+            $suffix = explode('-', (string) $user->employee_code, 2)[1] ?? '';
+            $newCode = $prefix.'-'.$suffix;
+            if (User::withTrashed()->where('employee_code', $newCode)->where('id', '!=', $user->id)->exists()) throw ValidationException::withMessages(['employee_code_prefix' => 'این کد پرسنلی قبلاً ثبت شده است.']);
+            $data['employee_code'] = $newCode;
+        }
         $this->validateRoleScope($actor, $roleIds ?? []);
         $this->validateDirectPermissionScope($actor, $permissionIds ?? []);
         if (! $this->canActivate($actor)) unset($data['status']);
@@ -127,13 +145,11 @@ class UserCrudController extends Controller
         return redirect()->route('users.index')->with('success', 'کاربر با موفقیت حذف شد.');
     }
 
-    private function generateEmployeeCode(): string
+    private function newEmployeeCodeNumber(): string
     {
-        do {
-            $code = 'HY-'.strtoupper(substr(str_replace('-', '', (string) Str::uuid()), 0, 8));
-        } while (User::withTrashed()->where('employee_code', $code)->exists());
-
-        return $code;
+        do { $number = str_pad((string) random_int(1, 99999), 5, '0', STR_PAD_LEFT); }
+        while (User::withTrashed()->where('employee_code', 'like', '%-'.$number)->exists());
+        return $number;
     }
 
     private function canManageDirectPermissions(User $actor): bool
