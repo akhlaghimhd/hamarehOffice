@@ -16,10 +16,10 @@ const userInitial = computed(() => displayName.value.trim().charAt(0) || 'هـ')
 const navigation = computed(() => { const items: { label: string; href: string; icon: Component }[] = [
   { label: 'داشبورد', href: '/dashboard', icon: LayoutDashboard },
   { label: 'کاربران', href: '/users', icon: Users },
-  { label: 'نقش‌ها و دسترسی‌ها', href: '/roles', icon: ShieldCheck },
   { label: 'تسک‌ها', href: '/tasks', icon: ListTodo },
   { label: 'گزارش‌ها', href: '/reports', icon: BarChart3 },
 ];
+if ((page.props.auth as any)?.canViewRoles) items.push({ label: 'نقش‌ها و دسترسی‌ها', href: '/roles', icon: ShieldCheck });
 if ((page.props.auth as any)?.canViewPermissionPool) items.push({ label: 'استخر مجوزها', href: '/permissions', icon: KeyRound });
 if ((page.props.auth as any)?.canViewRoles && !items.some(item => item.href === '/roles')) items.push({ label: 'نقش‌ها و دسترسی‌ها', href: '/roles', icon: ShieldCheck });
 if ((page.props.auth as any)?.canViewAgencies) items.push({ label: 'نمایندگی‌ها', href: '/agencies', icon: Building2 });
