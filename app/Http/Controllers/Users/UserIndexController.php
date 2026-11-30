@@ -66,7 +66,7 @@ class UserIndexController extends Controller
                 'direction' => $direction,
             ],
             'canCreate' => $isSystemAdmin || $actor->hasPermission('users.create'),
-            'canEdit' => $isSystemAdmin || $actor->hasPermission('users.edit') || $actor->hasPermission('users.manage_roles'),
+            'canEdit' => $isSystemAdmin || $actor->hasPermission('users.edit') || $actor->hasPermission('users.manage_roles') || $actor->hasPermission('users.manage_permissions'),
             'canDelete' => $isSystemAdmin || $actor->hasPermission('users.delete'),
             'canManageRoles' => $isSystemAdmin || $actor->hasPermission('users.manage_roles'),
         ]);
