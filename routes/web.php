@@ -26,13 +26,26 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/', fn () => redirect()->route('dashboard'));
     Route::get('/dashboard', function () {
+        $actor = request()->user();
+        $usersQuery = DB::table('users')->whereNull('deleted_at');
+        $rolesQuery = DB::table('roles')->whereNull('deleted_at');
+        if ($actor->user_type !== 'admin') {
+            if ($actor->agency_id !== null) {
+                $usersQuery->where('agency_id', $actor->agency_id);
+                $rolesQuery->where('scope', 'agency')->where('agency_id', $actor->agency_id);
+            } else {
+                $usersQuery->whereNull('agency_id');
+                $rolesQuery->where('scope', 'company')->whereNull('agency_id');
+            }
+        }
+
         return Inertia::render('Dashboard', [
             'stats' => [
-                'users' => DB::table('users')->whereNull('deleted_at')->count(),
-                'roles' => DB::table('roles')->whereNull('deleted_at')->count(),
+                'users' => $usersQuery->count(),
+                'roles' => $rolesQuery->count(),
                 'permissions' => DB::table('permissions')->count(),
             ],
-            'authUser' => request()->user()->only('id', 'name', 'last_name', 'email', 'user_type'),
+            'authUser' => $actor->only('id', 'name', 'last_name', 'email', 'user_type'),
         ]);
     })->name('dashboard');
 
