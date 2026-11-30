@@ -11,7 +11,8 @@ const submit = () => form.post('/login')
   <main class="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-6 sm:px-6">
     <div class="pointer-events-none absolute -right-32 -top-32 size-80 rounded-full bg-amber-200/35 blur-3xl" />
     <section class="relative grid w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-[0_24px_70px_-38px_rgba(55,20,90,0.35)] md:min-h-[480px] md:grid-cols-[0.92fr_1.08fr]">
-      <aside class="relative flex min-h-0 items-center justify-between gap-3 overflow-hidden brand-hero\n        <div class="hero-orbit hero-orbit-one hidden md:block" /><div class="hero-orbit hero-orbit-two hidden md:block" /><div class="hero-glass-tile hero-tile-main hidden md:block" /><div class="hero-glass-tile hero-tile-small hidden md:block" /><div class="hero-orb hidden md:block" /> px-5 py-3 text-white sm:px-8 md:flex-col md:items-stretch md:px-10 md:py-9">
+      <aside class="brand-hero relative flex min-h-0 items-center justify-between gap-3 overflow-hidden px-5 py-3 text-white sm:px-8 md:flex-col md:items-stretch md:px-10 md:py-9">
+        <div class="hero-orbit hero-orbit-one hidden md:block" /><div class="hero-orbit hero-orbit-two hidden md:block" /><div class="hero-glass-tile hero-tile-main hidden md:block" /><div class="hero-glass-tile hero-tile-small hidden md:block" /><div class="hero-orb hidden md:block" />
         <img :src="logo" alt="نشان شرکت هماره" class="relative z-10 h-auto w-32 object-contain object-right sm:w-40 md:w-52" />
         <div class="relative z-10 hidden md:block">
           <div class="mb-5 h-px w-12 bg-amber-300/80" />
