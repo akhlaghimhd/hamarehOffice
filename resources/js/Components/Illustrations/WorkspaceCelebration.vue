@@ -37,7 +37,7 @@
 </template>
 
 <style scoped>
-.workspace-illustration { width: clamp(112px, 17vw, 184px); height: auto; flex: 0 0 auto; }
+.workspace-illustration { width: clamp(82px, 17vw, 150px); height: auto; flex: 0 0 auto; }
 .workspace-illustration svg { display: block; width: 100%; height: auto; overflow: visible; }
 .wi-confetti-a { animation: wi-drift 4.4s ease-in-out infinite; transform-origin: center; }
 .wi-confetti-b { animation: wi-drift 3.8s ease-in-out .4s infinite; transform-origin: center; }
