@@ -29,7 +29,7 @@
   </div>
 </template>
 <style scoped>
-.team-illustration { width: clamp(92px, 14vw, 146px); height: auto; flex: 0 0 auto; }
+.team-illustration { width: clamp(76px, 14vw, 132px); height: auto; flex: 0 0 auto; }
 .team-illustration svg { display:block; width:100%; height:auto; overflow:visible; }
 .ti-avatar { transform-box: fill-box; transform-origin: center bottom; animation: ti-pop 4s ease-in-out infinite; }
 .ti-avatar-two { animation-delay: .35s; }
