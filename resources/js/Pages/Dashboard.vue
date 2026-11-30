@@ -9,8 +9,8 @@ const props = defineProps<{
 }>()
 
 const cards = [
-  { key: 'users', label: 'کاربران ثبت‌شده', hint: 'اعضای سازمان', icon: UsersRound, tone: 'amber' },
-  { key: 'roles', label: 'نقش‌های تعریف‌شده', hint: 'سطوح دسترسی', icon: ShieldCheck, tone: 'teal' },
+  { key: 'users', label: 'کاربران ثبت‌شده', hint: 'اعضای سازمان', icon: UsersRound, tone: 'purple' },
+  { key: 'roles', label: 'نقش‌های تعریف‌شده', hint: 'سطوح دسترسی', icon: ShieldCheck, tone: 'purple' },
   { key: 'permissions', label: 'مجوزهای سیستم', hint: 'کنترل دسترسی ماژول‌ها', icon: KeyRound, tone: 'slate' },
 ] as const
 </script>
@@ -18,22 +18,16 @@ const cards = [
 <template>
   <AppLayout>
     <div class="mb-6 flex items-center gap-2 text-xs font-semibold text-slate-500">
-      <Activity class="size-4 text-amber-600" /> نمای کلی فضای کاری
+      <Activity class="size-4 text-violet-700" /> نمای کلی فضای کاری
     </div>
 
     <section class="brand-hero relative isolate mb-6 overflow-hidden rounded-[26px] px-5 py-7 text-white shadow-[0_22px_55px_-30px_rgba(15,23,42,.65)] sm:px-8 sm:py-9">
-      <div class="hero-orbit hero-orbit-one" />
-      <div class="hero-orbit hero-orbit-two" />
-      <div class="hero-orbit hero-orbit-three" />
-      <div class="hero-glass-tile hero-tile-main hidden sm:block"><div class="absolute inset-3 rounded-[18px] border border-white/20 bg-white/5" /></div>
-      <div class="hero-glass-tile hero-tile-small hidden sm:block" />
-      <div class="hero-glass-tile hero-tile-low hidden sm:block" />
-      <div class="hero-orb hidden sm:block" />
+
       <div class="relative z-10 max-w-2xl">
-        <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-amber-100 backdrop-blur"><Sparkles class="size-3.5" /> داشبورد هماره‌یار</div>
+        <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-violet-100 backdrop-blur"><Sparkles class="size-3.5" /> داشبورد هماره‌یار</div>
         <h1 class="text-2xl font-extrabold leading-10 sm:text-3xl">سلام {{ authUser.name }}،<br class="sm:hidden" /> به فضای کاری خودت خوش آمدی.</h1>
         <p class="mt-3 max-w-xl text-xs leading-6 text-slate-300 sm:text-sm sm:leading-7">نمایی روشن از کاربران و ساختار دسترسی سازمان؛ همه چیز برای شروع روز کاری در یک نقطه.</p>
-        <Link href="/users" class="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-900 shadow-lg transition hover:-translate-y-0.5 hover:bg-amber-50">
+        <Link href="/users" class="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-900 shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-50">
           مشاهده کاربران <ArrowUpLeft class="size-4" />
         </Link>
       </div>
@@ -48,12 +42,12 @@ const cards = [
             <p class="mt-2 text-xs text-slate-400">{{ card.hint }}</p>
           </div>
           <div class="flex size-12 shrink-0 items-center justify-center rounded-2xl transition group-hover:rotate-3 group-hover:scale-105"
-            :class="card.tone === 'amber' ? 'bg-amber-50 text-amber-700' : card.tone === 'teal' ? 'bg-teal-50 text-teal-700' : 'bg-slate-100 text-slate-700'">
+            :class="card.tone === 'purple' ? 'bg-violet-50 text-violet-700' : card.tone === 'purple' ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-700'">
             <component :is="card.icon" class="size-5" :stroke-width="1.8" />
           </div>
         </div>
         <div class="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-          <div class="h-full w-2/3 rounded-full" :class="card.tone === 'amber' ? 'bg-amber-400' : card.tone === 'teal' ? 'bg-teal-500' : 'bg-slate-400'" />
+          <div class="h-full w-2/3 rounded-full" :class="card.tone === 'purple' ? 'bg-violet-500' : card.tone === 'purple' ? 'bg-violet-500' : 'bg-slate-400'" />
         </div>
       </article>
     </section>
