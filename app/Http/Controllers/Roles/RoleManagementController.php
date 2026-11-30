@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Http\Controllers\Roles;
+
+use App\Http\Controllers\Controller;
+use App\Models\Permission;
+use App\Models\Role;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
+
+class RoleManagementController extends Controller
+{
+    public function index(Request $request): InertiaResponse
+    {
+        $actor = $request->user();
+        $isAdmin = $actor->user_type === 'admin';
+        abort_unless($isAdmin || $actor->hasPermission('roles.view'), Response::HTTP_FORBIDDEN);
+        $rolesQuery = Role::query()->with(['permissions:id,name,slug,module']);
+        if (! $isAdmin) $rolesQuery->where(fn ($scope) => $scope->whereNull('agency_id')->orWhere('agency_id', $actor->agency_id));
+
+        $permissions = Permission::query()->orderBy('module')->orderBy('name')->get(['id', 'name', 'slug', 'module', 'description']);
+        return Inertia::render('Roles/Index', [
+            'roles' => $rolesQuery->withCount('users')->orderBy('name')->get(),
+            'permissions' => $permissions,
+            'canCreate' => $isAdmin || $actor->hasPermission('roles.create'),
+            'canEdit' => $isAdmin || $actor->hasPermission('roles.edit'),
+            'canDelete' => $isAdmin || $actor->hasPermission('roles.delete'),
+            'canManagePermissions' => $isAdmin || $actor->hasPermission('permissions.manage'),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $actor = $request->user();
+        $isAdmin = $actor->user_type === 'admin';
+        abort_unless($isAdmin || $actor->hasPermission('roles.create'), Response::HTTP_FORBIDDEN);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'slug' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9][a-z0-9._-]*$/', Rule::unique('roles', 'slug')->where('agency_id', $isAdmin ? null : $actor->agency_id)],
+            'description' => ['nullable', 'string', 'max:500'],
+            'permission_ids' => ['sometimes', 'array'],
+            'permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
+        ], [
+            'name.required' => 'نام نقش را وارد کنید.',
+            'slug.required' => 'شناسه نقش را وارد کنید.',
+            'slug.regex' => 'شناسه نقش فقط می‌تواند شامل حروف انگلیسی کوچک، عدد، نقطه، خط تیره و زیرخط باشد.',
+            'slug.unique' => 'این شناسه نقش قبلاً ثبت شده است.',
+        ]);
+        $permissionIds = $isAdmin || $actor->hasPermission('permissions.manage') ? ($data['permission_ids'] ?? []) : [];
+        unset($data['permission_ids']);
+        $data['agency_id'] = $isAdmin ? null : $actor->agency_id;
+        $role = Role::create($data);
+        if ($isAdmin || $actor->hasPermission('permissions.manage')) $role->permissions()->sync($permissionIds);
+
+        return back()->with('success', 'نقش جدید با موفقیت ایجاد شد.');
+    }
+
+    public function update(Request $request, Role $role)
+    {
+        $actor = $request->user();
+        $isAdmin = $actor->user_type === 'admin';
+        abort_unless($isAdmin || $actor->hasPermission('roles.edit'), Response::HTTP_FORBIDDEN);
+        $this->assertRoleScope($actor, $role);
+        abort_if($role->is_system && ! $isAdmin, Response::HTTP_FORBIDDEN, 'نقش سیستمی فقط توسط مدیر ارشد قابل تغییر است.');
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'slug' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9][a-z0-9._-]*$/', Rule::unique('roles', 'slug')->where('agency_id', $role->agency_id)->ignore($role->id)],
+            'description' => ['nullable', 'string', 'max:500'],
+            'permission_ids' => ['sometimes', 'array'],
+            'permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
+        ], [
+            'name.required' => 'نام نقش را وارد کنید.',
+            'slug.required' => 'شناسه نقش را وارد کنید.',
+            'slug.regex' => 'شناسه نقش فقط می‌تواند شامل حروف انگلیسی کوچک، عدد، نقطه، خط تیره و زیرخط باشد.',
+            'slug.unique' => 'این شناسه نقش قبلاً ثبت شده است.',
+        ]);
+        $permissionIds = $isAdmin || $actor->hasPermission('permissions.manage') ? ($data['permission_ids'] ?? []) : null;
+        unset($data['permission_ids']);
+        $role->fill($data)->save();
+        if ($permissionIds !== null) $role->permissions()->sync($permissionIds);
+
+        return back()->with('success', 'تغییرات نقش با موفقیت ذخیره شد.');
+    }
+
+    public function destroy(Request $request, Role $role)
+    {
+        $actor = $request->user();
+        $isAdmin = $actor->user_type === 'admin';
+        abort_unless($isAdmin || $actor->hasPermission('roles.delete'), Response::HTTP_FORBIDDEN);
+        $this->assertRoleScope($actor, $role);
+        abort_if($role->is_system, Response::HTTP_FORBIDDEN, 'حذف نقش سیستمی مجاز نیست.');
+        $role->delete();
+
+        return back()->with('success', 'نقش با موفقیت حذف شد.');
+    }
+
+    private function assertRoleScope($actor, Role $role): void
+    {
+        if ($actor->user_type === 'admin') return;
+        abort_unless($role->agency_id === null || $role->agency_id === $actor->agency_id, Response::HTTP_NOT_FOUND);
+    }
+}
