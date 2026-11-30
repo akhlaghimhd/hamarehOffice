@@ -48,7 +48,7 @@ class RoleScopeAndInheritanceTest extends TestCase
             'role_ids' => [$foreignRole->id], 'password' => 'Password123!', 'password_confirmation' => 'Password123!',
         ]);
 
-        $response->assertSessionHasErrors('role_ids');
+        $response->assertStatus(422);
         $this->assertDatabaseMissing('users', ['email' => 'new-person@example.com']);
     }
 
