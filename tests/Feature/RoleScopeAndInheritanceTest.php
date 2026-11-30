@@ -114,8 +114,8 @@ class RoleScopeAndInheritanceTest extends TestCase
         $ownLogin = LoginHistory::create(['user_id' => $actor->id, 'email' => $actor->email, 'status' => 'success', 'ip_address' => '127.0.0.1', 'attempted_at' => now()]);
         LoginHistory::create(['user_id' => $otherUser->id, 'email' => $otherUser->email, 'status' => 'success', 'ip_address' => '127.0.0.2', 'attempted_at' => now()]);
 
-        $this->actingAs($actor)->get(route('audit-logs.index'))->assertInertia(fn ($page) => $page->component('AuditLogs/Index')->has('logs.data', 1)->where('logs.data.0.id', $ownAudit->id));
-        $this->actingAs($actor)->get(route('login-history.index'))->assertInertia(fn ($page) => $page->component('LoginHistory/Index')->has('history.data', 1)->where('history.data.0.id', $ownLogin->id));
+        $this->actingAs($actor)->get(route('audit-logs.index'))->assertInertia(fn ($page) => $page->component('AuditLogs/Index', false)->has('logs.data', 1)->where('logs.data.0.id', $ownAudit->id));
+        $this->actingAs($actor)->get(route('login-history.index'))->assertInertia(fn ($page) => $page->component('LoginHistory/Index', false)->has('history.data', 1)->where('history.data.0.id', $ownLogin->id));
     }
 
     public function test_agency_role_page_does_not_expose_other_agency_roles(): void
@@ -131,7 +131,7 @@ class RoleScopeAndInheritanceTest extends TestCase
 
         $response = $this->actingAs($actor)->get(route('roles.index'));
         $response->assertOk();
-        $response->assertInertia(fn ($page) => $page->component('Roles/Index')
+        $response->assertInertia(fn ($page) => $page->component('Roles/Index', false)
             ->has('roles', 1)
             ->where('roles.0.id', $actorRole->id));
     }
