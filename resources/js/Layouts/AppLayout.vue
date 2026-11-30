@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import {
   LayoutDashboard, Users, ShieldCheck, ListTodo, Building2, BarChart3,
-  Menu, X, LogOut, Bell, ChevronLeft, CheckCircle2,
+  Menu, X, LogOut, Bell, ChevronLeft, CheckCircle2, ClipboardList, Clock3,
 } from 'lucide-vue-next'
 import logoMark from '../../images/branding/logo-mark.png'
 
@@ -13,15 +13,19 @@ const authUser = page.props.auth?.user as { name?: string; last_name?: string; e
 const flashSuccess = computed(() => (page.props.flash as { success?: string } | undefined)?.success)
 const displayName = computed(() => [authUser?.name, authUser?.last_name].filter(Boolean).join(' ') || 'کاربر سامانه')
 const userInitial = computed(() => displayName.value.trim().charAt(0) || 'هـ')
-const navigation = [
+const navigation = computed(() => { const items = [
   { label: 'داشبورد', href: '/dashboard', icon: LayoutDashboard },
   { label: 'کاربران', href: '/users', icon: Users },
   { label: 'نقش‌ها و دسترسی‌ها', href: '/roles', icon: ShieldCheck },
   { label: 'تسک‌ها', href: '/tasks', icon: ListTodo },
   { label: 'نمایندگی‌ها', href: '/agencies', icon: Building2 },
   { label: 'گزارش‌ها', href: '/reports', icon: BarChart3 },
-]
-const primaryMobileNav = navigation.slice(0, 4)
+];
+if ((page.props.auth as any)?.canViewAudit) items.push({ label: 'گزارش رویدادها', href: '/audit-logs', icon: ClipboardList });
+if ((page.props.auth as any)?.canViewLoginHistory) items.push({ label: 'تاریخچه ورود', href: '/login-history', icon: Clock3 });
+return items
+})
+const primaryMobileNav = computed(() => navigation.value.slice(0, 4))
 const isActive = (href: string) => page.url.split('?')[0] === href
 const closeMenu = () => { mobileMenuOpen.value = false }
 </script>
