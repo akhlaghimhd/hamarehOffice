@@ -23,6 +23,9 @@ class HandleInertiaRequests extends Middleware
                     ? $request->user()->only('id', 'name', 'last_name', 'email', 'user_type')
                     : null,
                 'canViewAudit' => $request->user()?->user_type === 'admin' || $request->user()?->hasPermission('audit.view'),
+                'canViewPermissionPool' => $request->user()?->user_type === 'admin' || $request->user()?->hasPermission('permissions.view'),
+                'canViewRoles' => $request->user()?->user_type === 'admin' || $request->user()?->hasPermission('roles.view'),
+                'canViewAgencies' => $request->user()?->user_type === 'admin',
                 'canViewLoginHistory' => $request->user()?->user_type === 'admin' || $request->user()?->hasPermission('login_history.view'),
             ],
             'flash' => [
