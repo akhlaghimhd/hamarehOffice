@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Users\UserCrudController;
 use App\Http\Controllers\Users\UserIndexController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
@@ -11,17 +12,14 @@ use Inertia\Inertia;
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:5,1')->name('login.store');
-
     Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->middleware('throttle:3,1')->name('password.email');
-
     Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
     Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.store');
 });
 
 Route::middleware('auth')->group(function () {
     Route::get('/', fn () => redirect()->route('dashboard'));
-
     Route::get('/dashboard', function () {
         return Inertia::render('Dashboard', [
             'stats' => [
@@ -34,6 +32,11 @@ Route::middleware('auth')->group(function () {
     })->name('dashboard');
 
     Route::get('/users', UserIndexController::class)->name('users.index');
+    Route::get('/users/create', [UserCrudController::class, 'create'])->name('users.create');
+    Route::post('/users', [UserCrudController::class, 'store'])->name('users.store');
+    Route::get('/users/{user}/edit', [UserCrudController::class, 'edit'])->name('users.edit');
+    Route::put('/users/{user}', [UserCrudController::class, 'update'])->name('users.update');
+    Route::delete('/users/{user}', [UserCrudController::class, 'destroy'])->name('users.destroy');
 
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });
