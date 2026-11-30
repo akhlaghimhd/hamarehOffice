@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3'
-import { onBeforeUnmount, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import TeamIllustration from '@/Components/Illustrations/TeamIllustration.vue'
-import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, ShieldCheck, Plus, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown, LoaderCircle } from 'lucide-vue-next'
+import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, ShieldCheck, Plus, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-vue-next'
 
 type UserRow = {
   id: string; name: string; last_name: string | null; employee_code: string | null
@@ -20,16 +20,15 @@ const props = defineProps<{
   canCreate: boolean; canEdit: boolean; canDelete: boolean
 }>()
 
-const search = defineModel<string>('search', { default: props.filters.search ?? '' })
-const status = defineModel<string>('status', { default: props.filters.status ?? '' })
-const perPage = defineModel<number>('perPage', { default: props.filters.per_page ?? 15 })
+const search = ref(props.filters.search ?? '')
+const status = ref(props.filters.status ?? '')
+const perPage = ref(props.filters.per_page ?? 15)
 let searchTimer: ReturnType<typeof setTimeout> | undefined
-let lastSearch = search.value
+let suppressFilterWatch = false
 
 const visitFiltered = (immediate = false) => {
   if (searchTimer) clearTimeout(searchTimer)
   const execute = () => {
-    lastSearch = search.value
     router.get('/users', {
       search: search.value.trim() || undefined,
       status: status.value || undefined,
@@ -42,11 +41,22 @@ const visitFiltered = (immediate = false) => {
   if (immediate) execute()
   else searchTimer = setTimeout(execute, 350)
 }
-watch(search, () => visitFiltered())
-watch([status, perPage], () => visitFiltered(true))
+watch([search, status, perPage], ([nextSearch, nextStatus, nextPerPage], [oldSearch, oldStatus, oldPerPage]) => {
+  if (suppressFilterWatch) { suppressFilterWatch = false; return }
+  const otherFilterChanged = nextStatus !== oldStatus || nextPerPage !== oldPerPage
+  visitFiltered(otherFilterChanged || nextSearch === oldSearch)
+})
+watch(() => [props.filters.search, props.filters.status, props.filters.per_page] as const, ([nextSearch, nextStatus, nextPerPage]) => {
+  if (nextSearch === search.value && nextStatus === status.value && nextPerPage === perPage.value) return
+  suppressFilterWatch = true
+  search.value = nextSearch ?? ''
+  status.value = nextStatus ?? ''
+  perPage.value = nextPerPage ?? 15
+})
 onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer) })
 
 const clearFilters = () => {
+  suppressFilterWatch = true
   search.value = ''
   status.value = ''
   perPage.value = 15
