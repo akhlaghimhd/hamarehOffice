@@ -103,7 +103,7 @@ class UserCrudController extends Controller
     public function update(UserUpdateRequest $request, User $user)
     {
         $actor = $request->user();
-        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor) || $this->canManageDirectPermissions($actor), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
 
         $data = $request->validated();
