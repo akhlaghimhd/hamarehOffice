@@ -161,6 +161,7 @@ class UserCrudController extends Controller
             abort_unless($target->agency_id === $actor->agency_id, Response::HTTP_NOT_FOUND);
             return;
         }
-        abort_unless($target->id === $actor->id || $target->manager_id === $actor->id, Response::HTTP_NOT_FOUND);
+        $roleIds = $actor->roles()->pluck('roles.id');
+        abort_unless($target->id === $actor->id || $target->roles()->whereIn('roles.id', $roleIds)->exists(), Response::HTTP_NOT_FOUND);
     }
 }
