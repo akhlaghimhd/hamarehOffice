@@ -33,7 +33,7 @@ const closeMenu = () => { mobileMenuOpen.value = false }
       class="fixed inset-y-0 right-0 z-50 flex w-[min(84vw,19rem)] flex-col border-l border-white/70 bg-white/95 shadow-2xl shadow-slate-900/10 backdrop-blur-xl transition-transform duration-300 ease-out lg:w-72 lg:translate-x-0 lg:shadow-none">
       <div class="flex h-[92px] items-center justify-between border-b border-slate-100/90 px-5">
         <div class="flex items-center gap-3">
-          <div class="flex size-12 items-center justify-center rounded-[17px] bg-violet-700 shadow-lg shadow-violet-900/20">
+          <div class="flex size-11 items-center justify-center rounded-[15px] border border-violet-100 bg-white shadow-sm shadow-violet-900/5">
             <img :src="logoMark" alt="نشان هماره‌یار" class="size-8 object-contain" />
           </div>
           <div>
