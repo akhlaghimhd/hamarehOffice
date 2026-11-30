@@ -76,6 +76,28 @@ class RoleScopeAndInheritanceTest extends TestCase
     }
 
 
+
+    public function test_actor_cannot_create_a_child_that_inherits_permissions_they_do_not_hold(): void
+    {
+        $agency = Agency::create(['name' => 'نمایندگی', 'code' => 'AG-PRIV', 'status' => 'active']);
+        $createRole = Permission::create(['name' => 'ایجاد نقش', 'slug' => 'roles.create', 'module' => 'roles', 'description' => 'ایجاد نقش در محدوده مجاز']);
+        $higherPermission = Permission::create(['name' => 'مشاهده همه کاربران', 'slug' => 'users.view_all', 'module' => 'users', 'description' => 'مشاهده کاربران خارج از محدوده معمول']);
+        $parent = Role::create(['agency_id' => $agency->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agency->id, 'name' => 'والد گسترده', 'slug' => 'parent.wide', 'is_system' => false]);
+        $parent->permissions()->attach($higherPermission->id);
+        $actorRole = Role::create(['agency_id' => $agency->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agency->id, 'name' => 'ایجادکننده نقش', 'slug' => 'role.creator.limited', 'is_system' => false]);
+        $actorRole->permissions()->attach($createRole->id);
+        $actor = User::create(['agency_id' => $agency->id, 'name' => 'Limited', 'last_name' => 'Creator', 'employee_code' => 'AG-00006', 'email' => 'limited-role-creator@example.com', 'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active']);
+        $actor->roles()->attach($actorRole->id);
+
+        $response = $this->actingAs($actor)->post(route('roles.store'), [
+            'name' => 'زیرنقش غیرمجاز', 'slug' => 'child.escalation', 'parent_id' => $parent->id,
+            'permission_ids' => [], 'denied_permission_ids' => [],
+        ]);
+
+        $response->assertStatus(422);
+        $this->assertDatabaseMissing('roles', ['slug' => 'child.escalation', 'agency_id' => $agency->id]);
+    }
+
     public function test_agency_audit_and_login_history_are_scoped_to_the_same_agency(): void
     {
         $agencyOne = Agency::create(['name' => 'نمایندگی یک', 'code' => 'AG-LOG1', 'status' => 'active']);
