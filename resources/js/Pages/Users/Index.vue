@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
-import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, ChevronRight, UserRound, ShieldCheck, Building2, CircleCheck, CircleX, Sparkles } from 'lucide-vue-next'
+import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, UserRound, ShieldCheck, CircleCheck, Sparkles } from 'lucide-vue-next'
 
 type UserRow = {
   id: string; name: string; last_name: string | null; employee_code: string | null
