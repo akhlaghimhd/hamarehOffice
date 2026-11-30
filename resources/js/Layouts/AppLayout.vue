@@ -33,7 +33,7 @@ const closeMenu = () => { mobileMenuOpen.value = false }
       class="fixed inset-y-0 right-0 z-50 flex w-[min(84vw,19rem)] flex-col border-l border-white/70 bg-white/95 shadow-2xl shadow-slate-900/10 backdrop-blur-xl transition-transform duration-300 ease-out lg:w-72 lg:translate-x-0 lg:shadow-none">
       <div class="flex h-[92px] items-center justify-between border-b border-slate-100/90 px-5">
         <div class="flex items-center gap-3">
-          <div class="flex size-12 items-center justify-center rounded-[17px] bg-slate-950 shadow-lg shadow-slate-900/20">
+          <div class="flex size-12 items-center justify-center rounded-[17px] bg-violet-700 shadow-lg shadow-violet-900/20">
             <img :src="logoMark" alt="نشان هماره‌یار" class="size-8 object-contain" />
           </div>
           <div>
@@ -63,15 +63,15 @@ const closeMenu = () => { mobileMenuOpen.value = false }
 
       <div class="mt-auto p-4">
         <div class="relative overflow-hidden rounded-2xl bg-slate-900 p-4 text-white">
-          <div class="absolute -left-7 -top-8 size-24 rounded-full bg-amber-400/15 blur-xl" />
-          <div class="relative flex items-center gap-2 text-amber-200">
+          <div class="absolute -left-7 -top-8 size-24 rounded-full bg-violet-300/20 blur-xl" />
+          <div class="relative flex items-center gap-2 text-violet-200">
             <Sparkles class="size-4" />
             <span class="text-[11px] font-semibold">همراهِ کارهای روزانه</span>
           </div>
           <p class="relative mt-2 text-xs leading-6 text-slate-300">فضای کار یکپارچه برای تمرکز و پیشبرد عملیات سازمان.</p>
         </div>
         <div class="mt-3 flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-3">
-          <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 text-sm font-bold text-amber-900">{{ userInitial }}</div>
+          <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-100 to-fuchsia-100 text-sm font-bold text-violet-900">{{ userInitial }}</div>
           <div class="min-w-0 flex-1">
             <p class="truncate text-xs font-bold text-slate-800">{{ displayName }}</p>
             <p class="mt-1 truncate text-[10px] text-slate-500" dir="ltr">{{ authUser?.email }}</p>
@@ -115,7 +115,7 @@ const closeMenu = () => { mobileMenuOpen.value = false }
     <nav class="fixed inset-x-3 bottom-3 z-30 grid grid-cols-4 rounded-2xl border border-white/80 bg-white/95 p-2 shadow-[0_16px_50px_-18px_rgba(15,23,42,.35)] backdrop-blur-xl lg:hidden" aria-label="ناوبری موبایل">
       <Link v-for="item in primaryMobileNav" :key="item.href" :href="item.href"
         class="flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium transition"
-        :class="isActive(item.href) ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100'"
+        :class="isActive(item.href) ? 'bg-violet-700 text-white' : 'text-slate-500 hover:bg-slate-100'"
         @click="closeMenu">
         <component :is="item.icon" class="size-[18px]" :stroke-width="1.8" />
         <span>{{ item.label }}</span>
