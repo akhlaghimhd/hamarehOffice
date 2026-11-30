@@ -9,7 +9,7 @@ type UserRow = {
   id: string; name: string; last_name: string | null; employee_code: string | null
   email: string; phone: string | null; user_type: string; status: string
   created_at: string | null
-  manager: { id: string; name: string; last_name: string | null } | null
+  roles: { id: string; name: string; slug: string }[]
 }
 type PageLink = { url: string | null; label: string; active: boolean }
 type SortKey = 'name' | 'email' | 'employee_code' | 'user_type' | 'status' | 'created_at'
