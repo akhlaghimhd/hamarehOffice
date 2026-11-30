@@ -27,7 +27,7 @@ class UserCrudController extends Controller
             'mode' => 'create', 'user' => null,
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'canManageRoles' => $canManageRoles,
-            'canEditUser' => $actor->user_type === 'admin' || $actor->hasPermission('users.edit'),
+            'canEditUser' => true,
             'canActivate' => $this->canActivate($actor),
             'canResetPassword' => $this->canResetPassword($actor),
         ]);
