@@ -25,14 +25,12 @@ class NewPasswordController extends Controller
                 ->withErrors(['email' => __('passwords.token')]);
         }
 
-        $result = Password::broker()->validateReset([
-            'email' => $email,
-            'token' => $token,
-        ]);
+        $broker = Password::broker();
+        $user = $broker->getUser(['email' => $email]);
 
-        if (! $result instanceof CanResetPassword) {
+        if (! ($user instanceof CanResetPassword) || ! $broker->tokenExists($user, $token)) {
             return redirect()->route('password.request')
-                ->withErrors(['email' => __($result)]);
+                ->withErrors(['email' => __('passwords.token')]);
         }
 
         return Inertia::render('Auth/ResetPassword', [
