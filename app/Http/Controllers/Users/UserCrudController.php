@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\UserStoreRequest;
 use App\Http\Requests\Users\UserUpdateRequest;
 use App\Models\Role;
+use App\Models\Agency;
 use App\Models\Permission;
 use App\Models\User;
 use App\Support\AuditLogger;
@@ -33,9 +34,9 @@ class UserCrudController extends Controller
             'employeeCodeNumber' => $employeeCodeNumber,
             'employeeCodeToken' => Crypt::encryptString($employeeCodeNumber),
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
+            'agencies' => $actor->user_type === 'admin' ? Agency::where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : [],
+            'canAssignAgency' => $actor->user_type === 'admin',
             'canManageRoles' => $canManageRoles,
-            'canManageDirectPermissions' => $this->canManageDirectPermissions($actor),
-            'permissions' => $this->canManageDirectPermissions($actor) ? $this->permissionOptions($actor) : [],
             'canEditUser' => true,
             'canActivate' => $this->canActivate($actor),
             'canResetPassword' => $this->canResetPassword($actor),
@@ -54,26 +55,24 @@ class UserCrudController extends Controller
         $employeeCode = $employeeCodePrefix.'-'.$employeeCodeNumber;
         if (User::withTrashed()->where('employee_code', $employeeCode)->exists()) throw ValidationException::withMessages(['employee_code_prefix' => 'این کد پرسنلی قبلاً ثبت شده است.']);
         $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : [];
-        $permissionIds = $this->canManageDirectPermissions($actor) ? ($data['permission_ids'] ?? []) : [];
+        $targetAgencyId = $actor->user_type === 'admin' ? ($data['agency_id'] ?? null) : $actor->agency_id;
         unset($data['role_ids'], $data['permission_ids'], $data['employee_code_prefix'], $data['employee_code_token']);
         $data['employee_code'] = $employeeCode;
-        $this->validateRoleScope($actor, $roleIds);
-        $this->validateDirectPermissionScope($actor, $permissionIds);
+        $this->validateRoleScope($actor, $roleIds, $targetAgencyId);
 
-        $data['agency_id'] = $actor->user_type === 'admin' ? null : $actor->agency_id;
+        $data['agency_id'] = $targetAgencyId;
         $data['manager_id'] = null; // reporting/authority comes from role assignments, not a manually selected person
         $data['user_type'] = 'employee'; // retained for compatibility; actual authorization is role-based
         $data['employee_code'] = $employeeCode;
         $data['password'] = Hash::make($data['password']);
         $data['status'] = $this->canActivate($actor) ? $data['status'] : 'active';
 
-        $createdUser = DB::transaction(function () use ($data, $roleIds, $permissionIds, $actor) {
+        $createdUser = DB::transaction(function () use ($data, $roleIds, $actor) {
             $user = User::create($data);
             if ($this->canManageRoles($actor)) $user->roles()->sync($roleIds);
-            if ($this->canManageDirectPermissions($actor)) $user->permissions()->sync($permissionIds);
             return $user;
         });
-        AuditLogger::record($actor, 'user.created', 'user', $createdUser->id, 'کاربر جدید ایجاد شد.', null, ['name' => $createdUser->name, 'last_name' => $createdUser->last_name, 'email' => $createdUser->email, 'employee_code' => $createdUser->employee_code, 'role_ids' => $roleIds, 'permission_ids' => $permissionIds]);
+        AuditLogger::record($actor, 'user.created', 'user', $createdUser->id, 'کاربر جدید ایجاد شد.', null, ['name' => $createdUser->name, 'last_name' => $createdUser->last_name, 'email' => $createdUser->email, 'employee_code' => $createdUser->employee_code, 'agency_id' => $createdUser->agency_id, 'role_ids' => $roleIds]);
 
         return redirect()->route('users.index')->with('success', 'کاربر جدید با موفقیت ایجاد شد.');
     }
@@ -81,7 +80,7 @@ class UserCrudController extends Controller
     public function edit(User $user): InertiaResponse
     {
         $actor = request()->user();
-        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor) || $this->canManageDirectPermissions($actor), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
         $canManageRoles = $this->canManageRoles($actor);
         $employeeCodeParts = explode('-', (string) $user->employee_code, 2);
@@ -92,13 +91,12 @@ class UserCrudController extends Controller
             'mode' => 'edit',
             'employeeCodeNumber' => $employeeCodeNumber,
             'employeeCodeToken' => $hasCodeSuffix ? null : Crypt::encryptString($employeeCodeNumber),
-            'user' => $user->only('id', 'name', 'last_name', 'email', 'employee_code', 'phone', 'status'),
+            'user' => $user->only('id', 'agency_id', 'name', 'last_name', 'email', 'employee_code', 'phone', 'status'),
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
+            'agencies' => $actor->user_type === 'admin' ? Agency::where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : [],
+            'canAssignAgency' => $actor->user_type === 'admin',
             'selectedRoleIds' => $canManageRoles ? $user->roles()->pluck('roles.id')->all() : [],
             'canManageRoles' => $canManageRoles,
-            'canManageDirectPermissions' => $this->canManageDirectPermissions($actor),
-            'permissions' => $this->canManageDirectPermissions($actor) ? $this->permissionOptions($actor) : [],
-            'selectedPermissionIds' => $this->canManageDirectPermissions($actor) ? $user->permissions()->pluck('permissions.id')->all() : [],
             'canEditUser' => $actor->user_type === 'admin' || $actor->hasPermission('users.edit'),
             'canActivate' => $this->canActivate($actor),
             'canResetPassword' => $this->canResetPassword($actor),
@@ -113,11 +111,11 @@ class UserCrudController extends Controller
 
         $oldValues = $user->only('name', 'last_name', 'email', 'employee_code', 'phone', 'status');
         $oldValues['role_ids'] = $user->roles()->pluck('roles.id')->all();
-        $oldValues['permission_ids'] = $user->permissions()->pluck('permissions.id')->all();
         $data = $request->validated();
         $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : null;
-        $permissionIds = $this->canManageDirectPermissions($actor) ? ($data['permission_ids'] ?? []) : null;
+        $targetAgencyId = $actor->user_type === 'admin' ? ($data['agency_id'] ?? $user->agency_id) : $actor->agency_id;
         unset($data['role_ids'], $data['permission_ids'], $data['employee_code'], $data['user_type'], $data['manager_id'], $data['employee_code_prefix'], $data['employee_code_token']);
+        if ($actor->user_type === 'admin') $data['agency_id'] = $targetAgencyId; else unset($data['agency_id']);
         if ($actor->user_type === 'admin' || $actor->hasPermission('users.edit')) {
             $prefix = strtoupper((string) $request->validated('employee_code_prefix', explode('-', (string) $user->employee_code, 2)[0]));
             $suffix = explode('-', (string) $user->employee_code, 2)[1] ?? '';
@@ -129,8 +127,7 @@ class UserCrudController extends Controller
             if (User::withTrashed()->where('employee_code', $newCode)->where('id', '!=', $user->id)->exists()) throw ValidationException::withMessages(['employee_code_prefix' => 'این کد پرسنلی قبلاً ثبت شده است.']);
             $data['employee_code'] = $newCode;
         }
-        $this->validateRoleScope($actor, $roleIds ?? []);
-        $this->validateDirectPermissionScope($actor, $permissionIds ?? []);
+        $this->validateRoleScope($actor, $roleIds ?? [], $targetAgencyId);
         if (! $this->canActivate($actor)) unset($data['status']);
         if ($actor->user_type !== 'admin' && ! $actor->hasPermission('users.edit')) {
             $data = [];
@@ -138,15 +135,13 @@ class UserCrudController extends Controller
         if (! $this->canResetPassword($actor) || empty($data['password'])) unset($data['password']);
         else $data['password'] = Hash::make($data['password']);
 
-        DB::transaction(function () use ($user, $data, $roleIds, $permissionIds) {
+        DB::transaction(function () use ($user, $data, $roleIds) {
             $user->fill($data)->save();
             if ($roleIds !== null) $user->roles()->sync($roleIds);
-            if ($permissionIds !== null) $user->permissions()->sync($permissionIds);
         });
         $updatedUser = $user->fresh();
         $newValues = $updatedUser->only('name', 'last_name', 'email', 'employee_code', 'phone', 'status');
         $newValues['role_ids'] = $updatedUser->roles()->pluck('roles.id')->all();
-        $newValues['permission_ids'] = $updatedUser->permissions()->pluck('permissions.id')->all();
         AuditLogger::record($actor, 'user.updated', 'user', $user->id, 'اطلاعات یا دسترسی‌های کاربر ویرایش شد.', $oldValues, $newValues);
 
         return redirect()->route('users.index')->with('success', 'تغییرات کاربر با موفقیت ذخیره شد.');
@@ -174,29 +169,6 @@ class UserCrudController extends Controller
         return $number;
     }
 
-    private function canManageDirectPermissions(User $actor): bool
-    {
-        return $actor->user_type === 'admin' || $actor->hasPermission('users.manage_permissions');
-    }
-
-    private function permissionOptions(User $actor)
-    {
-        $query = Permission::query()->orderBy('module')->orderBy('name');
-        if ($actor->user_type !== 'admin') {
-            $allowed = $this->effectivePermissionSlugs($actor);
-            $query->whereIn('slug', $allowed);
-        }
-        return $query->get(['id', 'name', 'slug', 'module', 'description']);
-    }
-
-    private function validateDirectPermissionScope(User $actor, array $permissionIds): void
-    {
-        if ($actor->user_type === 'admin' || ! $permissionIds) return;
-        $allowed = $this->effectivePermissionSlugs($actor);
-        $selected = Permission::query()->whereIn('id', $permissionIds)->pluck('slug');
-        abort_unless($selected->count() === count(array_unique($permissionIds)) && $selected->every(fn ($slug) => $allowed->contains($slug)), Response::HTTP_UNPROCESSABLE_ENTITY, 'نمی‌توانید مجوزی بالاتر از سطح دسترسی خود به کاربر بدهید.');
-    }
-
     private function canManageRoles(User $actor): bool
     {
         return $actor->user_type === 'admin' || $actor->hasPermission('users.manage_roles');
@@ -204,42 +176,46 @@ class UserCrudController extends Controller
 
     private function roleOptions(User $actor)
     {
-        $query = Role::query()->with('permissions:id,slug')->select('id', 'name', 'slug', 'agency_id');
+        $query = Role::query()->whereIn('scope', ['company', 'agency'])->with(['permissions:id,slug', 'parent']);
         if ($actor->user_type === 'admin') {
-            return $query->orderBy('name')->get()->map(fn (Role $role) => [
-                'id' => $role->id, 'name' => $role->name, 'slug' => $role->slug,
-            ]);
+            $roles = $query->orderBy('name')->get();
+        } else {
+            $scope = $actor->agency_id ? 'agency' : 'company';
+            $query->where('scope', $scope)->where('agency_id', $actor->agency_id);
+            $allowedIds = Permission::query()->whereIn('slug', $this->effectivePermissionSlugs($actor))->pluck('id')->all();
+            $roles = $query->orderBy('name')->get()->filter(fn (Role $role) => collect($role->effectivePermissionIds())->every(fn ($id) => in_array($id, $allowedIds, true)))->values();
         }
-        $query->where(fn ($scope) => $scope->whereNull('agency_id')->orWhere('agency_id', $actor->agency_id));
-        $allowed = $this->effectivePermissionSlugs($actor);
 
-        return $query->orderBy('name')->get()->filter(
-            fn (Role $role) => $role->permissions->every(fn ($permission) => $allowed->contains($permission->slug))
-        )->values()->map(fn (Role $role) => [
+        return $roles->map(fn (Role $role) => [
             'id' => $role->id, 'name' => $role->name, 'slug' => $role->slug,
+            'scope' => $role->scope, 'scope_key' => $role->scope_key, 'agency_id' => $role->agency_id,
+            'effective_permission_ids' => $role->effectivePermissionIds(),
         ]);
     }
 
-    private function validateRoleScope(User $actor, array $roleIds): void
+    private function validateRoleScope(User $actor, array $roleIds, ?string $targetAgencyId): void
     {
         if (! $roleIds) return;
-        $query = Role::query()->with('permissions:id,slug')->whereIn('id', $roleIds);
+        $query = Role::query()->whereIn('id', $roleIds)->whereIn('scope', ['company', 'agency']);
+        if ($targetAgencyId === null) $query->where('scope', 'company')->whereNull('agency_id');
+        else $query->where('scope', 'agency')->where('agency_id', $targetAgencyId);
+
+        $roles = $query->get();
+        abort_unless($roles->count() === count(array_unique($roleIds)), Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش‌ها باید فقط از محدوده شرکت یا همان نمایندگی انتخاب شوند؛ قالب‌ها قابل انتساب نیستند.');
+
         if ($actor->user_type !== 'admin') {
-            $query->where(fn ($scope) => $scope->whereNull('agency_id')->orWhere('agency_id', $actor->agency_id));
-            $allowed = $this->effectivePermissionSlugs($actor);
-            $roles = $query->get();
-            $safe = $roles->count() === count(array_unique($roleIds))
-                && $roles->every(fn (Role $role) => $role->permissions->every(fn ($permission) => $allowed->contains($permission->slug)));
+            abort_unless($targetAgencyId === $actor->agency_id, Response::HTTP_UNPROCESSABLE_ENTITY, 'تخصیص کاربر خارج از نمایندگی خودتان مجاز نیست.');
+            $allowedIds = Permission::query()->whereIn('slug', $this->effectivePermissionSlugs($actor))->pluck('id')->all();
+            $safe = $roles->every(fn (Role $role) => collect($role->effectivePermissionIds())->every(fn ($id) => in_array($id, $allowedIds, true)));
             abort_unless($safe, Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش انتخاب‌شده دارای دسترسی بالاتر از سطح مجاز شماست.');
-            return;
         }
-        abort_unless($query->count() === count(array_unique($roleIds)), Response::HTTP_UNPROCESSABLE_ENTITY, 'یک یا چند نقش انتخاب‌شده معتبر نیست.');
     }
 
     private function effectivePermissionSlugs(User $actor)
     {
         $direct = $actor->permissions()->pluck('slug');
-        $fromRoles = $actor->roles()->with('permissions')->get()->pluck('permissions')->flatten()->pluck('slug');
+        $rolePermissionIds = $actor->roles()->get()->flatMap(fn (Role $role) => $role->effectivePermissionIds())->unique()->values();
+        $fromRoles = Permission::query()->whereIn('id', $rolePermissionIds)->pluck('slug');
         return $direct->merge($fromRoles)->unique()->values();
     }
 
