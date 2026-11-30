@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\UserStoreRequest;
 use App\Http\Requests\Users\UserUpdateRequest;
 use App\Models\Role;
+use App\Models\Permission;
 use App\Models\User;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,8 @@ class UserCrudController extends Controller
             'mode' => 'create', 'user' => null,
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'canManageRoles' => $canManageRoles,
+            'canManageDirectPermissions' => $this->canManageDirectPermissions($actor),
+            'permissions' => $this->canManageDirectPermissions($actor) ? $this->permissionOptions($actor) : [],
             'canEditUser' => true,
             'canActivate' => $this->canActivate($actor),
             'canResetPassword' => $this->canResetPassword($actor),
@@ -40,8 +43,10 @@ class UserCrudController extends Controller
         abort_unless($actor->user_type === 'admin' || $actor->agency_id !== null || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN, 'برای ایجاد کاربر در این محدوده، امکان تخصیص نقش لازم است.');
         $data = $request->validated();
         $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : [];
-        unset($data['role_ids']);
+        $permissionIds = $this->canManageDirectPermissions($actor) ? ($data['permission_ids'] ?? []) : [];
+        unset($data['role_ids'], $data['permission_ids'], $data['employee_code_prefix'], $data['employee_code_token']);
         $this->validateRoleScope($actor, $roleIds);
+        $this->validateDirectPermissionScope($actor, $permissionIds);
 
         $data['agency_id'] = $actor->user_type === 'admin' ? null : $actor->agency_id;
         $data['manager_id'] = null; // reporting/authority comes from role assignments, not a manually selected person
@@ -50,9 +55,10 @@ class UserCrudController extends Controller
         $data['password'] = Hash::make($data['password']);
         $data['status'] = $this->canActivate($actor) ? $data['status'] : 'active';
 
-        DB::transaction(function () use ($data, $roleIds, $actor) {
+        DB::transaction(function () use ($data, $roleIds, $permissionIds, $actor) {
             $user = User::create($data);
             if ($this->canManageRoles($actor)) $user->roles()->sync($roleIds);
+            if ($this->canManageDirectPermissions($actor)) $user->permissions()->sync($permissionIds);
         });
 
         return redirect()->route('users.index')->with('success', 'کاربر جدید با موفقیت ایجاد شد.');
@@ -71,6 +77,9 @@ class UserCrudController extends Controller
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'selectedRoleIds' => $canManageRoles ? $user->roles()->pluck('roles.id')->all() : [],
             'canManageRoles' => $canManageRoles,
+            'canManageDirectPermissions' => $this->canManageDirectPermissions($actor),
+            'permissions' => $this->canManageDirectPermissions($actor) ? $this->permissionOptions($actor) : [],
+            'selectedPermissionIds' => $this->canManageDirectPermissions($actor) ? $user->permissions()->pluck('permissions.id')->all() : [],
             'canEditUser' => $actor->user_type === 'admin' || $actor->hasPermission('users.edit'),
             'canActivate' => $this->canActivate($actor),
             'canResetPassword' => $this->canResetPassword($actor),
@@ -85,8 +94,10 @@ class UserCrudController extends Controller
 
         $data = $request->validated();
         $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : null;
-        unset($data['role_ids'], $data['employee_code'], $data['user_type'], $data['manager_id']);
+        $permissionIds = $this->canManageDirectPermissions($actor) ? ($data['permission_ids'] ?? []) : null;
+        unset($data['role_ids'], $data['permission_ids'], $data['employee_code'], $data['user_type'], $data['manager_id'], $data['employee_code_prefix'], $data['employee_code_token']);
         $this->validateRoleScope($actor, $roleIds ?? []);
+        $this->validateDirectPermissionScope($actor, $permissionIds ?? []);
         if (! $this->canActivate($actor)) unset($data['status']);
         if ($actor->user_type !== 'admin' && ! $actor->hasPermission('users.edit')) {
             $data = [];
@@ -94,9 +105,10 @@ class UserCrudController extends Controller
         if (! $this->canResetPassword($actor) || empty($data['password'])) unset($data['password']);
         else $data['password'] = Hash::make($data['password']);
 
-        DB::transaction(function () use ($user, $data, $roleIds) {
+        DB::transaction(function () use ($user, $data, $roleIds, $permissionIds) {
             $user->fill($data)->save();
             if ($roleIds !== null) $user->roles()->sync($roleIds);
+            if ($permissionIds !== null) $user->permissions()->sync($permissionIds);
         });
 
         return redirect()->route('users.index')->with('success', 'تغییرات کاربر با موفقیت ذخیره شد.');
@@ -122,6 +134,29 @@ class UserCrudController extends Controller
         } while (User::withTrashed()->where('employee_code', $code)->exists());
 
         return $code;
+    }
+
+    private function canManageDirectPermissions(User $actor): bool
+    {
+        return $actor->user_type === 'admin' || $actor->hasPermission('users.manage_permissions');
+    }
+
+    private function permissionOptions(User $actor)
+    {
+        $query = Permission::query()->orderBy('module')->orderBy('name');
+        if ($actor->user_type !== 'admin') {
+            $allowed = $this->effectivePermissionSlugs($actor);
+            $query->whereIn('slug', $allowed);
+        }
+        return $query->get(['id', 'name', 'slug', 'module', 'description']);
+    }
+
+    private function validateDirectPermissionScope(User $actor, array $permissionIds): void
+    {
+        if ($actor->user_type === 'admin' || ! $permissionIds) return;
+        $allowed = $this->effectivePermissionSlugs($actor);
+        $selected = Permission::query()->whereIn('id', $permissionIds)->pluck('slug');
+        abort_unless($selected->count() === count(array_unique($permissionIds)) && $selected->every(fn ($slug) => $allowed->contains($slug)), Response::HTTP_UNPROCESSABLE_ENTITY, 'نمی‌توانید مجوزی بالاتر از سطح دسترسی خود به کاربر بدهید.');
     }
 
     private function canManageRoles(User $actor): bool
