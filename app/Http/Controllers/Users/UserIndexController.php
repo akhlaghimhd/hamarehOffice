@@ -27,7 +27,7 @@ class UserIndexController extends Controller
         if (! $isSystemAdmin) {
             if ($actor->agency_id !== null) {
                 $query->where('agency_id', $actor->agency_id);
-            } else {
+            } elseif (! $canViewAll) {
                 $roleIds = $actor->roles()->pluck('roles.id');
                 $query->where(fn ($scope) => $scope->whereKey($actor->id)->orWhereHas('roles', fn ($roles) => $roles->whereIn('roles.id', $roleIds)));
             }
