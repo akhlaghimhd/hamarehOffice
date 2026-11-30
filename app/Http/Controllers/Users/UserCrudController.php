@@ -114,8 +114,19 @@ class UserCrudController extends Controller
     {
         if (! $managerId) return;
         abort_if($managerId === $userId, Response::HTTP_UNPROCESSABLE_ENTITY, 'کاربر نمی‌تواند مدیر مستقیم خودش باشد.');
-        $manager = User::query()->findOrFail($managerId);
+        $manager = User::query()->where('status', 'active')->findOrFail($managerId);
         $this->assertInScope($actor, $manager);
+        if ($userId !== null) {
+            $cursor = $manager;
+            $visited = [];
+            while ($cursor && $cursor->manager_id && ! in_array($cursor->id, $visited, true)) {
+                if ($cursor->manager_id === $userId) {
+                    abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'انتخاب این مدیر باعث ایجاد چرخه در ساختار سازمانی می‌شود.');
+                }
+                $visited[] = $cursor->id;
+                $cursor = User::query()->find($cursor->manager_id);
+            }
+        }
     }
 
     private function assertInScope(User $actor, User $target): void
