@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Roles;
 use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
@@ -56,6 +57,7 @@ class RoleManagementController extends Controller
         $data['agency_id'] = $isAdmin ? null : $actor->agency_id;
         $role = Role::create($data);
         if ($isAdmin || $actor->hasPermission('permissions.manage')) $role->permissions()->sync($permissionIds);
+        AuditLogger::record($actor, 'role.created', 'role', $role->id, 'نقش جدید ایجاد شد.', null, ['name' => $role->name, 'slug' => $role->slug, 'permission_ids' => $permissionIds]);
 
         return back()->with('success', 'نقش جدید با موفقیت ایجاد شد.');
     }
@@ -68,6 +70,8 @@ class RoleManagementController extends Controller
         $this->assertRoleScope($actor, $role);
         abort_if($role->is_system && ! $isAdmin, Response::HTTP_FORBIDDEN, 'نقش سیستمی فقط توسط مدیر ارشد قابل تغییر است.');
 
+        $oldValues = $role->only('name', 'slug', 'description');
+        $oldValues['permission_ids'] = $role->permissions()->pluck('permissions.id')->all();
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'slug' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9][a-z0-9._-]*$/', Rule::unique('roles', 'slug')->where('agency_id', $role->agency_id)->ignore($role->id)],
@@ -85,6 +89,9 @@ class RoleManagementController extends Controller
         if (! $isAdmin && $permissionIds !== null) $this->validatePermissionScope($actor, $permissionIds);
         $role->fill($data)->save();
         if ($permissionIds !== null) $role->permissions()->sync($permissionIds);
+        $newValues = $role->fresh()->only('name', 'slug', 'description');
+        $newValues['permission_ids'] = $role->permissions()->pluck('permissions.id')->all();
+        AuditLogger::record($actor, 'role.updated', 'role', $role->id, 'نقش یا مجوزهای آن ویرایش شد.', $oldValues, $newValues);
 
         return back()->with('success', 'تغییرات نقش با موفقیت ذخیره شد.');
     }
@@ -96,7 +103,9 @@ class RoleManagementController extends Controller
         abort_unless($isAdmin || $actor->hasPermission('roles.delete'), Response::HTTP_FORBIDDEN);
         $this->assertRoleScope($actor, $role);
         abort_if($role->is_system, Response::HTTP_FORBIDDEN, 'حذف نقش سیستمی مجاز نیست.');
+        $oldValues = $role->only('name', 'slug', 'description');
         $role->delete();
+        AuditLogger::record($actor, 'role.deleted', 'role', $role->id, 'نقش حذف شد.', $oldValues, null);
 
         return back()->with('success', 'نقش با موفقیت حذف شد.');
     }
