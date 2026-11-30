@@ -112,7 +112,7 @@ const closeMenu = () => { mobileMenuOpen.value = false }
       </main>
     </div>
 
-    <nav class="fixed inset-x-3 bottom-3 z-30 grid grid-cols-4 rounded-2xl border border-white/80 bg-white/95 p-2 shadow-[0_16px_50px_-18px_rgba(15,23,42,.35)] backdrop-blur-xl sm:hidden" aria-label="ناوبری موبایل">
+    <nav class="fixed inset-x-3 bottom-3 z-30 grid grid-cols-4 rounded-2xl border border-white/80 bg-white/95 p-2 shadow-[0_16px_50px_-18px_rgba(15,23,42,.35)] backdrop-blur-xl lg:hidden" aria-label="ناوبری موبایل">
       <Link v-for="item in primaryMobileNav" :key="item.href" :href="item.href"
         class="flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium transition"
         :class="isActive(item.href) ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100'"
