@@ -21,8 +21,8 @@ class UserIndexController extends Controller
         abort_unless($isSystemAdmin || $canViewAll || $canViewOwn, Response::HTTP_FORBIDDEN);
 
         $query = User::query()
-            ->select(['id', 'agency_id', 'manager_id', 'name', 'last_name', 'employee_code', 'email', 'phone', 'user_type', 'status', 'created_at'])
-            ->with('manager:id,name,last_name');
+            ->select(['id', 'agency_id', 'name', 'last_name', 'employee_code', 'email', 'phone', 'user_type', 'status', 'created_at'])
+            ->with('roles:id,name,slug');
 
         if (! $isSystemAdmin) {
             if ($actor->agency_id !== null) {
@@ -70,6 +70,7 @@ class UserIndexController extends Controller
             'canCreate' => $isSystemAdmin || $actor->hasPermission('users.create'),
             'canEdit' => $isSystemAdmin || $actor->hasPermission('users.edit'),
             'canDelete' => $isSystemAdmin || $actor->hasPermission('users.delete'),
+            'canManageRoles' => $isSystemAdmin || $actor->hasPermission('users.manage_roles'),
         ]);
     }
 }
