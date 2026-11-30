@@ -4,7 +4,6 @@ import { ref } from 'vue'
 
 const props = defineProps<{ email: string; token: string }>()
 const form = useForm({ token: props.token, email: props.email, password: '', password_confirmation: '' })
-const emailLocked = Boolean(props.email)
 const showPassword = ref(false)
 const showPasswordConfirmation = ref(false)
 const submit = () => form.post('/reset-password')
@@ -20,8 +19,8 @@ const submit = () => form.post('/reset-password')
       <form class="mt-6 space-y-4" novalidate @submit.prevent="submit">
         <div>
           <label for="email" class="mb-2 block text-sm font-semibold text-slate-700">ایمیل حساب</label>
-          <input id="email" v-model="form.email" type="email" dir="ltr" autocomplete="email" :readonly="emailLocked" :class="['h-12 w-full rounded-xl border px-4 text-left outline-none focus:border-purple-500', emailLocked ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500' : 'border-slate-200 bg-slate-50']" />
-          <p v-if="emailLocked" class="mt-1 text-xs text-slate-500">این ایمیل به لینک بازیابی شما متصل است و قابل تغییر نیست.</p>
+          <input id="email" v-model="form.email" type="email" dir="ltr" autocomplete="email" readonly :class="['h-12 w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 text-left text-slate-500 outline-none focus:border-purple-500']" />
+          <p class="mt-1 text-xs text-slate-500">این ایمیل به لینک بازیابی شما متصل است و قابل تغییر نیست.</p>
           <p v-if="form.errors.email" class="mt-2 text-xs text-red-600">{{ form.errors.email }}</p>
         </div>
         <div>
