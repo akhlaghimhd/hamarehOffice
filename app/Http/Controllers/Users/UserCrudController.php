@@ -20,6 +20,7 @@ class UserCrudController extends Controller
     {
         $actor = request()->user();
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.create'), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->agency_id !== null || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN, 'برای ایجاد کاربر در این محدوده، امکان تخصیص نقش لازم است.');
         $canManageRoles = $this->canManageRoles($actor);
 
         return Inertia::render('Users/Form', [
@@ -35,6 +36,7 @@ class UserCrudController extends Controller
     {
         $actor = $request->user();
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.create'), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->agency_id !== null || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN, 'برای ایجاد کاربر در این محدوده، امکان تخصیص نقش لازم است.');
         $data = $request->validated();
         $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : [];
         unset($data['role_ids']);
