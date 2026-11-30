@@ -20,10 +20,9 @@ class UserStoreRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
+            'agency_id' => ['nullable', 'uuid', Rule::exists('agencies', 'id')->where('status', 'active')],
             'role_ids' => ['sometimes', 'array'],
-            'permission_ids' => ['sometimes', 'array'],
             'role_ids.*' => ['uuid', 'distinct', 'exists:roles,id'],
-            'permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ];
     }
@@ -32,7 +31,7 @@ class UserStoreRequest extends FormRequest
     {
         $validator->after(function (Validator $validator) {
             $actor = $this->user();
-            $mustAssignRole = $actor && $actor->user_type !== 'admin' && $actor->agency_id === null && $actor->hasPermission('users.manage_roles');
+            $mustAssignRole = $actor && $actor->user_type !== 'admin' && $actor->hasPermission('users.manage_roles');
             if ($mustAssignRole && count((array) $this->input('role_ids', [])) < 1) {
                 $validator->errors()->add('role_ids', 'برای کاربری که در محدوده نقش‌ها مدیریت می‌شود، حداقل یک نقش انتخاب کنید.');
             }
@@ -54,8 +53,6 @@ class UserStoreRequest extends FormRequest
             'phone.max' => 'شماره موبایل بیش از حد طولانی است.',
             'status.in' => 'وضعیت انتخاب‌شده معتبر نیست.',
             'role_ids.array' => 'نقش‌های انتخاب‌شده معتبر نیستند.',
-            'permission_ids.array' => 'مجوزهای انتخاب‌شده معتبر نیستند.',
-            'permission_ids.*.exists' => 'یکی از مجوزهای انتخاب‌شده در سامانه وجود ندارد.',
             'role_ids.min' => 'برای این کاربر حداقل یک نقش انتخاب کنید.',
             'role_ids.*.exists' => 'یکی از نقش‌های انتخاب‌شده در سامانه وجود ندارد.',
             'password.required' => 'وارد کردن رمز عبور الزامی است.',
