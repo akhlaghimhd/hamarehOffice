@@ -23,7 +23,7 @@ class UserUpdateRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'phone' => ['nullable', 'string', 'max:30'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
-            'agency_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('agencies', 'id')->where('status', 'active')],
+            'agency_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('agencies', 'id')],
             'role_ids' => ['sometimes', 'array'],
             'role_ids.*' => ['uuid', 'distinct', 'exists:roles,id'],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
