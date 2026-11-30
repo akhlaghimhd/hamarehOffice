@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Roles\RoleManagementController;
 use App\Http\Controllers\Users\UserCrudController;
 use App\Http\Controllers\Users\UserIndexController;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/users/{user}/edit', [UserCrudController::class, 'edit'])->name('users.edit');
     Route::put('/users/{user}', [UserCrudController::class, 'update'])->name('users.update');
     Route::delete('/users/{user}', [UserCrudController::class, 'destroy'])->name('users.destroy');
+
+    Route::get('/roles', [RoleManagementController::class, 'index'])->name('roles.index');
+    Route::post('/roles', [RoleManagementController::class, 'store'])->name('roles.store');
+    Route::put('/roles/{role}', [RoleManagementController::class, 'update'])->name('roles.update');
+    Route::delete('/roles/{role}', [RoleManagementController::class, 'destroy'])->name('roles.destroy');
 
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });
