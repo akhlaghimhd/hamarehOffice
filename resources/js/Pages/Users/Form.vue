@@ -2,37 +2,43 @@
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import { ArrowRight, Eye, EyeOff, Save, UserRound, ShieldCheck, KeyRound, BadgeCheck } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-type UserData = { id: string; name: string; last_name: string | null; email: string; employee_code: string | null; phone: string | null; status: string }
-type RoleOption = { id: string; name: string; slug: string }
-type PermissionOption = { id: string; name: string; slug: string; module: string; description: string | null }
+type UserData = { id: string; agency_id: string | null; name: string; last_name: string | null; email: string; employee_code: string | null; phone: string | null; status: string }
+type RoleOption = { id: string; name: string; slug: string; scope: string; scope_key: string; agency_id: string | null; effective_permission_ids: string[] }
+type AgencyOption = { id: string; name: string; code: string }
 const props = defineProps<{
   mode: 'create' | 'edit'; user: UserData | null; roles: RoleOption[]; selectedRoleIds?: string[]
-  employeeCodeNumber: string; employeeCodeToken: string | null; permissions: PermissionOption[]; selectedPermissionIds?: string[]
-  canManageRoles: boolean; canManageDirectPermissions: boolean; canEditUser: boolean; canActivate: boolean; canResetPassword: boolean
+  agencies: AgencyOption[]; canAssignAgency: boolean; actorAgencyId: string | null
+  employeeCodeNumber: string; employeeCodeToken: string | null
+  canManageRoles: boolean; canEditUser: boolean; canActivate: boolean; canResetPassword: boolean
 }>()
 const isEdit = props.mode === 'edit'
 const showPassword = ref(false)
 const currentEmployeeCode = props.user?.employee_code ?? ''
 const codeParts = currentEmployeeCode.includes('-') ? currentEmployeeCode.split('-', 2) : ['HY', '']
-const permissionModuleNames: Record<string, string> = { users: 'کاربران', roles: 'نقش‌ها', permissions: 'مجوزها', tasks: 'تسک‌ها', agencies: 'نمایندگی‌ها', units: 'واحدها', dashboard: 'داشبورد', profile: 'پروفایل' }
-const groupedPermissions = computed(() => props.permissions.reduce<Record<string, PermissionOption[]>>((groups, permission) => { (groups[permission.module] ??= []).push(permission); return groups }, {}))
 const form = useForm({
   name: props.user?.name ?? '',
   last_name: props.user?.last_name ?? '',
   email: props.user?.email ?? '',
   phone: props.user?.phone ?? '',
+  agency_id: props.user?.agency_id ?? props.actorAgencyId ?? '',
   employee_code_prefix: codeParts[0] || 'HY',
   employee_code_token: props.employeeCodeToken ?? '',
-  permission_ids: props.selectedPermissionIds ?? [],
   status: props.user?.status ?? 'active',
   role_ids: props.selectedRoleIds ?? [],
   password: '',
   password_confirmation: '',
 })
+const visibleRoles = computed(() => {
+  if (form.agency_id) return props.roles.filter(role => role.scope === 'agency' && role.agency_id === form.agency_id)
+  return props.roles.filter(role => role.scope === 'company' && role.agency_id === null)
+})
+watch(() => form.agency_id, () => {
+  form.role_ids = form.role_ids.filter(id => visibleRoles.value.some(role => role.id === id))
+})
 const submit = () => isEdit
-  ? form.put(`/users/${props.user!.id}`, { preserveScroll: true })
+  ? form.put('/users/' + props.user!.id, { preserveScroll: true })
   : form.post('/users', { preserveScroll: true })
 </script>
 
@@ -64,36 +70,20 @@ const submit = () => isEdit
       <div class="border-t border-slate-100">
         <div class="flex items-center gap-2 px-4 py-3.5 sm:px-5"><KeyRound class="size-4 text-violet-600" /><h2 class="text-sm font-bold text-slate-800">نقش‌های کاربر</h2><span class="mr-auto rounded-full bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700">چند انتخابی</span></div>
         <div class="px-4 pb-4 sm:px-5 sm:pb-5">
+          <div v-if="canAssignAgency" class="mb-4"><label for="agency_id" class="mb-1.5 block text-xs font-semibold text-slate-600">محدوده سازمانی</label><select id="agency_id" v-model="form.agency_id" class="app-field w-full"><option value="">شرکت اصلی</option><option v-for="agency in agencies" :key="agency.id" :value="agency.id">{{ agency.name }} ({{ agency.code }})</option></select><p v-if="form.errors.agency_id" class="mt-1 text-xs text-rose-600">{{ form.errors.agency_id }}</p><p class="mt-1 text-[11px] text-slate-400">نقش‌های فهرست‌شده فقط متعلق به محدوده انتخاب‌شده هستند.</p></div>
           <div v-if="canManageRoles">
             <p class="mb-3 text-xs leading-6 text-slate-500">دسترسی و مسئولیت‌های کاربر را با یک یا چند نقش تعیین کنید؛ انتخاب مدیر مستقیم یا نوع حساب ثابت در این فرم وجود ندارد.</p>
-            <div v-if="roles.length" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              <label v-for="role in roles" :key="role.id" class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 p-3 transition hover:border-violet-300 hover:bg-violet-50/40" :class="form.role_ids.includes(role.id) ? 'border-violet-300 bg-violet-50/60' : ''">
+            <div v-if="visibleRoles.length" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <label v-for="role in visibleRoles" :key="role.id" class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 p-3 transition hover:border-violet-300 hover:bg-violet-50/40" :class="form.role_ids.includes(role.id) ? 'border-violet-300 bg-violet-50/60' : ''">
                 <input v-model="form.role_ids" type="checkbox" :value="role.id" class="mt-0.5 size-4 accent-violet-700" />
                 <span class="min-w-0"><span class="block text-xs font-bold text-slate-800">{{ role.name }}</span><span class="mt-1 block truncate text-[10px] text-slate-400" dir="ltr">{{ role.slug }}</span></span>
               </label>
             </div>
-            <div v-else class="rounded-xl border border-dashed border-slate-200 px-4 py-5 text-center text-xs text-slate-500">هنوز نقشی در بخش مدیریت نقش‌ها تعریف نشده است.</div>
+            <div v-else class="rounded-xl border border-dashed border-slate-200 px-4 py-5 text-center text-xs text-slate-500">برای این محدوده هنوز نقش قابل انتسابی تعریف نشده است. ابتدا در مدیریت نقش‌ها یک نقش در همین محدوده ایجاد کنید.</div>
             <p v-if="form.errors.role_ids || form.errors['role_ids.0']" class="mt-2 text-xs text-rose-600">{{ form.errors.role_ids || form.errors['role_ids.0'] }}</p>
           </div>
           <div v-else class="rounded-xl bg-slate-50 px-3 py-3 text-xs leading-6 text-slate-500">برای تعیین یا تغییر نقش‌های کاربر، مجوز «مدیریت نقش‌های کاربران» لازم است. نقش‌های فعلی کاربر حفظ می‌شوند.</div>
         </div>
-      </div>
-
-      <div v-if="canManageDirectPermissions" class="border-t border-slate-100">
-        <details class="group">
-          <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3.5 sm:px-5">
-            <ShieldCheck class="size-4 text-violet-600" /><h2 class="text-sm font-bold text-slate-800">مجوزهای مستقیم</h2><span class="mr-auto rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-500">{{ form.permission_ids.length.toLocaleString('fa-IR') }} مجوز</span>
-          </summary>
-          <div class="space-y-3 px-4 pb-4 sm:px-5 sm:pb-5">
-            <section v-for="(modulePermissions, module) in groupedPermissions" :key="module" class="rounded-xl border border-slate-100 p-3">
-              <h3 class="mb-2 text-xs font-bold text-slate-700">{{ permissionModuleNames[module] || module }}</h3>
-              <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                <label v-for="permission in modulePermissions" :key="permission.id" class="flex items-start gap-2 text-xs text-slate-600"><input v-model="form.permission_ids" type="checkbox" :value="permission.id" class="mt-0.5 size-3.5 accent-violet-700" /><span class="min-w-0"><span class="block">{{ permission.name }}</span><span class="mt-0.5 block truncate text-[10px] text-slate-400" dir="ltr">{{ permission.slug }}</span></span></label>
-              </div>
-            </section>
-            <p v-if="form.errors.permission_ids || form.errors['permission_ids.0']" class="text-xs text-rose-600">{{ form.errors.permission_ids || form.errors['permission_ids.0'] }}</p>
-          </div>
-        </details>
       </div>
 
       <div v-if="canEditUser && (!isEdit || canResetPassword)" class="border-t border-slate-100">
