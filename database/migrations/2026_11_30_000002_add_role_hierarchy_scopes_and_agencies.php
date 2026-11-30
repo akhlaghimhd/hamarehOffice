@@ -24,6 +24,10 @@ return new class extends Migration
             DB::table('agencies')->insertOrIgnore(['id' => $agencyId, 'name' => 'نمایندگی منتقل‌شده '.substr((string) $agencyId, 0, 8), 'code' => 'AG-'.$agencyId, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         }
 
+        Schema::table('users', function (Blueprint $table) {
+            $table->foreign('agency_id')->references('id')->on('agencies')->nullOnDelete();
+        });
+
         Schema::table('roles', function (Blueprint $table) {
             $table->dropUnique('roles_agency_id_slug_unique');
             $table->string('scope', 24)->default('company')->index();
@@ -71,6 +75,9 @@ return new class extends Migration
         Schema::dropIfExists('role_permission_denials');
         Schema::table('permissions', function (Blueprint $table) {
             $table->dropColumn('admin_description');
+        });
+        Schema::table('users', function (Blueprint $table) {
+            $table->dropForeign(['agency_id']);
         });
         Schema::table('roles', function (Blueprint $table) {
             $table->dropForeign(['agency_id']);
