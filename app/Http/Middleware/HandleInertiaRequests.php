@@ -23,6 +23,9 @@ class HandleInertiaRequests extends Middleware
                     ? $request->user()->only('id', 'name', 'last_name', 'email', 'user_type')
                     : null,
             ],
+            'flash' => [
+                'status' => fn () => $request->session()->get('status'),
+            ],
         ];
     }
 }
