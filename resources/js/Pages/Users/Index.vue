@@ -163,7 +163,7 @@ const pageLabel = (label: string) => {
       </div>
 
       <div v-if="users.data.length === 0" class="px-5 py-14 text-center">
-        <div class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><UserRound class="size-6" /></div>
+        <TeamIllustration class="mx-auto" />
         <p class="mt-4 font-bold text-slate-700">کاربری پیدا نشد</p>
         <p class="mt-2 text-xs text-slate-400">عبارت جست‌وجو یا فیلتر وضعیت را تغییر دهید.</p>
       </div>
