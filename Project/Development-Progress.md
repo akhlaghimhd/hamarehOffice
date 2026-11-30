@@ -376,3 +376,5 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 2. Build فرانت‌اند داخل Docker طبق دستور پایین.
 3. بررسی `/users` و `/dashboard` در عرض دسکتاپ و موبایل، باز/بسته‌شدن منوی موبایل، Bottom Navigation، جست‌وجو/فیلتر/صفحه‌بندی و صفحات ورود/بازیابی رمز.
 4. پس از تأیید کاربر، نتیجه در این گزارش ثبت و سپس به Create User ادامه داده شود.
+
+- اصلاح تکمیلی breakpoint: Bottom Navigation تا عرض دسکتاپ (کمتر از `lg`) نمایش داده می‌شود و padding پایین محتوا در موبایل و تبلت برای جلوگیری از پوشیده‌شدن محتوا حفظ شده است. Commit نهایی این اصلاح: `83e2edf3a9ba557ecf9766d70b2a70ffd38f988c`.
