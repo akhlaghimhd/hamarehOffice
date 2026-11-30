@@ -23,10 +23,9 @@ class UserUpdateRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'phone' => ['nullable', 'string', 'max:30'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
+            'agency_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('agencies', 'id')->where('status', 'active')],
             'role_ids' => ['sometimes', 'array'],
-            'permission_ids' => ['sometimes', 'array'],
             'role_ids.*' => ['uuid', 'distinct', 'exists:roles,id'],
-            'permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ];
     }
@@ -45,8 +44,6 @@ class UserUpdateRequest extends FormRequest
             'phone.max' => 'شماره موبایل بیش از حد طولانی است.',
             'status.in' => 'وضعیت انتخاب‌شده معتبر نیست.',
             'role_ids.array' => 'نقش‌های انتخاب‌شده معتبر نیستند.',
-            'permission_ids.array' => 'مجوزهای انتخاب‌شده معتبر نیستند.',
-            'permission_ids.*.exists' => 'یکی از مجوزهای انتخاب‌شده در سامانه وجود ندارد.',
             'role_ids.*.exists' => 'یکی از نقش‌های انتخاب‌شده در سامانه وجود ندارد.',
             'password.min' => 'رمز عبور باید حداقل ۸ کاراکتر باشد.',
             'password.confirmed' => 'رمز عبور و تکرار آن یکسان نیستند.',
