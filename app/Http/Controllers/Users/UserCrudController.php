@@ -71,6 +71,7 @@ class UserCrudController extends Controller
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'selectedRoleIds' => $canManageRoles ? $user->roles()->pluck('roles.id')->all() : [],
             'canManageRoles' => $canManageRoles,
+            'canEditUser' => true,
             'canActivate' => $this->canActivate($actor),
             'canResetPassword' => $this->canResetPassword($actor),
         ]);
