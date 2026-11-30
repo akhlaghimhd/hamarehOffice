@@ -112,6 +112,7 @@ class UserCrudController extends Controller
         $this->assertInScope($actor, $user);
 
         $oldValues = $user->only('name', 'last_name', 'email', 'employee_code', 'phone', 'status');
+        $oldValues['agency_id'] = $user->agency_id;
         $oldValues['role_ids'] = $user->roles()->pluck('roles.id')->all();
         $data = $request->validated();
         $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : null;
@@ -143,6 +144,7 @@ class UserCrudController extends Controller
         });
         $updatedUser = $user->fresh();
         $newValues = $updatedUser->only('name', 'last_name', 'email', 'employee_code', 'phone', 'status');
+        $newValues['agency_id'] = $updatedUser->agency_id;
         $newValues['role_ids'] = $updatedUser->roles()->pluck('roles.id')->all();
         AuditLogger::record($actor, 'user.updated', 'user', $user->id, 'اطلاعات یا دسترسی‌های کاربر ویرایش شد.', $oldValues, $newValues);
 
