@@ -42,12 +42,12 @@ const cards = [
             <p class="mt-2 text-xs text-slate-400">{{ card.hint }}</p>
           </div>
           <div class="flex size-12 shrink-0 items-center justify-center rounded-2xl transition group-hover:rotate-3 group-hover:scale-105"
-            :class="card.tone === 'purple' ? 'bg-violet-50 text-violet-700' : card.tone === 'purple' ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-700'">
+            :class="card.tone === 'purple' ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-700'">
             <component :is="card.icon" class="size-5" :stroke-width="1.8" />
           </div>
         </div>
         <div class="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-          <div class="h-full w-2/3 rounded-full" :class="card.tone === 'purple' ? 'bg-violet-500' : card.tone === 'purple' ? 'bg-violet-500' : 'bg-slate-400'" />
+          <div class="h-full w-2/3 rounded-full" :class="card.tone === 'purple' ? 'bg-violet-500' : 'bg-slate-400'" />
         </div>
       </article>
     </section>
