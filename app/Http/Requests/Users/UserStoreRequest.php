@@ -15,12 +15,30 @@ class UserStoreRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'last_name' => ['nullable', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'employee_code' => ['nullable', 'string', 'max:100', 'unique:users,employee_code'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'user_type' => ['required', Rule::in(['admin', 'agency_admin', 'unit_manager', 'employee'])],
             'status' => ['required', Rule::in(['active', 'inactive'])],
-            'manager_id' => ['nullable', 'uuid', 'exists:users,id'],
+            'role_ids' => ['sometimes', 'array'],
+            'role_ids.*' => ['uuid', 'distinct', 'exists:roles,id'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'وارد کردن نام الزامی است.',
+            'name.max' => 'نام نباید بیشتر از ۱۰۰ نویسه باشد.',
+            'last_name.max' => 'نام خانوادگی نباید بیشتر از ۱۰۰ نویسه باشد.',
+            'email.required' => 'وارد کردن ایمیل الزامی است.',
+            'email.email' => 'فرمت ایمیل معتبر نیست.',
+            'email.unique' => 'این ایمیل قبلاً در سامانه ثبت شده است.',
+            'phone.max' => 'شماره موبایل بیش از حد طولانی است.',
+            'status.in' => 'وضعیت انتخاب‌شده معتبر نیست.',
+            'role_ids.array' => 'نقش‌های انتخاب‌شده معتبر نیستند.',
+            'role_ids.*.exists' => 'یکی از نقش‌های انتخاب‌شده در سامانه وجود ندارد.',
+            'password.required' => 'وارد کردن رمز عبور الزامی است.',
+            'password.min' => 'رمز عبور باید حداقل ۸ کاراکتر باشد.',
+            'password.confirmed' => 'رمز عبور و تکرار آن یکسان نیستند.',
         ];
     }
 }
