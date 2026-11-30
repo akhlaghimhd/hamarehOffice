@@ -3,7 +3,7 @@ import { computed, ref, type Component } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import {
   LayoutDashboard, Users, ShieldCheck, ListTodo, Building2, BarChart3,
-  Menu, X, LogOut, Bell, ChevronLeft, CheckCircle2, ClipboardList, Clock3,
+  Menu, X, LogOut, Bell, ChevronLeft, CheckCircle2, ClipboardList, Clock3, KeyRound,
 } from 'lucide-vue-next'
 import logoMark from '../../images/branding/logo-mark.png'
 
@@ -21,6 +21,9 @@ const navigation = computed(() => { const items: { label: string; href: string; 
   { label: 'نمایندگی‌ها', href: '/agencies', icon: Building2 },
   { label: 'گزارش‌ها', href: '/reports', icon: BarChart3 },
 ];
+if ((page.props.auth as any)?.canViewPermissionPool) items.push({ label: 'استخر مجوزها', href: '/permissions', icon: KeyRound });
+if ((page.props.auth as any)?.canViewRoles && !items.some(item => item.href === '/roles')) items.push({ label: 'نقش‌ها و دسترسی‌ها', href: '/roles', icon: ShieldCheck });
+if ((page.props.auth as any)?.canViewAgencies && !items.some(item => item.href === '/agencies')) items.push({ label: 'نمایندگی‌ها', href: '/agencies', icon: Building2 });
 if ((page.props.auth as any)?.canViewAudit) items.push({ label: 'گزارش رویدادها', href: '/audit-logs', icon: ClipboardList });
 if ((page.props.auth as any)?.canViewLoginHistory) items.push({ label: 'تاریخچه ورود', href: '/login-history', icon: Clock3 });
 return items
