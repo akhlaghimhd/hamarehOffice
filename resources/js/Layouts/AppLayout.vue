@@ -100,8 +100,9 @@ const closeMenu = () => { mobileMenuOpen.value = false }
         </div>
       </header>
 
-      <main class="mx-auto max-w-[1600px] px-4 pb-28 pt-5 sm:px-7 sm:pb-28 sm:pt-7 lg:px-9 lg:pb-10 lg:pt-8">
-        <div class="page-content-motion"><slot /></div>
+      <main class="mx-auto max-w-[1600px] min-w-0 px-4 pb-28 pt-5 sm:px-7 sm:pb-28 sm:pt-7 lg:px-9 lg:pb-8 lg:pt-7">
+        <div v-if="flashSuccess" role="status" aria-live="polite" class="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"><CheckCircle2 class="size-4 shrink-0" />{{ flashSuccess }}</div>
+        <div class="page-content-motion min-w-0"><slot /></div>
       </main>
     </div>
 
