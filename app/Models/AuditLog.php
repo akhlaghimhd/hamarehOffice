@@ -12,7 +12,7 @@ class AuditLog extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['actor_id', 'action', 'subject_type', 'subject_id', 'description', 'old_values', 'new_values', 'ip_address', 'user_agent', 'created_at'];
+    protected $fillable = ['actor_id', 'agency_id', 'action', 'subject_type', 'subject_id', 'description', 'old_values', 'new_values', 'ip_address', 'user_agent', 'created_at'];
 
     protected function casts(): array
     {
