@@ -14,6 +14,8 @@ class UserStoreRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100'],
+            'employee_code_prefix' => ['required', 'string', 'min:2', 'max:8', 'regex:/^[A-Za-z0-9]+$/'],
+            'employee_code_token' => ['required', 'string', 'max:5000'],
             'last_name' => ['nullable', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
@@ -41,6 +43,9 @@ class UserStoreRequest extends FormRequest
     {
         return [
             'name.required' => 'وارد کردن نام الزامی است.',
+            'employee_code_prefix.required' => 'پیشوند کد پرسنلی را وارد کنید.',
+            'employee_code_prefix.regex' => 'پیشوند کد فقط می‌تواند شامل حروف انگلیسی و عدد باشد.',
+            'employee_code_token.required' => 'کد پرسنلی معتبر نیست؛ صفحه را تازه‌سازی کنید.',
             'name.max' => 'نام نباید بیشتر از ۱۰۰ نویسه باشد.',
             'last_name.max' => 'نام خانوادگی نباید بیشتر از ۱۰۰ نویسه باشد.',
             'email.required' => 'وارد کردن ایمیل الزامی است.',
