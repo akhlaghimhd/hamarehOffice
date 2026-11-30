@@ -62,7 +62,7 @@ class UserCrudController extends Controller
         $data['agency_id'] = $actor->user_type === 'admin' ? null : $actor->agency_id;
         $data['manager_id'] = null; // reporting/authority comes from role assignments, not a manually selected person
         $data['user_type'] = 'employee'; // retained for compatibility; actual authorization is role-based
-        $data['employee_code'] = $this->generateEmployeeCode();
+        $data['employee_code'] = $employeeCode;
         $data['password'] = Hash::make($data['password']);
         $data['status'] = $this->canActivate($actor) ? $data['status'] : 'active';
 
@@ -81,9 +81,12 @@ class UserCrudController extends Controller
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
         $canManageRoles = $this->canManageRoles($actor);
+        $employeeCodeParts = explode('-', (string) $user->employee_code, 2);
 
         return Inertia::render('Users/Form', [
             'mode' => 'edit',
+            'employeeCodeNumber' => $employeeCodeParts[1] ?? '',
+            'employeeCodeToken' => null,
             'user' => $user->only('id', 'name', 'last_name', 'email', 'employee_code', 'phone', 'status'),
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'selectedRoleIds' => $canManageRoles ? $user->roles()->pluck('roles.id')->all() : [],
