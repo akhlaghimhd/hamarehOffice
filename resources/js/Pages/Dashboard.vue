@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
-import { UsersRound, ShieldCheck, KeyRound, ArrowUpLeft, Sparkles, Activity } from 'lucide-vue-next'
+import { UsersRound, ShieldCheck, KeyRound, ArrowUpLeft, Activity } from 'lucide-vue-next'
 
 const props = defineProps<{
   stats: { users: number; roles: number; permissions: number }
@@ -21,20 +21,38 @@ const cards = [
       <Activity class="size-4 text-violet-700" /> نمای کلی فضای کاری
     </div>
 
-    <section class="brand-hero relative isolate mb-6 overflow-hidden rounded-[26px] px-5 py-7 text-white shadow-[0_22px_55px_-30px_rgba(15,23,42,.65)] sm:px-8 sm:py-9">
-
-      <div class="relative z-10 max-w-2xl">
-        <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-violet-100 backdrop-blur"><Sparkles class="size-3.5" /> داشبورد هماره‌یار</div>
-        <h1 class="text-2xl font-extrabold leading-10 sm:text-3xl">سلام {{ authUser.name }}،<br class="sm:hidden" /> به فضای کاری خودت خوش آمدی.</h1>
-        <p class="mt-3 max-w-xl text-xs leading-6 text-slate-300 sm:text-sm sm:leading-7">نمایی روشن از کاربران و ساختار دسترسی سازمان؛ همه چیز برای شروع روز کاری در یک نقطه.</p>
-        <Link href="/users" class="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-900 shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-50">
+    <section class="dashboard-welcome mb-6 flex flex-col gap-4 rounded-2xl border border-white/80 bg-white/85 px-5 py-5 shadow-[0_12px_36px_-28px_rgba(27,36,49,.28)] sm:flex-row sm:items-center sm:justify-between sm:px-7">
+      <div class="min-w-0">
+        <p class="text-xs font-semibold text-violet-700">فضای کاری هماره‌یار</p>
+        <h1 class="mt-2 text-xl font-extrabold leading-9 tracking-tight text-slate-950 sm:text-2xl">سلام {{ authUser.name }}، خوش آمدی.</h1>
+        <p class="mt-1 max-w-xl text-xs leading-6 text-slate-500 sm:text-sm">نمای کلی کاربران و ساختار دسترسی سازمان؛ اطلاعات واقعی سامانه در یک نگاه.</p>
+        <Link href="/users" class="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-bold text-white shadow-[0_8px_18px_-8px_rgba(109,40,217,.35)] transition hover:-translate-y-0.5 hover:bg-violet-800">
           مشاهده کاربران <ArrowUpLeft class="size-4" />
         </Link>
+      </div>
+      <div class="dashboard-mini-visual hidden shrink-0 sm:block" aria-hidden="true">
+        <svg viewBox="0 0 156 96" fill="none">
+          <rect x="10" y="12" width="136" height="72" rx="13" fill="#F8F5FF" stroke="#E9D5FF"/>
+          <rect x="20" y="22" width="34" height="7" rx="3.5" fill="#D8B4FE"/>
+          <rect x="20" y="36" width="26" height="4" rx="2" fill="#E9D5FF"/>
+          <rect x="20" y="48" width="48" height="27" rx="6" fill="white" stroke="#E9D5FF"/>
+          <rect x="76" y="22" width="60" height="25" rx="6" fill="white" stroke="#E9D5FF"/>
+          <rect x="76" y="53" width="60" height="22" rx="6" fill="white" stroke="#E9D5FF"/>
+          <path class="dashboard-visual-line" d="M25 68 35 61 44 64 58 54" stroke="#A020F0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="83" y="29" width="6" height="12" rx="2" fill="#D8B4FE"/>
+          <rect x="93" y="33" width="6" height="8" rx="2" fill="#C084FC"/>
+          <rect x="103" y="26" width="6" height="15" rx="2" fill="#A855F7"/>
+          <rect x="113" y="30" width="6" height="11" rx="2" fill="#7C22BD"/>
+          <circle class="dashboard-visual-dot" cx="128" cy="24" r="4" fill="#A020F0"/>
+          <path d="M84 62h23M84 68h16" stroke="#E9D5FF" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="124" cy="65" r="6" fill="#F3E8FF"/>
+          <path d="m121 65 2 2 4-4" stroke="#7C22BD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
       </div>
     </section>
 
     <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      <article v-for="card in cards" :key="card.key" class="app-surface group p-5 transition hover:-translate-y-1 hover:shadow-[0_18px_45px_-28px_rgba(27,36,49,.35)] sm:p-6">
+      <article v-for="card in cards" :key="card.key" class="dashboard-stat-card app-surface group p-5 transition hover:-translate-y-1 hover:shadow-[0_18px_45px_-28px_rgba(27,36,49,.35)] sm:p-6">
         <div class="flex items-start justify-between gap-4">
           <div class="min-w-0">
             <p class="text-sm font-semibold text-slate-500">{{ card.label }}</p>
@@ -46,9 +64,7 @@ const cards = [
             <component :is="card.icon" class="size-5" :stroke-width="1.8" />
           </div>
         </div>
-        <div class="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-          <div class="h-full w-2/3 rounded-full" :class="card.tone === 'purple' ? 'bg-violet-500' : 'bg-slate-400'" />
-        </div>
+
       </article>
     </section>
 
