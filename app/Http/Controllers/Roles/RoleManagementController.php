@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Roles;
 
 use App\Http\Controllers\Controller;
+use App\Models\Agency;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Support\AuditLogger;
@@ -19,18 +20,37 @@ class RoleManagementController extends Controller
         $actor = $request->user();
         $isAdmin = $actor->user_type === 'admin';
         abort_unless($isAdmin || $actor->hasPermission('roles.view'), Response::HTTP_FORBIDDEN);
-        $rolesQuery = Role::query()->with(['permissions:id,name,slug,module']);
-        if (! $isAdmin) $rolesQuery->where(fn ($scope) => $scope->whereNull('agency_id')->orWhere('agency_id', $actor->agency_id));
 
-        $permissions = Permission::query()->orderBy('module')->orderBy('name')->get(['id', 'name', 'slug', 'module', 'description']);
+        $query = Role::query()->with(['permissions:id,name,slug,module', 'deniedPermissions:id,name,slug,module', 'parent:id,name,scope,agency_id']);
+        if (! $isAdmin) {
+            $query->where('scope', $actor->agency_id ? 'agency' : 'company')
+                ->where('agency_id', $actor->agency_id);
+        }
+        $roles = $query->withCount('users')->orderBy('scope')->orderBy('name')->get()
+            ->map(fn (Role $role) => [
+                'id' => $role->id, 'name' => $role->name, 'slug' => $role->slug,
+                'description' => $role->description, 'is_system' => $role->is_system,
+                'scope' => $role->scope, 'scope_key' => $role->scope_key, 'agency_id' => $role->agency_id,
+                'parent_id' => $role->parent_id, 'parent' => $role->parent,
+                'users_count' => $role->users_count,
+                'direct_permission_ids' => $role->permissions->pluck('id')->all(),
+                'denied_permission_ids' => $role->deniedPermissions->pluck('id')->all(),
+                'effective_permission_ids' => $role->effectivePermissionIds(),
+                'permissions' => $role->permissions,
+                'denied_permissions' => $role->deniedPermissions,
+            ]);
+
         return Inertia::render('Roles/Index', [
-            'roles' => $rolesQuery->withCount('users')->orderBy('name')->get(),
-            'permissions' => $permissions,
+            'roles' => $roles,
+            'permissions' => Permission::query()->orderBy('module')->orderBy('name')->get(['id', 'name', 'slug', 'module', 'description', 'admin_description']),
+            'agencies' => $isAdmin ? Agency::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : [],
             'canCreate' => $isAdmin || $actor->hasPermission('roles.create'),
             'canEdit' => $isAdmin || $actor->hasPermission('roles.edit'),
             'canDelete' => $isAdmin || $actor->hasPermission('roles.delete'),
             'canManagePermissions' => $isAdmin || $actor->hasPermission('permissions.manage'),
             'canEditSystemRoles' => $isAdmin,
+            'isSystemAdmin' => $isAdmin,
+            'actorAgencyId' => $actor->agency_id,
         ]);
     }
 
@@ -39,25 +59,53 @@ class RoleManagementController extends Controller
         $actor = $request->user();
         $isAdmin = $actor->user_type === 'admin';
         abort_unless($isAdmin || $actor->hasPermission('roles.create'), Response::HTTP_FORBIDDEN);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'slug' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9][a-z0-9._-]*$/', Rule::unique('roles', 'slug')->where('agency_id', $isAdmin ? null : $actor->agency_id)],
+            'slug' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9][a-z0-9._-]*$/'],
             'description' => ['nullable', 'string', 'max:500'],
+            'scope' => ['sometimes', Rule::in($isAdmin ? ['company', 'agency', 'agency_template'] : [$actor->agency_id ? 'agency' : 'company'])],
+            'agency_id' => ['nullable', 'uuid', Rule::exists('agencies', 'id')->where('status', 'active')],
+            'parent_id' => ['nullable', 'uuid', 'exists:roles,id'],
+            'clone_from_id' => ['nullable', 'uuid', 'exists:roles,id'],
             'permission_ids' => ['sometimes', 'array'],
             'permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
+            'denied_permission_ids' => ['sometimes', 'array'],
+            'denied_permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
         ], [
             'name.required' => 'نام نقش را وارد کنید.',
             'slug.required' => 'شناسه نقش را وارد کنید.',
             'slug.regex' => 'شناسه نقش فقط می‌تواند شامل حروف انگلیسی کوچک، عدد، نقطه، خط تیره و زیرخط باشد.',
-            'slug.unique' => 'این شناسه نقش قبلاً ثبت شده است.',
         ]);
-        $permissionIds = $isAdmin || $actor->hasPermission('permissions.manage') ? ($data['permission_ids'] ?? []) : [];
-        unset($data['permission_ids']);
-        if (! $isAdmin && $actor->hasPermission('permissions.manage')) $this->validatePermissionScope($actor, $permissionIds);
-        $data['agency_id'] = $isAdmin ? null : $actor->agency_id;
-        $role = Role::create($data);
-        if ($isAdmin || $actor->hasPermission('permissions.manage')) $role->permissions()->sync($permissionIds);
-        AuditLogger::record($actor, 'role.created', 'role', $role->id, 'نقش جدید ایجاد شد.', null, ['name' => $role->name, 'slug' => $role->slug, 'permission_ids' => $permissionIds]);
+
+        $scope = $isAdmin ? ($data['scope'] ?? 'company') : ($actor->agency_id ? 'agency' : 'company');
+        $agencyId = $scope === 'agency' ? ($isAdmin ? ($data['agency_id'] ?? null) : $actor->agency_id) : null;
+        abort_if($scope === 'agency' && ! $agencyId, Response::HTTP_UNPROCESSABLE_ENTITY, 'برای نقش نمایندگی باید نمایندگی مشخص شود.');
+        abort_if($scope !== 'agency' && ! empty($data['agency_id']), Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش مرکزی یا الگو نباید به یک نمایندگی متصل باشد.');
+        $scopeKey = Role::scopeKey($scope, $agencyId);
+
+        $this->validateUniqueSlug($scopeKey, $data['slug']);
+        $parent = ! empty($data['parent_id']) ? Role::findOrFail($data['parent_id']) : null;
+        $this->assertParentScope($parent, $scope, $agencyId, $scopeKey);
+
+        $source = ! empty($data['clone_from_id']) ? Role::findOrFail($data['clone_from_id']) : null;
+        $this->assertCloneSourceScope($actor, $source, $scope, $agencyId, $scopeKey);
+
+        $permissionIds = $data['permission_ids'] ?? ($source ? $source->permissions()->pluck('permissions.id')->all() : []);
+        $deniedIds = $data['denied_permission_ids'] ?? ($source ? $source->deniedPermissions()->pluck('permissions.id')->all() : []);
+        if (! $isAdmin && $this->canManagePermissions($actor)) $this->validatePermissionScope($actor, array_merge($permissionIds, $deniedIds));
+        if ($parent) $this->validateDeniedIdsAgainstParent($parent, $deniedIds);
+
+        $role = Role::create([
+            'name' => $data['name'], 'slug' => $data['slug'], 'description' => $data['description'] ?? null,
+            'scope' => $scope, 'scope_key' => $scopeKey, 'agency_id' => $agencyId,
+            'parent_id' => $parent?->id, 'is_system' => false,
+        ]);
+        if ($isAdmin || $this->canManagePermissions($actor)) {
+            $role->permissions()->sync($permissionIds);
+            $role->deniedPermissions()->sync($deniedIds);
+        }
+        AuditLogger::record($actor, 'role.created', 'role', $role->id, 'نقش جدید ایجاد شد.', null, ['name' => $role->name, 'slug' => $role->slug, 'scope_key' => $scopeKey, 'parent_id' => $role->parent_id, 'permission_ids' => $permissionIds, 'denied_permission_ids' => $deniedIds]);
 
         return back()->with('success', 'نقش جدید با موفقیت ایجاد شد.');
     }
@@ -70,28 +118,36 @@ class RoleManagementController extends Controller
         $this->assertRoleScope($actor, $role);
         abort_if($role->is_system && ! $isAdmin, Response::HTTP_FORBIDDEN, 'نقش سیستمی فقط توسط مدیر ارشد قابل تغییر است.');
 
-        $oldValues = $role->only('name', 'slug', 'description');
-        $oldValues['permission_ids'] = $role->permissions()->pluck('permissions.id')->all();
+        $old = ['name' => $role->name, 'slug' => $role->slug, 'description' => $role->description, 'parent_id' => $role->parent_id, 'permission_ids' => $role->permissions()->pluck('permissions.id')->all(), 'denied_permission_ids' => $role->deniedPermissions()->pluck('permissions.id')->all()];
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'slug' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9][a-z0-9._-]*$/', Rule::unique('roles', 'slug')->where('agency_id', $role->agency_id)->ignore($role->id)],
+            'slug' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9][a-z0-9._-]*$/'],
             'description' => ['nullable', 'string', 'max:500'],
+            'parent_id' => ['nullable', 'uuid', 'exists:roles,id'],
             'permission_ids' => ['sometimes', 'array'],
             'permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
-        ], [
-            'name.required' => 'نام نقش را وارد کنید.',
-            'slug.required' => 'شناسه نقش را وارد کنید.',
-            'slug.regex' => 'شناسه نقش فقط می‌تواند شامل حروف انگلیسی کوچک، عدد، نقطه، خط تیره و زیرخط باشد.',
-            'slug.unique' => 'این شناسه نقش قبلاً ثبت شده است.',
+            'denied_permission_ids' => ['sometimes', 'array'],
+            'denied_permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
         ]);
-        $permissionIds = $isAdmin || $actor->hasPermission('permissions.manage') ? ($data['permission_ids'] ?? []) : null;
-        unset($data['permission_ids']);
-        if (! $isAdmin && $permissionIds !== null) $this->validatePermissionScope($actor, $permissionIds);
-        $role->fill($data)->save();
-        if ($permissionIds !== null) $role->permissions()->sync($permissionIds);
-        $newValues = $role->fresh()->only('name', 'slug', 'description');
-        $newValues['permission_ids'] = $role->permissions()->pluck('permissions.id')->all();
-        AuditLogger::record($actor, 'role.updated', 'role', $role->id, 'نقش یا مجوزهای آن ویرایش شد.', $oldValues, $newValues);
+        $this->validateUniqueSlug($role->scope_key, $data['slug'], $role->id);
+        $parent = ! empty($data['parent_id']) ? Role::findOrFail($data['parent_id']) : null;
+        $this->assertParentScope($parent, $role->scope, $role->agency_id, $role->scope_key);
+        abort_if($parent && $parent->id === $role->id, Response::HTTP_UNPROCESSABLE_ENTITY, 'یک نقش نمی‌تواند والد خودش باشد.');
+        if ($parent) abort_if(in_array($role->id, $this->ancestorIds($parent), true), Response::HTTP_UNPROCESSABLE_ENTITY, 'این انتخاب باعث ایجاد چرخه در سلسله‌مراتب نقش‌ها می‌شود.');
+
+        $permissionIds = $data['permission_ids'] ?? $role->permissions()->pluck('permissions.id')->all();
+        $deniedIds = $data['denied_permission_ids'] ?? $role->deniedPermissions()->pluck('permissions.id')->all();
+        if (! $isAdmin && $this->canManagePermissions($actor)) $this->validatePermissionScope($actor, array_merge($permissionIds, $deniedIds));
+        if ($parent) $this->validateDeniedIdsAgainstParent($parent, $deniedIds);
+        else abort_if(count($deniedIds) > 0, Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش بدون والد نمی‌تواند مجوز ارثی را مستثنا کند.');
+
+        $role->fill(['name' => $data['name'], 'slug' => $data['slug'], 'description' => $data['description'] ?? null, 'parent_id' => $parent?->id])->save();
+        if ($isAdmin || $this->canManagePermissions($actor)) {
+            $role->permissions()->sync($permissionIds);
+            $role->deniedPermissions()->sync($deniedIds);
+        }
+        $new = ['name' => $role->name, 'slug' => $role->slug, 'description' => $role->description, 'parent_id' => $role->parent_id, 'permission_ids' => $permissionIds, 'denied_permission_ids' => $deniedIds];
+        AuditLogger::record($actor, 'role.updated', 'role', $role->id, 'نقش، والد یا مجوزهای آن ویرایش شد.', $old, $new);
 
         return back()->with('success', 'تغییرات نقش با موفقیت ذخیره شد.');
     }
@@ -103,26 +159,68 @@ class RoleManagementController extends Controller
         abort_unless($isAdmin || $actor->hasPermission('roles.delete'), Response::HTTP_FORBIDDEN);
         $this->assertRoleScope($actor, $role);
         abort_if($role->is_system, Response::HTTP_FORBIDDEN, 'حذف نقش سیستمی مجاز نیست.');
-        $oldValues = $role->only('name', 'slug', 'description');
+        abort_if($role->children()->exists(), Response::HTTP_CONFLICT, 'ابتدا نقش‌های زیرمجموعه را به والد دیگری منتقل کنید یا حذف کنید.');
+        $old = $role->only('name', 'slug', 'scope', 'scope_key', 'agency_id', 'parent_id');
         $role->delete();
-        AuditLogger::record($actor, 'role.deleted', 'role', $role->id, 'نقش حذف شد.', $oldValues, null);
-
+        AuditLogger::record($actor, 'role.deleted', 'role', $role->id, 'نقش حذف شد.', $old, null);
         return back()->with('success', 'نقش با موفقیت حذف شد.');
+    }
+
+    private function canManagePermissions($actor): bool
+    {
+        return $actor->user_type === 'admin' || $actor->hasPermission('permissions.manage');
+    }
+
+    private function validateUniqueSlug(string $scopeKey, string $slug, ?string $ignoreId = null): void
+    {
+        $query = Role::withTrashed()->where('scope_key', $scopeKey)->where('slug', $slug);
+        if ($ignoreId) $query->where('id', '!=', $ignoreId);
+        abort_if($query->exists(), Response::HTTP_UNPROCESSABLE_ENTITY, 'این شناسه در همین محدوده نقش‌ها قبلاً استفاده شده است.');
+    }
+
+    private function assertRoleScope($actor, Role $role): void
+    {
+        if ($actor->user_type === 'admin') return;
+        $expectedScope = $actor->agency_id ? 'agency' : 'company';
+        abort_unless($role->scope === $expectedScope && $role->agency_id === $actor->agency_id, Response::HTTP_NOT_FOUND);
+    }
+
+    private function assertParentScope(?Role $parent, string $scope, ?string $agencyId, string $scopeKey): void
+    {
+        if (! $parent) return;
+        abort_unless($parent->scope === $scope && $parent->scope_key === $scopeKey && $parent->agency_id === $agencyId, Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش والد باید در همان محدوده شرکت یا همان نمایندگی باشد.');
+    }
+
+    private function assertCloneSourceScope($actor, ?Role $source, string $scope, ?string $agencyId, string $scopeKey): void
+    {
+        if (! $source) return;
+        $allowed = $source->scope_key === $scopeKey || ($actor->user_type === 'admin' && $scope === 'agency' && $source->scope === 'agency_template');
+        abort_unless($allowed, Response::HTTP_UNPROCESSABLE_ENTITY, 'کپی نقش فقط از همان محدوده یا الگوی نمایندگی مجاز است.');
+    }
+
+    private function ancestorIds(Role $role): array
+    {
+        $ids = []; $seen = [];
+        while ($role && ! isset($seen[$role->id])) {
+            $seen[$role->id] = true; $ids[] = $role->id;
+            $role = $role->parent;
+        }
+        return $ids;
+    }
+
+    private function validateDeniedIdsAgainstParent(Role $parent, array $deniedIds): void
+    {
+        $effective = $parent->effectivePermissionIds();
+        abort_unless(collect($deniedIds)->every(fn ($id) => in_array($id, $effective, true)), Response::HTTP_UNPROCESSABLE_ENTITY, 'فقط مجوزهای ارث‌رسیده از والد قابل استثنا هستند.');
     }
 
     private function validatePermissionScope($actor, array $permissionIds): void
     {
         if (! $permissionIds) return;
         $allowed = $actor->permissions()->pluck('slug')
-            ->merge($actor->roles()->with('permissions')->get()->pluck('permissions')->flatten()->pluck('slug'))
+            ->merge($actor->roles()->get()->flatMap(fn (Role $role) => Permission::whereIn('id', $role->effectivePermissionIds())->pluck('slug')))
             ->unique();
         $selected = Permission::query()->whereIn('id', $permissionIds)->pluck('slug');
         abort_unless($selected->count() === count(array_unique($permissionIds)) && $selected->every(fn ($slug) => $allowed->contains($slug)), Response::HTTP_UNPROCESSABLE_ENTITY, 'نمی‌توانید مجوزی بالاتر از سطح دسترسی خود به نقش بدهید.');
-    }
-
-    private function assertRoleScope($actor, Role $role): void
-    {
-        if ($actor->user_type === 'admin') return;
-        abort_unless($role->agency_id === null || $role->agency_id === $actor->agency_id, Response::HTTP_NOT_FOUND);
     }
 }
