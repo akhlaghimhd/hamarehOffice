@@ -18,6 +18,7 @@ class UserUpdateRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100'],
             'employee_code_prefix' => ['sometimes', 'required', 'string', 'min:2', 'max:8', 'regex:/^[A-Za-z0-9]+$/'],
+            'employee_code_token' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'last_name' => ['nullable', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'phone' => ['nullable', 'string', 'max:30'],
