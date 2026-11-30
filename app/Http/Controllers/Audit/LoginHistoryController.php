@@ -18,7 +18,7 @@ class LoginHistoryController extends Controller
 
         $query = LoginHistory::query()->with('user:id,name,last_name,email');
         if ($actor->user_type !== 'admin') {
-            $query->whereHas('user', fn ($users) => $users->where('agency_id', $actor->agency_id));
+            $query->whereHas('user', fn ($users) => $users->where('agency_id', $actor->agency_id)->where('user_type', '!=', 'admin'));
         }
         $history = $query->orderByDesc('attempted_at')->paginate(30)->withQueryString();
 
