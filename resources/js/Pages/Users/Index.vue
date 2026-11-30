@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
+import TeamIllustration from '@/Components/Illustrations/TeamIllustration.vue'
 import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, UserRound, ShieldCheck } from 'lucide-vue-next'
 
 type UserRow = {
@@ -62,19 +63,7 @@ const pageLabel = (label: string) => {
         <p class="mt-2 max-w-xl text-sm leading-7 text-slate-500">اعضای سازمان، سطح دسترسی و وضعیت حساب‌ها را در یک نگاه مدیریت کنید.</p>
       </div>
       <div class="flex items-center justify-between gap-3 sm:justify-end">
-        <div class="users-network-visual hidden sm:block" aria-hidden="true">
-          <svg viewBox="0 0 128 72" fill="none">
-            <path class="users-network-line" d="M24 48 62 18 103 43M24 48 72 56 103 43" />
-            <circle class="users-network-node node-one" cx="24" cy="48" r="13" />
-            <circle class="users-network-node node-two" cx="62" cy="18" r="13" />
-            <circle class="users-network-node node-three" cx="103" cy="43" r="13" />
-            <circle class="users-network-node node-four" cx="72" cy="56" r="9" />
-            <path d="M19 48a5 5 0 1 1 10 0v3H19v-3Zm2-6a3 3 0 1 1 6 0 3 3 0 0 1-6 0Z" fill="#7C22BD"/>
-            <path d="M57 18a5 5 0 1 1 10 0v3H57v-3Zm2-6a3 3 0 1 1 6 0 3 3 0 0 1-6 0Z" fill="#7C22BD"/>
-            <path d="M98 43a5 5 0 1 1 10 0v3H98v-3Zm2-6a3 3 0 1 1 6 0 3 3 0 0 1-6 0Z" fill="#7C22BD"/>
-            <path d="m72 49 5 2v4c0 3-2.2 5.2-5 6-2.8-.8-5-3-5-6v-4l5-2Z" fill="#7C22BD"/>
-          </svg>
-        </div>
+        <TeamIllustration />
         <div class="flex items-center gap-3 rounded-2xl border border-white/80 bg-white/80 px-4 py-3 shadow-sm">
           <div class="flex size-11 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><UsersRound class="size-5" /></div>
           <div>
