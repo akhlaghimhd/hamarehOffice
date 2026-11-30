@@ -23,8 +23,11 @@ class RoleManagementController extends Controller
 
         $query = Role::query()->with(['permissions:id,name,slug,module', 'deniedPermissions:id,name,slug,module', 'parent:id,name,scope,agency_id']);
         if (! $isAdmin) {
-            $query->where('scope', $actor->agency_id ? 'agency' : 'company')
-                ->where('agency_id', $actor->agency_id);
+            if ($actor->agency_id) {
+                $query->where(fn ($scope) => $scope->where(fn ($actual) => $actual->where('scope', 'agency')->where('agency_id', $actor->agency_id))->orWhere('scope', 'agency_template'));
+            } else {
+                $query->where('scope', 'company')->whereNull('agency_id');
+            }
         }
         $roles = $query->withCount('users')->orderBy('scope')->orderBy('name')->get()
             ->map(fn (Role $role) => [
@@ -194,7 +197,7 @@ class RoleManagementController extends Controller
     private function assertCloneSourceScope($actor, ?Role $source, string $scope, ?string $agencyId, string $scopeKey): void
     {
         if (! $source) return;
-        $allowed = $source->scope_key === $scopeKey || ($actor->user_type === 'admin' && $scope === 'agency' && $source->scope === 'agency_template');
+        $allowed = $source->scope_key === $scopeKey || ($scope === 'agency' && $source->scope === 'agency_template');
         abort_unless($allowed, Response::HTTP_UNPROCESSABLE_ENTITY, 'کپی نقش فقط از همان محدوده یا الگوی نمایندگی مجاز است.');
     }
 
