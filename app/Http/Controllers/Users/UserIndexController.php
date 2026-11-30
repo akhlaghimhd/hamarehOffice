@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Http\Controllers\Users;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Users\UserIndexRequest;
+use App\Models\User;
+use Illuminate\Http\Response;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
+
+class UserIndexController extends Controller
+{
+    public function __invoke(UserIndexRequest $request): InertiaResponse
+    {
+        $actor = $request->user();
+        $isSystemAdmin = $actor->user_type === 'admin';
+        $canViewAll = $actor->hasPermission('users.view_all');
+        $canViewOwn = $actor->hasPermission('users.view');
+
+        abort_unless($isSystemAdmin || $canViewAll || $canViewOwn, Response::HTTP_FORBIDDEN);
+
+        $query = User::query()
+            ->select([
+                'id',
+                'agency_id',
+                'manager_id',
+                'name',
+                'last_name',
+                'employee_code',
+                'email',
+                'phone',
+                'user_type',
+                'status',
+                'created_at',
+            ])
+            ->with('manager:id,name,last_name');
+
+        if (! $isSystemAdmin) {
+            if ($actor->agency_id !== null) {
+                $query->where('agency_id', $actor->agency_id);
+            } else {
+                // Users without an agency must never see other central users by default.
+                $query->where(function ($scope) use ($actor) {
+                    $scope->whereKey($actor->id)->orWhere('manager_id', $actor->id);
+                });
+            }
+
+            if (! $canViewAll) {
+                $query->where(function ($scope) use ($actor) {
+                    $scope->whereKey($actor->id)->orWhere('manager_id', $actor->id);
+                });
+            }
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->validated('status'));
+        }
+
+        $search = trim((string) $request->validated('search', ''));
+
+        if ($search !== '') {
+            $query->where(function ($searchQuery) use ($search) {
+                $searchQuery
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('last_name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('employee_code', 'like', "%{$search}%");
+            });
+        }
+
+        $perPage = (int) $request->validated('per_page', 15);
+        $users = $query
+            ->orderBy('name')
+            ->orderBy('last_name')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        return Inertia::render('Users/Index', [
+            'users' => $users,
+            'filters' => [
+                'search' => $search,
+                'status' => $request->validated('status', ''),
+                'per_page' => $perPage,
+            ],
+            'canCreate' => $isSystemAdmin || $actor->hasPermission('users.create'),
+        ]);
+    }
+}
