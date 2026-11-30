@@ -1,0 +1,72 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Agency;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
+use Tests\TestCase;
+
+class RoleScopeAndInheritanceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_child_role_inherits_permissions_and_can_exclude_an_inherited_permission(): void
+    {
+        $agency = Agency::create(['name' => 'آزمایشی', 'code' => 'TEST-A', 'status' => 'active']);
+        $permission = Permission::create(['name' => 'مشاهده سفارش', 'slug' => 'orders.view', 'module' => 'orders', 'description' => 'مشاهده سفارش‌های محدوده مجاز']);
+        $parent = Role::create(['agency_id' => $agency->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agency->id, 'name' => 'مدیر فروش', 'slug' => 'sales.manager', 'is_system' => false]);
+        $child = Role::create(['agency_id' => $agency->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agency->id, 'parent_id' => $parent->id, 'name' => 'سرپرست فروش', 'slug' => 'sales.supervisor', 'is_system' => false]);
+        $parent->permissions()->attach($permission->id);
+        $user = User::create(['agency_id' => $agency->id, 'name' => 'Test', 'last_name' => 'User', 'employee_code' => 'TEST-00001', 'email' => 'inherit@example.com', 'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active']);
+        $user->roles()->attach($child->id);
+
+        $this->assertTrue($user->hasPermission('orders.view'));
+        $child->deniedPermissions()->attach($permission->id);
+        $this->assertFalse($user->fresh()->hasPermission('orders.view'));
+    }
+
+    public function test_user_cannot_be_assigned_a_role_from_another_agency(): void
+    {
+        $agencyOne = Agency::create(['name' => 'نمایندگی یک', 'code' => 'AG-ONE', 'status' => 'active']);
+        $agencyTwo = Agency::create(['name' => 'نمایندگی دو', 'code' => 'AG-TWO', 'status' => 'active']);
+        $create = Permission::create(['name' => 'ایجاد کاربر', 'slug' => 'users.create', 'module' => 'users', 'description' => 'ایجاد کاربر در محدوده مجاز']);
+        $manageRoles = Permission::create(['name' => 'مدیریت نقش کاربران', 'slug' => 'users.manage_roles', 'module' => 'users', 'description' => 'تخصیص نقش در محدوده مجاز']);
+        $foreignRole = Role::create(['agency_id' => $agencyTwo->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agencyTwo->id, 'name' => 'نقش خارجی', 'slug' => 'foreign.role', 'is_system' => false]);
+        $actorRole = Role::create(['agency_id' => $agencyOne->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agencyOne->id, 'name' => 'مدیر نمایندگی', 'slug' => 'agency.manager.test', 'is_system' => false]);
+        $actorRole->permissions()->attach([$create->id, $manageRoles->id]);
+        $actor = User::create(['agency_id' => $agencyOne->id, 'name' => 'Agency', 'last_name' => 'Manager', 'employee_code' => 'AG-00001', 'email' => 'manager-one@example.com', 'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active']);
+        $actor->roles()->attach($actorRole->id);
+
+        $response = $this->actingAs($actor)->post(route('users.store'), [
+            'name' => 'New', 'last_name' => 'Person', 'email' => 'new-person@example.com',
+            'employee_code_prefix' => 'HY', 'employee_code_token' => Crypt::encryptString('12345'),
+            'phone' => '', 'status' => 'active', 'agency_id' => $agencyTwo->id,
+            'role_ids' => [$foreignRole->id], 'password' => 'Password123!', 'password_confirmation' => 'Password123!',
+        ]);
+
+        $response->assertSessionHasErrors('role_ids');
+        $this->assertDatabaseMissing('users', ['email' => 'new-person@example.com']);
+    }
+
+    public function test_agency_role_page_does_not_expose_other_agency_roles(): void
+    {
+        $agencyOne = Agency::create(['name' => 'نمایندگی یک', 'code' => 'AG-1', 'status' => 'active']);
+        $agencyTwo = Agency::create(['name' => 'نمایندگی دو', 'code' => 'AG-2', 'status' => 'active']);
+        $view = Permission::create(['name' => 'مشاهده نقش', 'slug' => 'roles.view', 'module' => 'roles', 'description' => 'مشاهده نقش‌های محدوده خود']);
+        $actorRole = Role::create(['agency_id' => $agencyOne->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agencyOne->id, 'name' => 'مدیر', 'slug' => 'manager', 'is_system' => false]);
+        $otherRole = Role::create(['agency_id' => $agencyTwo->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agencyTwo->id, 'name' => 'نقش محرمانه', 'slug' => 'secret.role', 'is_system' => false]);
+        $actorRole->permissions()->attach($view->id);
+        $actor = User::create(['agency_id' => $agencyOne->id, 'name' => 'Agency', 'last_name' => 'Viewer', 'employee_code' => 'AG-00002', 'email' => 'viewer@example.com', 'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active']);
+        $actor->roles()->attach($actorRole->id);
+
+        $response = $this->actingAs($actor)->get(route('roles.index'));
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page->component('Roles/Index')
+            ->where('roles', fn ($roles) => collect($roles)->every(fn ($role) => $role['agency_id'] === $agencyOne->id || $role['scope'] === 'agency_template')
+            && collect($roles)->doesntContain(fn ($role) => $role['id'] === $otherRole->id)));
+    }
+}
