@@ -3,13 +3,14 @@ import { computed, ref } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import {
   LayoutDashboard, Users, ShieldCheck, ListTodo, Building2, BarChart3,
-  Menu, X, LogOut, Bell, ChevronLeft,
+  Menu, X, LogOut, Bell, ChevronLeft, CheckCircle2,
 } from 'lucide-vue-next'
 import logoMark from '../../images/branding/logo-mark.png'
 
 const mobileMenuOpen = ref(false)
 const page = usePage()
 const authUser = page.props.auth?.user as { name?: string; last_name?: string; email?: string } | undefined
+const flashSuccess = computed(() => (page.props.flash as { success?: string } | undefined)?.success)
 const displayName = computed(() => [authUser?.name, authUser?.last_name].filter(Boolean).join(' ') || 'کاربر سامانه')
 const userInitial = computed(() => displayName.value.trim().charAt(0) || 'هـ')
 const navigation = [
