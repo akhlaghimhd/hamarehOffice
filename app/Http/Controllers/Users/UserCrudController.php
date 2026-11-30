@@ -124,12 +124,18 @@ class UserCrudController extends Controller
 
     private function roleOptions(User $actor)
     {
-        $query = Role::query()->select('id', 'name', 'slug', 'agency_id');
-        if ($actor->user_type !== 'admin') {
-            $query->where(fn ($scope) => $scope->whereNull('agency_id')->orWhere('agency_id', $actor->agency_id));
+        $query = Role::query()->with('permissions:id,slug')->select('id', 'name', 'slug', 'agency_id');
+        if ($actor->user_type === 'admin') {
+            return $query->orderBy('name')->get()->map(fn (Role $role) => [
+                'id' => $role->id, 'name' => $role->name, 'slug' => $role->slug,
+            ]);
         }
+        $query->where(fn ($scope) => $scope->whereNull('agency_id')->orWhere('agency_id', $actor->agency_id));
+        $allowed = $this->effectivePermissionSlugs($actor);
 
-        return $query->orderBy('name')->get()->map(fn (Role $role) => [
+        return $query->orderBy('name')->get()->filter(
+            fn (Role $role) => $role->permissions->every(fn ($permission) => $allowed->contains($permission->slug))
+        )->values()->map(fn (Role $role) => [
             'id' => $role->id, 'name' => $role->name, 'slug' => $role->slug,
         ]);
     }
@@ -137,11 +143,24 @@ class UserCrudController extends Controller
     private function validateRoleScope(User $actor, array $roleIds): void
     {
         if (! $roleIds) return;
-        $query = Role::query()->whereIn('id', $roleIds);
+        $query = Role::query()->with('permissions:id,slug')->whereIn('id', $roleIds);
         if ($actor->user_type !== 'admin') {
             $query->where(fn ($scope) => $scope->whereNull('agency_id')->orWhere('agency_id', $actor->agency_id));
+            $allowed = $this->effectivePermissionSlugs($actor);
+            $roles = $query->get();
+            $safe = $roles->count() === count(array_unique($roleIds))
+                && $roles->every(fn (Role $role) => $role->permissions->every(fn ($permission) => $allowed->contains($permission->slug)));
+            abort_unless($safe, Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش انتخاب‌شده دارای دسترسی بالاتر از سطح مجاز شماست.');
+            return;
         }
         abort_unless($query->count() === count(array_unique($roleIds)), Response::HTTP_UNPROCESSABLE_ENTITY, 'یک یا چند نقش انتخاب‌شده معتبر نیست.');
+    }
+
+    private function effectivePermissionSlugs(User $actor)
+    {
+        $direct = $actor->permissions()->pluck('slug');
+        $fromRoles = $actor->roles()->with('permissions')->get()->pluck('permissions')->flatten()->pluck('slug');
+        return $direct->merge($fromRoles)->unique()->values();
     }
 
     private function canActivate(User $actor): bool
