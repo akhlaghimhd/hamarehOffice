@@ -17,7 +17,7 @@ class UserStoreRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
-            'role_ids' => ['sometimes', 'array'],
+            'role_ids' => [Rule::requiredIf(fn () => $this->user()->user_type !== 'admin' && $this->user()->agency_id === null && $this->user()->hasPermission('users.manage_roles')), 'sometimes', 'array', 'min:1'],
             'role_ids.*' => ['uuid', 'distinct', 'exists:roles,id'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ];
@@ -35,6 +35,7 @@ class UserStoreRequest extends FormRequest
             'phone.max' => 'شماره موبایل بیش از حد طولانی است.',
             'status.in' => 'وضعیت انتخاب‌شده معتبر نیست.',
             'role_ids.array' => 'نقش‌های انتخاب‌شده معتبر نیستند.',
+            'role_ids.min' => 'برای این کاربر حداقل یک نقش انتخاب کنید.',
             'role_ids.*.exists' => 'یکی از نقش‌های انتخاب‌شده در سامانه وجود ندارد.',
             'password.required' => 'وارد کردن رمز عبور الزامی است.',
             'password.min' => 'رمز عبور باید حداقل ۸ کاراکتر باشد.',
