@@ -51,6 +51,7 @@ class RoleManagementController extends Controller
         ]);
         $permissionIds = $isAdmin || $actor->hasPermission('permissions.manage') ? ($data['permission_ids'] ?? []) : [];
         unset($data['permission_ids']);
+        if (! $isAdmin && $actor->hasPermission('permissions.manage')) $this->validatePermissionScope($actor, $permissionIds);
         $data['agency_id'] = $isAdmin ? null : $actor->agency_id;
         $role = Role::create($data);
         if ($isAdmin || $actor->hasPermission('permissions.manage')) $role->permissions()->sync($permissionIds);
@@ -80,6 +81,7 @@ class RoleManagementController extends Controller
         ]);
         $permissionIds = $isAdmin || $actor->hasPermission('permissions.manage') ? ($data['permission_ids'] ?? []) : null;
         unset($data['permission_ids']);
+        if (! $isAdmin && $permissionIds !== null) $this->validatePermissionScope($actor, $permissionIds);
         $role->fill($data)->save();
         if ($permissionIds !== null) $role->permissions()->sync($permissionIds);
 
@@ -96,6 +98,16 @@ class RoleManagementController extends Controller
         $role->delete();
 
         return back()->with('success', 'نقش با موفقیت حذف شد.');
+    }
+
+    private function validatePermissionScope($actor, array $permissionIds): void
+    {
+        if (! $permissionIds) return;
+        $allowed = $actor->permissions()->pluck('slug')
+            ->merge($actor->roles()->with('permissions')->get()->pluck('permissions')->flatten()->pluck('slug'))
+            ->unique();
+        $selected = Permission::query()->whereIn('id', $permissionIds)->pluck('slug');
+        abort_unless($selected->count() === count(array_unique($permissionIds)) && $selected->every(fn ($slug) => $allowed->contains($slug)), Response::HTTP_UNPROCESSABLE_ENTITY, 'نمی‌توانید مجوزی بالاتر از سطح دسترسی خود به نقش بدهید.');
     }
 
     private function assertRoleScope($actor, Role $role): void
