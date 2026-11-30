@@ -28,11 +28,13 @@ class UserIndexController extends Controller
             if ($actor->agency_id !== null) {
                 $query->where('agency_id', $actor->agency_id);
             } else {
-                $query->where(fn ($scope) => $scope->whereKey($actor->id)->orWhere('manager_id', $actor->id));
+                $roleIds = $actor->roles()->pluck('roles.id');
+                $query->where(fn ($scope) => $scope->whereKey($actor->id)->orWhereHas('roles', fn ($roles) => $roles->whereIn('roles.id', $roleIds)));
             }
 
             if (! $canViewAll) {
-                $query->where(fn ($scope) => $scope->whereKey($actor->id)->orWhere('manager_id', $actor->id));
+                $roleIds = $actor->roles()->pluck('roles.id');
+                $query->where(fn ($scope) => $scope->whereKey($actor->id)->orWhereHas('roles', fn ($roles) => $roles->whereIn('roles.id', $roleIds)));
             }
         }
 
