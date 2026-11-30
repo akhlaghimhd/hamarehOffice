@@ -17,7 +17,7 @@ type SortKey = 'name' | 'email' | 'employee_code' | 'user_type' | 'status' | 'cr
 const props = defineProps<{
   users: { data: UserRow[]; current_page: number; last_page: number; total: number; links: PageLink[] }
   filters: { search: string; status: string; per_page: number; sort: SortKey; direction: 'asc' | 'desc' }
-  canCreate: boolean; canEdit: boolean; canDelete: boolean
+  canCreate: boolean; canEdit: boolean; canDelete: boolean; canManageRoles: boolean
 }>()
 
 const search = ref(props.filters.search ?? '')
@@ -75,10 +75,6 @@ const sortIcon = (key: SortKey) => props.filters.sort !== key ? ArrowUpDown : pr
 const removeUser = (user: UserRow) => {
   if (!window.confirm(`کاربر «${fullName(user)}» حذف نرم شود؟`)) return
   router.delete(`/users/${user.id}`, { preserveScroll: true })
-}
-const userTypeLabels: Record<string, string> = {
-  admin: 'مدیر ارشد', agency_admin: 'مدیر نمایندگی',
-  unit_manager: 'مدیر واحد', employee: 'کارمند',
 }
 const fullName = (user: UserRow) => [user.name, user.last_name].filter(Boolean).join(' ')
 const initial = (user: UserRow) => fullName(user).trim().charAt(0) || 'هـ'
@@ -161,14 +157,13 @@ const pageLabel = (label: string) => {
         <span class="text-[11px] font-medium text-slate-500">{{ users.data.length.toLocaleString('fa-IR') }} نتیجه در این صفحه</span>
       </div>
 
-      <div class="hidden overflow-x-auto md:block">
-        <table class="w-full min-w-[980px] text-right text-sm">
+      <div class="hidden xl:block">
+        <table class="w-full min-w-[880px] table-fixed text-right text-sm">
           <thead class="bg-white text-[11px] font-bold text-slate-500">
             <tr>
               <th class="px-5 py-3"><button class="inline-flex items-center gap-1.5" @click="sortBy('name')">کاربر <component :is="sortIcon('name')" class="size-3.5" /></button></th>
               <th class="px-4 py-3"><button class="inline-flex items-center gap-1.5" @click="sortBy('employee_code')">کد پرسنلی <component :is="sortIcon('employee_code')" class="size-3.5" /></button></th>
-              <th class="px-4 py-3"><button class="inline-flex items-center gap-1.5" @click="sortBy('user_type')">نوع حساب <component :is="sortIcon('user_type')" class="size-3.5" /></button></th>
-              <th class="px-4 py-3">مدیر مستقیم</th>
+              <th class="px-4 py-3">نقش‌های کاربر</th>
               <th class="px-4 py-3"><button class="inline-flex items-center gap-1.5" @click="sortBy('status')">وضعیت <component :is="sortIcon('status')" class="size-3.5" /></button></th>
               <th class="px-5 py-3 text-left">عملیات</th>
             </tr>
@@ -177,8 +172,7 @@ const pageLabel = (label: string) => {
             <tr v-for="user in users.data" :key="user.id" class="users-row-motion group transition-colors hover:bg-violet-50/35">
               <td class="px-5 py-3.5"><div class="flex items-center gap-3"><div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-sm font-bold text-violet-700">{{ initial(user) }}</div><div class="min-w-0"><p class="font-bold text-slate-800">{{ fullName(user) }}</p><p class="mt-0.5 truncate text-xs text-slate-400" dir="ltr">{{ user.email }}</p></div></div></td>
               <td class="px-4 py-3.5 text-xs text-slate-600">{{ user.employee_code || '—' }}</td>
-              <td class="px-4 py-3.5 text-xs font-medium text-slate-600">{{ userTypeLabels[user.user_type] || user.user_type }}</td>
-              <td class="px-4 py-3.5 text-xs text-slate-500">{{ user.manager ? (user.manager.name + ' ' + (user.manager.last_name || '')) : '—' }}</td>
+              <td class="px-4 py-3.5"><div v-if="user.roles?.length" class="flex flex-wrap gap-1"><span v-for="role in user.roles.slice(0, 2)" :key="role.id" class="rounded-md bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700">{{ role.name }}</span><span v-if="user.roles.length > 2" class="rounded-md bg-slate-100 px-2 py-1 text-[10px] text-slate-500">+{{ user.roles.length - 2 }}</span></div><span v-else class="text-xs text-slate-400">بدون نقش</span></td>
               <td class="px-4 py-3.5"><span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold" :class="user.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"><span class="size-1.5 rounded-full" :class="user.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400'" />{{ user.status === 'active' ? 'فعال' : 'غیرفعال' }}</span></td>
               <td class="px-5 py-3.5"><div class="flex justify-end gap-1.5"><Link v-if="canEdit" :href="`/users/${user.id}/edit`" class="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700" :aria-label="`ویرایش ${fullName(user)}`" title="ویرایش"><Pencil class="size-3.5" /></Link><button v-if="canDelete" type="button" class="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600" :aria-label="`حذف ${fullName(user)}`" title="حذف نرم" @click="removeUser(user)"><Trash2 class="size-3.5" /></button></div></td>
             </tr>
@@ -186,10 +180,10 @@ const pageLabel = (label: string) => {
         </table>
       </div>
 
-      <div class="space-y-2.5 p-3 md:hidden">
+      <div class="space-y-2.5 p-3 xl:hidden">
         <article v-for="user in users.data" :key="user.id" class="users-row-motion rounded-xl border border-slate-100 bg-white p-3">
           <div class="flex items-start gap-3"><div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 font-bold text-violet-700">{{ initial(user) }}</div><div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="truncate text-sm font-bold text-slate-800">{{ fullName(user) }}</p><p class="mt-0.5 break-all text-[11px] text-slate-400" dir="ltr">{{ user.email }}</p></div><span class="shrink-0 rounded-full px-2 py-1 text-[10px] font-bold" :class="user.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'">{{ user.status === 'active' ? 'فعال' : 'غیرفعال' }}</span></div>
-          <div class="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2"><div><p class="text-[10px] text-slate-400">نوع حساب</p><p class="mt-0.5 text-xs text-slate-700">{{ userTypeLabels[user.user_type] || user.user_type }}</p></div><div><p class="text-[10px] text-slate-400">کد پرسنلی</p><p class="mt-0.5 text-xs text-slate-700">{{ user.employee_code || '—' }}</p></div></div>
+          <div class="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2"><div><p class="text-[10px] text-slate-400">کد پرسنلی</p><p class="mt-0.5 text-xs text-slate-700" dir="ltr">{{ user.employee_code || '—' }}</p></div><div><p class="text-[10px] text-slate-400">نقش‌ها</p><p class="mt-0.5 truncate text-xs text-slate-700">{{ user.roles?.length ? user.roles.map(role => role.name).join('، ') : 'بدون نقش' }}</p></div></div>
           <div class="mt-2 flex justify-end gap-2"><Link v-if="canEdit" :href="`/users/${user.id}/edit`" class="app-button-secondary h-8 px-2.5 text-xs"><Pencil class="size-3.5" /> ویرایش</Link><button v-if="canDelete" type="button" class="app-button-secondary h-8 px-2.5 text-xs text-rose-600" @click="removeUser(user)"><Trash2 class="size-3.5" /> حذف</button></div>
           </div></div>
         </article>
