@@ -19,7 +19,9 @@ class UserStoreRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:30'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'role_ids' => ['sometimes', 'array'],
+            'permission_ids' => ['sometimes', 'array'],
             'role_ids.*' => ['uuid', 'distinct', 'exists:roles,id'],
+            'permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ];
     }
@@ -47,6 +49,8 @@ class UserStoreRequest extends FormRequest
             'phone.max' => 'شماره موبایل بیش از حد طولانی است.',
             'status.in' => 'وضعیت انتخاب‌شده معتبر نیست.',
             'role_ids.array' => 'نقش‌های انتخاب‌شده معتبر نیستند.',
+            'permission_ids.array' => 'مجوزهای انتخاب‌شده معتبر نیستند.',
+            'permission_ids.*.exists' => 'یکی از مجوزهای انتخاب‌شده در سامانه وجود ندارد.',
             'role_ids.min' => 'برای این کاربر حداقل یک نقش انتخاب کنید.',
             'role_ids.*.exists' => 'یکی از نقش‌های انتخاب‌شده در سامانه وجود ندارد.',
             'password.required' => 'وارد کردن رمز عبور الزامی است.',
