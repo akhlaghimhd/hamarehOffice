@@ -62,14 +62,6 @@ const closeMenu = () => { mobileMenuOpen.value = false }
       </div>
 
       <div class="mt-auto p-4">
-        <div class="relative overflow-hidden rounded-2xl bg-slate-900 p-4 text-white">
-          <div class="absolute -left-7 -top-8 size-24 rounded-full bg-violet-300/20 blur-xl" />
-          <div class="relative flex items-center gap-2 text-violet-200">
-            <Sparkles class="size-4" />
-            <span class="text-[11px] font-semibold">همراهِ کارهای روزانه</span>
-          </div>
-          <p class="relative mt-2 text-xs leading-6 text-slate-300">فضای کار یکپارچه برای تمرکز و پیشبرد عملیات سازمان.</p>
-        </div>
         <div class="mt-3 flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-3">
           <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-100 to-fuchsia-100 text-sm font-bold text-violet-900">{{ userInitial }}</div>
           <div class="min-w-0 flex-1">
