@@ -50,27 +50,18 @@ const pageLabel = (label: string) => {
 <template>
   <Head title="مدیریت کاربران" />
   <AppLayout>
-    <div class="mb-5 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+    <div class="mb-5 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
       <div class="min-w-0">
-        <div class="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-500">
+        <div class="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-500">
           <span class="flex size-7 items-center justify-center rounded-lg bg-violet-100 text-violet-800"><ShieldCheck class="size-4" /></span>
-          مدیریت دسترسی و اعضای سازمان
+          مدیریت اعضا و دسترسی‌ها
           <ChevronLeft class="size-3.5 text-slate-300" />
           <span class="text-slate-400">کاربران</span>
         </div>
         <h1 class="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">کاربران</h1>
         <p class="mt-2 max-w-xl text-sm leading-7 text-slate-500">اعضای سازمان، سطح دسترسی و وضعیت حساب‌ها را در یک نگاه مدیریت کنید.</p>
       </div>
-      <div class="flex items-center gap-3">
-        <div class="flex items-center gap-3 rounded-2xl border border-white/80 bg-white/80 px-4 py-3 shadow-sm">
-          <div class="flex size-11 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><UsersRound class="size-5" /></div>
-          <div>
-            <p class="text-[11px] font-medium text-slate-400">کاربران در محدوده شما</p>
-            <p class="mt-0.5 text-xl font-extrabold tabular-nums text-slate-900">{{ users.total.toLocaleString('fa-IR') }}</p>
-          </div>
-        </div>
-      </div>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center justify-between gap-3 sm:justify-end">
         <div class="users-network-visual hidden sm:block" aria-hidden="true">
           <svg viewBox="0 0 128 72" fill="none">
             <path class="users-network-line" d="M24 48 62 18 103 43M24 48 72 56 103 43" />
