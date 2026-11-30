@@ -33,7 +33,7 @@ class RoleSeeder extends Seeder
         ], $permissionIds);
 
         $this->seedRole('company', 'company', 'company.accountant', 'حسابدار', 'مشاهده و انجام عملیات مالی مجاز', $companyEmployee, [
-            'finance.view', 'finance.create', 'finance.edit', 'invoices.view', 'invoices.create', 'invoices.create_official',
+            'finance.accounts.view', 'finance.receipts.view', 'finance.receipts.create', 'finance.payments.view', 'finance.payments.create', 'finance.reports.view', 'invoices.view', 'invoices.create', 'invoices.create_official',
             'invoices.create_unofficial', 'orders.view',
         ], $permissionIds);
 
