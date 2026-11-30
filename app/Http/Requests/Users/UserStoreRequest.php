@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Users;
 
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -17,10 +18,21 @@ class UserStoreRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
-            'role_ids' => [Rule::requiredIf(fn () => $this->user()->user_type !== 'admin' && $this->user()->agency_id === null && $this->user()->hasPermission('users.manage_roles')), 'sometimes', 'array', 'min:1'],
+            'role_ids' => ['sometimes', 'array'],
             'role_ids.*' => ['uuid', 'distinct', 'exists:roles,id'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $actor = $this->user();
+            $mustAssignRole = $actor && $actor->user_type !== 'admin' && $actor->agency_id === null && $actor->hasPermission('users.manage_roles');
+            if ($mustAssignRole && count((array) $this->input('role_ids', [])) < 1) {
+                $validator->errors()->add('role_ids', 'برای کاربری که در محدوده نقش‌ها مدیریت می‌شود، حداقل یک نقش انتخاب کنید.');
+            }
+        });
     }
 
     public function messages(): array
