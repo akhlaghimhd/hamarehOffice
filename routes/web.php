@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Audit\AuditLogController;
 use App\Http\Controllers\Audit\LoginHistoryController;
+use App\Http\Controllers\Agencies\AgencyController;
 use App\Http\Controllers\Roles\RoleManagementController;
 use App\Http\Controllers\Permissions\PermissionPoolController;
 use App\Http\Controllers\Users\UserCrudController;
@@ -44,6 +45,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     Route::get('/login-history', [LoginHistoryController::class, 'index'])->name('login-history.index');
+
+    Route::get('/agencies', [AgencyController::class, 'index'])->name('agencies.index');
+    Route::post('/agencies', [AgencyController::class, 'store'])->name('agencies.store');
+    Route::put('/agencies/{agency}', [AgencyController::class, 'update'])->name('agencies.update');
 
     Route::get('/permissions', [PermissionPoolController::class, 'index'])->name('permissions.index');
     Route::put('/permissions/{permission}/note', [PermissionPoolController::class, 'updateNote'])->name('permissions.note');
