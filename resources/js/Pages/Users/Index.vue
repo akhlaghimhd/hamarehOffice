@@ -127,7 +127,7 @@ const pageLabel = (label: string) => {
             <tr><th class="px-5 py-4">کاربر</th><th class="px-4 py-4">کد پرسنلی</th><th class="px-4 py-4">نوع حساب</th><th class="px-4 py-4">مدیر مستقیم</th><th class="px-5 py-4">وضعیت</th></tr>
           </thead>
           <tbody class="divide-y divide-slate-100/80">
-            <tr v-for="user in users.data" :key="user.id" class="group transition hover:bg-violet-50/40">
+            <tr v-for="user in users.data" :key="user.id" class="users-row-motion group transition hover:bg-violet-50/40">
               <td class="px-5 py-4">
                 <div class="flex items-center gap-3">
                   <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-100 to-violet-50 text-sm font-bold text-slate-700 ring-1 ring-slate-200/70 transition group-hover:scale-105">{{ initial(user) }}</div>
@@ -144,7 +144,7 @@ const pageLabel = (label: string) => {
       </div>
 
       <div class="space-y-3 p-3 md:hidden">
-        <article v-for="user in users.data" :key="user.id" class="rounded-2xl border border-slate-100 bg-white p-3.5 shadow-sm">
+        <article v-for="user in users.data" :key="user.id" class="users-row-motion rounded-2xl border border-slate-100 bg-white p-3.5 shadow-sm">
           <div class="flex items-start gap-3">
             <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-100 to-violet-50 font-bold text-slate-700">{{ initial(user) }}</div>
             <div class="min-w-0 flex-1">
