@@ -49,6 +49,10 @@ watch(() => roleForm.clone_from_id, id => {
   roleForm.denied_permission_ids = []
   roleForm.description = source.description ?? ''
 })
+watch(() => roleForm.parent_id, () => {
+  const inherited = parentRole.value?.effective_permission_ids ?? []
+  roleForm.denied_permission_ids = roleForm.denied_permission_ids.filter(id => inherited.includes(id))
+})
 watch(() => roleForm.scope, scope => {
   if (scope !== 'agency') roleForm.agency_id = ''
   else if (!roleForm.agency_id && props.actorAgencyId) roleForm.agency_id = props.actorAgencyId
