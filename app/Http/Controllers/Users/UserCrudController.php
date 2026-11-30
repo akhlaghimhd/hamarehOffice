@@ -27,6 +27,7 @@ class UserCrudController extends Controller
             'mode' => 'create', 'user' => null,
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'canManageRoles' => $canManageRoles,
+            'canEditUser' => $actor->user_type === 'admin' || $actor->hasPermission('users.edit'),
             'canActivate' => $this->canActivate($actor),
             'canResetPassword' => $this->canResetPassword($actor),
         ]);
@@ -60,7 +61,7 @@ class UserCrudController extends Controller
     public function edit(User $user): InertiaResponse
     {
         $actor = request()->user();
-        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit'), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
         $canManageRoles = $this->canManageRoles($actor);
 
@@ -78,7 +79,7 @@ class UserCrudController extends Controller
     public function update(UserUpdateRequest $request, User $user)
     {
         $actor = $request->user();
-        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit'), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
 
         $data = $request->validated();
@@ -86,6 +87,9 @@ class UserCrudController extends Controller
         unset($data['role_ids'], $data['employee_code'], $data['user_type'], $data['manager_id']);
         $this->validateRoleScope($actor, $roleIds ?? []);
         if (! $this->canActivate($actor)) unset($data['status']);
+        if ($actor->user_type !== 'admin' && ! $actor->hasPermission('users.edit')) {
+            $data = [];
+        }
         if (! $this->canResetPassword($actor) || empty($data['password'])) unset($data['password']);
         else $data['password'] = Hash::make($data['password']);
 
