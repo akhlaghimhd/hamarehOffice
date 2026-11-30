@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, type Component } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import {
   LayoutDashboard, Users, ShieldCheck, ListTodo, Building2, BarChart3,
@@ -13,7 +13,7 @@ const authUser = page.props.auth?.user as { name?: string; last_name?: string; e
 const flashSuccess = computed(() => (page.props.flash as { success?: string } | undefined)?.success)
 const displayName = computed(() => [authUser?.name, authUser?.last_name].filter(Boolean).join(' ') || 'کاربر سامانه')
 const userInitial = computed(() => displayName.value.trim().charAt(0) || 'هـ')
-const navigation = computed(() => { const items = [
+const navigation = computed(() => { const items: { label: string; href: string; icon: Component }[] = [
   { label: 'داشبورد', href: '/dashboard', icon: LayoutDashboard },
   { label: 'کاربران', href: '/users', icon: Users },
   { label: 'نقش‌ها و دسترسی‌ها', href: '/roles', icon: ShieldCheck },
