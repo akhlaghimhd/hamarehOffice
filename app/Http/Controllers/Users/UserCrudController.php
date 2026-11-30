@@ -8,6 +8,7 @@ use App\Http\Requests\Users\UserUpdateRequest;
 use App\Models\Role;
 use App\Models\Permission;
 use App\Models\User;
+use App\Support\AuditLogger;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -66,11 +67,13 @@ class UserCrudController extends Controller
         $data['password'] = Hash::make($data['password']);
         $data['status'] = $this->canActivate($actor) ? $data['status'] : 'active';
 
-        DB::transaction(function () use ($data, $roleIds, $permissionIds, $actor) {
+        $createdUser = DB::transaction(function () use ($data, $roleIds, $permissionIds, $actor) {
             $user = User::create($data);
             if ($this->canManageRoles($actor)) $user->roles()->sync($roleIds);
             if ($this->canManageDirectPermissions($actor)) $user->permissions()->sync($permissionIds);
+            return $user;
         });
+        AuditLogger::record($actor, 'user.created', 'user', $createdUser->id, 'کاربر جدید ایجاد شد.', null, ['name' => $createdUser->name, 'last_name' => $createdUser->last_name, 'email' => $createdUser->email, 'employee_code' => $createdUser->employee_code, 'role_ids' => $roleIds, 'permission_ids' => $permissionIds]);
 
         return redirect()->route('users.index')->with('success', 'کاربر جدید با موفقیت ایجاد شد.');
     }
@@ -106,6 +109,9 @@ class UserCrudController extends Controller
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor) || $this->canManageDirectPermissions($actor), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
 
+        $oldValues = $user->only('name', 'last_name', 'email', 'employee_code', 'phone', 'status');
+        $oldValues['role_ids'] = $user->roles()->pluck('roles.id')->all();
+        $oldValues['permission_ids'] = $user->permissions()->pluck('permissions.id')->all();
         $data = $request->validated();
         $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : null;
         $permissionIds = $this->canManageDirectPermissions($actor) ? ($data['permission_ids'] ?? []) : null;
@@ -131,6 +137,11 @@ class UserCrudController extends Controller
             if ($roleIds !== null) $user->roles()->sync($roleIds);
             if ($permissionIds !== null) $user->permissions()->sync($permissionIds);
         });
+        $updatedUser = $user->fresh();
+        $newValues = $updatedUser->only('name', 'last_name', 'email', 'employee_code', 'phone', 'status');
+        $newValues['role_ids'] = $updatedUser->roles()->pluck('roles.id')->all();
+        $newValues['permission_ids'] = $updatedUser->permissions()->pluck('permissions.id')->all();
+        AuditLogger::record($actor, 'user.updated', 'user', $user->id, 'اطلاعات یا دسترسی‌های کاربر ویرایش شد.', $oldValues, $newValues);
 
         return redirect()->route('users.index')->with('success', 'تغییرات کاربر با موفقیت ذخیره شد.');
     }
@@ -143,7 +154,9 @@ class UserCrudController extends Controller
         abort_if($actor->id === $user->id, Response::HTTP_FORBIDDEN, 'حساب خودتان قابل حذف نیست.');
         abort_if($user->user_type === 'admin', Response::HTTP_FORBIDDEN, 'حساب مدیر ارشد قابل حذف نیست.');
 
+        $oldValues = $user->only('name', 'last_name', 'email', 'employee_code', 'status');
         $user->delete();
+        AuditLogger::record($actor, 'user.deleted', 'user', $user->id, 'کاربر حذف نرم شد.', $oldValues, null);
 
         return redirect()->route('users.index')->with('success', 'کاربر با موفقیت حذف شد.');
     }
