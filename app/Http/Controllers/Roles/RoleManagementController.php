@@ -29,6 +29,7 @@ class RoleManagementController extends Controller
             'canEdit' => $isAdmin || $actor->hasPermission('roles.edit'),
             'canDelete' => $isAdmin || $actor->hasPermission('roles.delete'),
             'canManagePermissions' => $isAdmin || $actor->hasPermission('permissions.manage'),
+            'canEditSystemRoles' => $isAdmin,
         ]);
     }
 
