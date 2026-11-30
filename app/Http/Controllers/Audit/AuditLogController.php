@@ -16,8 +16,9 @@ class AuditLogController extends Controller
         $actor = $request->user();
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('audit.view'), Response::HTTP_FORBIDDEN);
 
-        $logs = AuditLog::query()->with('actor:id,name,last_name,email')
-            ->orderByDesc('created_at')->paginate(30)->withQueryString();
+        $query = AuditLog::query()->with('actor:id,name,last_name,email');
+        if ($actor->user_type !== 'admin') $query->where('agency_id', $actor->agency_id);
+        $logs = $query->orderByDesc('created_at')->paginate(30)->withQueryString();
 
         return Inertia::render('AuditLogs/Index', ['logs' => $logs]);
     }
