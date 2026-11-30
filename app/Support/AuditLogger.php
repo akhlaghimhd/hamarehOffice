@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AuditLogger
 {
@@ -19,8 +20,19 @@ class AuditLogger
             return $values;
         };
 
+        $agencyId = $actor?->agency_id;
+        if ($actor?->user_type === 'admin' && $subjectId) {
+            $agencyId = match ($subjectType) {
+                'user' => DB::table('users')->where('id', $subjectId)->value('agency_id'),
+                'role' => DB::table('roles')->where('id', $subjectId)->value('agency_id'),
+                'agency' => $subjectId,
+                default => null,
+            };
+        }
+
         AuditLog::create([
             'actor_id' => $actor?->id,
+            'agency_id' => $agencyId,
             'action' => $action,
             'subject_type' => $subjectType,
             'subject_id' => $subjectId,
