@@ -325,3 +325,17 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 - اجرای دوم بدون خطای duplicate موفق شد و زمان آن از اجرای اول کمتر بود؛ رفتار idempotent در دیتابیس محلی تأیید شد.
 - مرحله آماده‌سازی کاتالوگ مجوزها تأیید شد.
 - گام بعد: پیاده‌سازی فهرست کاربران با pagination و فیلترهای پایه، رعایت Soft Delete و Agency Isolation، و بررسی مجوز در Backend طبق اسناد Users & Access و Coding/Architecture Rules.
+
+
+### پیاده‌سازی گام اول فهرست کاربران (۳۰ نوامبر ۲۰۲۶)
+
+- پس از مطالعه اسناد `02-Module-Users-Access.md`، `03-Permissions-Catalog.md`، `11-Database-and-Data-Rules.md` و `12-Coding-and-Architecture-Rules.md`، Use Case اولیه فهرست کاربران اضافه شد.
+- مسیر `GET /users` با احراز هویت فعال است؛ مجوزهای `users.view` و `users.view_all` در Backend بررسی می‌شوند و کاربر با نوع `admin` دسترسی Super Admin فعلی دارد.
+- فهرست از Soft Delete پیروی می‌کند؛ برای کاربران غیرمدیر، Agency Isolation اعمال می‌شود. کاربران بدون agency به محدوده خود و گزارش‌های مستقیم محدودند. دسترسی `users.view` نیز به محدوده خود/گزارش مستقیم محدود شده است؛ `users.view_all` در محدوده agency امکان مشاهده همه کاربران را می‌دهد.
+- فیلترهای جست‌وجو (نام، نام خانوادگی، ایمیل، کد پرسنلی)، وضعیت و تعداد صفحه با validation سمت Backend و pagination اضافه شد.
+- صفحه Inertia/Vue `Users/Index.vue` با جدول RTL، فیلترها، حالت خالی و صفحه‌بندی ایجاد شد.
+- Commitهای اصلی: controller `5f2c882a41e9aee3771dcae7f6cbbd5671823d6c`، صفحه `47c79522a8b770e06a178d84a6a9864e8ebc5f11`، ثبت route `c617b5f55072234ea8a14ee1773a81efa8bffbfa` و import نهایی `c6d3ee56611bb4f7f5513a91c8f6b690992f7c3c`.
+- **تأیید محلی و تست‌ها هنوز لازم است:** اجرای تست‌های Laravel و build فرانت‌اند، سپس بازکردن `/users` با حساب admin و بررسی search/status/pagination. در صورت خطا، پیش از توسعه Create/Edit اصلاح شود.
+
+### گام بعد
+پس از تأیید فهرست کاربران، Use Case ایجاد کاربر با Form Request، validation، تخصیص agency/manager مجاز، و ثبت Audit Log طراحی و پیاده‌سازی شود؛ سپس ویرایش و فعال/غیرفعال‌سازی طبق کاتالوگ مجوزها انجام شود.
