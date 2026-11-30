@@ -441,3 +441,5 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 
 
 - اصلاح امنیتی تکمیلی: فیلدهای تغییر رمز در فرم و backend فقط با مجوز `users.reset_password` (یا مدیر ارشد) قابل استفاده هستند؛ داشتن `users.edit` به‌تنهایی اجازه تغییر رمز نمی‌دهد. Commitهای تکمیلی: `cf6dabb5e4d62680e66c73e25166792e783b7bc4` و `1f40503d14f096a6667b5c056ef1d3c1a3968642`.
+
+- بازخورد عملیات نیز اضافه شد: پیام موفقیت Create/Update/Delete از session به Inertia منتقل و در پوسته مشترک به‌صورت پیام کوتاه و غیرمزاحم نمایش داده می‌شود. Commitها: middleware `940d703177f43ea26ce703fc9dd2fc6b5401c559` و پوسته `df93e6a33e464c20e5769e7c0b03de6550525d2a`.
