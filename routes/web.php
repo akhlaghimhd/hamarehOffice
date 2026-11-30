@@ -32,5 +32,7 @@ Route::middleware('auth')->group(function () {
         ]);
     })->name('dashboard');
 
+    Route::get('/users', UserIndexController::class)->name('users.index');
+
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });
