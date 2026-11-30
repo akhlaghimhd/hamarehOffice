@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
-import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, UserRound, ShieldCheck, CircleCheck, Sparkles } from 'lucide-vue-next'
+import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, UserRound, ShieldCheck } from 'lucide-vue-next'
 
 type UserRow = {
   id: string; name: string; last_name: string | null; employee_code: string | null
@@ -50,7 +50,7 @@ const pageLabel = (label: string) => {
 <template>
   <Head title="مدیریت کاربران" />
   <AppLayout>
-    <div class="mb-6 flex flex-col gap-5 xl:mb-8 xl:flex-row xl:items-end xl:justify-between">
+    <div class="mb-5 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
       <div class="min-w-0">
         <div class="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-500">
           <span class="flex size-7 items-center justify-center rounded-lg bg-violet-100 text-violet-800"><ShieldCheck class="size-4" /></span>
@@ -70,22 +70,29 @@ const pageLabel = (label: string) => {
           </div>
         </div>
       </div>
-    </div>
-
-    <section class="brand-hero relative isolate mb-6 overflow-hidden rounded-[26px] px-5 py-6 text-white shadow-[0_22px_55px_-30px_rgba(15,23,42,.65)] sm:px-8 sm:py-8">
-
-      <div class="relative z-10 max-w-xl">
-        <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-violet-100 backdrop-blur">
-          <Sparkles class="size-3.5" /> فضای کاری هماره‌یار
+      <div class="flex items-center gap-3">
+        <div class="users-network-visual hidden sm:block" aria-hidden="true">
+          <svg viewBox="0 0 128 72" fill="none">
+            <path class="users-network-line" d="M24 48 62 18 103 43M24 48 72 56 103 43" />
+            <circle class="users-network-node node-one" cx="24" cy="48" r="13" />
+            <circle class="users-network-node node-two" cx="62" cy="18" r="13" />
+            <circle class="users-network-node node-three" cx="103" cy="43" r="13" />
+            <circle class="users-network-node node-four" cx="72" cy="56" r="9" />
+            <path d="M19 48a5 5 0 1 1 10 0v3H19v-3Zm2-6a3 3 0 1 1 6 0 3 3 0 0 1-6 0Z" fill="#7C22BD"/>
+            <path d="M57 18a5 5 0 1 1 10 0v3H57v-3Zm2-6a3 3 0 1 1 6 0 3 3 0 0 1-6 0Z" fill="#7C22BD"/>
+            <path d="M98 43a5 5 0 1 1 10 0v3H98v-3Zm2-6a3 3 0 1 1 6 0 3 3 0 0 1-6 0Z" fill="#7C22BD"/>
+            <path d="m72 49 5 2v4c0 3-2.2 5.2-5 6-2.8-.8-5-3-5-6v-4l5-2Z" fill="#7C22BD"/>
+          </svg>
         </div>
-        <h2 class="text-xl font-bold leading-9 sm:text-2xl">تیم شما، یکپارچه و همیشه در جریان</h2>
-        <p class="mt-2 max-w-lg text-xs leading-6 text-slate-300 sm:text-sm sm:leading-7">فهرست اعضا و وضعیت حساب‌ها را بررسی کنید؛ جست‌وجو و فیلترها به شما کمک می‌کنند سریع‌تر به فرد موردنظر برسید.</p>
-        <div class="mt-5 flex flex-wrap items-center gap-3 text-xs">
-          <span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-slate-100"><CircleCheck class="size-4 text-emerald-300" /> {{ users.total.toLocaleString('fa-IR') }} حساب در فهرست</span>
-          <span class="text-slate-400">نمایش داده‌ها مطابق محدوده دسترسی شما</span>
+        <div class="flex items-center gap-3 rounded-2xl border border-white/80 bg-white/80 px-4 py-3 shadow-sm">
+          <div class="flex size-11 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><UsersRound class="size-5" /></div>
+          <div>
+            <p class="text-[11px] font-medium text-slate-400">کاربران در محدوده شما</p>
+            <p class="mt-0.5 text-xl font-extrabold tabular-nums text-slate-900">{{ users.total.toLocaleString('fa-IR') }}</p>
+          </div>
         </div>
       </div>
-    </section>
+    </div>
 
     <section class="app-surface p-4 sm:p-5">
       <div class="mb-4 flex items-center justify-between gap-3">
