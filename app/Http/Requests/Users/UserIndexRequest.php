@@ -18,6 +18,9 @@ class UserIndexRequest extends FormRequest
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
             'per_page' => ['nullable', 'integer', 'min:10', 'max:100'],
+            'sort' => ['nullable', Rule::in(['name', 'email', 'employee_code', 'user_type', 'status', 'created_at'])],
+            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
+            'page' => ['nullable', 'integer', 'min:1'],
         ];
     }
 }
