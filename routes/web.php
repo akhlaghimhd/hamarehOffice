@@ -3,6 +3,8 @@
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Audit\AuditLogController;
+use App\Http\Controllers\Audit\LoginHistoryController;
 use App\Http\Controllers\Roles\RoleManagementController;
 use App\Http\Controllers\Users\UserCrudController;
 use App\Http\Controllers\Users\UserIndexController;
@@ -38,6 +40,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/users/{user}/edit', [UserCrudController::class, 'edit'])->name('users.edit');
     Route::put('/users/{user}', [UserCrudController::class, 'update'])->name('users.update');
     Route::delete('/users/{user}', [UserCrudController::class, 'destroy'])->name('users.destroy');
+
+    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::get('/login-history', [LoginHistoryController::class, 'index'])->name('login-history.index');
 
     Route::get('/roles', [RoleManagementController::class, 'index'])->name('roles.index');
     Route::post('/roles', [RoleManagementController::class, 'store'])->name('roles.store');
