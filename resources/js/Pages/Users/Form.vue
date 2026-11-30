@@ -42,7 +42,7 @@ const submit = () => isEdit
       <div>
         <Link href="/users" class="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-violet-700"><ArrowRight class="size-3.5" /> بازگشت به فهرست کاربران</Link>
         <h1 class="text-2xl font-extrabold text-slate-950">{{ isEdit ? 'ویرایش کاربر' : 'ایجاد کاربر جدید' }}</h1>
-        <p class="mt-1 text-sm text-slate-500">{{ isEdit && !canEditUser ? 'فقط نقش‌های این کاربر را مدیریت می‌کنید.' : (isEdit ? 'اطلاعات و نقش‌های حساب را به‌روزرسانی کنید.' : 'اطلاعات پایه عضو جدید را وارد کنید.') }}</p>
+        <p class="mt-1 text-sm text-slate-500">{{ isEdit && !canEditUser ? 'فقط دسترسی‌های این کاربر را مدیریت می‌کنید.' : (isEdit ? 'اطلاعات و نقش‌های حساب را به‌روزرسانی کنید.' : 'اطلاعات پایه عضو جدید را وارد کنید.') }}</p>
       </div>
       <div class="hidden size-11 items-center justify-center rounded-xl bg-violet-50 text-violet-700 sm:flex"><UserRound class="size-5" /></div>
     </div>
@@ -104,7 +104,7 @@ const submit = () => isEdit
       </div>
       <div class="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:flex-row sm:justify-end sm:px-5">
         <Link href="/users" class="app-button-secondary justify-center">انصراف</Link>
-        <button type="submit" class="app-button-primary justify-center" :disabled="form.processing"><Save class="size-4" /> {{ form.processing ? 'در حال ذخیره…' : (isEdit && !canEditUser ? 'ذخیره نقش‌ها' : (isEdit ? 'ذخیره تغییرات' : 'ایجاد کاربر')) }}</button>
+        <button type="submit" class="app-button-primary justify-center" :disabled="form.processing"><Save class="size-4" /> {{ form.processing ? 'در حال ذخیره…' : (isEdit && !canEditUser ? 'ذخیره دسترسی‌ها' : (isEdit ? 'ذخیره تغییرات' : 'ایجاد کاربر')) }}</button>
       </div>
     </form>
   </AppLayout>
