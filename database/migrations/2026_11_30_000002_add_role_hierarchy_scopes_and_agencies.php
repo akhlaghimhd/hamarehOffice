@@ -24,6 +24,11 @@ return new class extends Migration
             DB::table('agencies')->insertOrIgnore(['id' => $agencyId, 'name' => 'نمایندگی منتقل‌شده '.substr((string) $agencyId, 0, 8), 'code' => 'AG-'.$agencyId, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         }
 
+        DB::table('roles')->whereNull('agency_id')->update(['scope' => 'company', 'scope_key' => 'company']);
+        DB::table('roles')->whereNotNull('agency_id')->get(['id', 'agency_id'])->each(function ($role) {
+            DB::table('roles')->where('id', $role->id)->update(['scope' => 'agency', 'scope_key' => 'agency:'.$role->agency_id]);
+        });
+
         Schema::table('roles', function (Blueprint $table) {
             $table->dropUnique('roles_agency_id_slug_unique');
             $table->string('scope', 24)->default('company')->index();
@@ -33,6 +38,16 @@ return new class extends Migration
             $table->foreign('agency_id')->references('id')->on('agencies')->nullOnDelete();
             $table->unique(['scope_key', 'slug']);
         });
+
+        $invalidAssignments = DB::table('role_user')->join('users', 'users.id', '=', 'role_user.user_id')->join('roles', 'roles.id', '=', 'role_user.role_id')
+            ->where(function ($query) {
+                $query->where('roles.scope', 'agency_template')
+                    ->orWhere(function ($company) { $company->whereNull('users.agency_id')->where('roles.scope', '!=', 'company'); })
+                    ->orWhere(function ($agency) { $agency->whereNotNull('users.agency_id')->where(function ($scope) { $scope->where('roles.scope', '!=', 'agency')->orWhereColumn('roles.agency_id', '!=', 'users.agency_id'); }); });
+            })->select('role_user.user_id', 'role_user.role_id')->get();
+        foreach ($invalidAssignments as $assignment) {
+            DB::table('role_user')->where('user_id', $assignment->user_id)->where('role_id', $assignment->role_id)->delete();
+        }
 
         Schema::table('permissions', function (Blueprint $table) {
             $table->text('admin_description')->nullable()->after('description');
