@@ -16,8 +16,11 @@ class LoginHistoryController extends Controller
         $actor = $request->user();
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('login_history.view'), Response::HTTP_FORBIDDEN);
 
-        $history = LoginHistory::query()->with('user:id,name,last_name,email')
-            ->orderByDesc('attempted_at')->paginate(30)->withQueryString();
+        $query = LoginHistory::query()->with('user:id,name,last_name,email');
+        if ($actor->user_type !== 'admin') {
+            $query->whereHas('user', fn ($users) => $users->where('agency_id', $actor->agency_id));
+        }
+        $history = $query->orderByDesc('attempted_at')->paginate(30)->withQueryString();
 
         return Inertia::render('LoginHistory/Index', ['history' => $history]);
     }
