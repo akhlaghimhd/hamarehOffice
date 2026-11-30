@@ -2,7 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import TeamIllustration from '@/Components/Illustrations/TeamIllustration.vue'
-import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, UserRound, ShieldCheck } from 'lucide-vue-next'
+import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, ShieldCheck } from 'lucide-vue-next'
 
 type UserRow = {
   id: string; name: string; last_name: string | null; employee_code: string | null
