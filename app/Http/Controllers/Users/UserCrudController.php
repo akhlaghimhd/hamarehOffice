@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Users;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\UserStoreRequest;
 use App\Http\Requests\Users\UserUpdateRequest;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -17,12 +20,13 @@ class UserCrudController extends Controller
     {
         $actor = request()->user();
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.create'), Response::HTTP_FORBIDDEN);
+        $canManageRoles = $this->canManageRoles($actor);
 
         return Inertia::render('Users/Form', [
             'mode' => 'create', 'user' => null,
-            'managers' => $this->managerOptions($actor),
+            'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
+            'canManageRoles' => $canManageRoles,
             'canActivate' => $this->canActivate($actor),
-            'canManageType' => $actor->user_type === 'admin',
             'canResetPassword' => $this->canResetPassword($actor),
         ]);
     }
@@ -31,17 +35,22 @@ class UserCrudController extends Controller
     {
         $actor = $request->user();
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.create'), Response::HTTP_FORBIDDEN);
-
         $data = $request->validated();
-        $this->validateManagerScope($actor, $data['manager_id'] ?? null);
+        $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : [];
+        unset($data['role_ids']);
+        $this->validateRoleScope($actor, $roleIds);
+
         $data['agency_id'] = $actor->user_type === 'admin' ? null : $actor->agency_id;
-        if ($actor->user_type !== 'admin') {
-            $data['user_type'] = 'employee';
-        }
+        $data['manager_id'] = null; // reporting/authority comes from role assignments, not a manually selected person
+        $data['user_type'] = 'employee'; // retained for compatibility; actual authorization is role-based
+        $data['employee_code'] = $this->generateEmployeeCode();
         $data['password'] = Hash::make($data['password']);
         $data['status'] = $this->canActivate($actor) ? $data['status'] : 'active';
 
-        User::create($data);
+        DB::transaction(function () use ($data, $roleIds, $actor) {
+            $user = User::create($data);
+            if ($this->canManageRoles($actor)) $user->roles()->sync($roleIds);
+        });
 
         return redirect()->route('users.index')->with('success', 'کاربر جدید با موفقیت ایجاد شد.');
     }
@@ -51,13 +60,16 @@ class UserCrudController extends Controller
         $actor = request()->user();
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit'), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
+        $canManageRoles = $this->canManageRoles($actor);
 
         return Inertia::render('Users/Form', [
             'mode' => 'edit',
-            'user' => $user->only('id', 'name', 'last_name', 'email', 'employee_code', 'phone', 'user_type', 'status', 'manager_id'),
-            'managers' => $this->managerOptions($actor, $user->id),
+            'user' => $user->only('id', 'name', 'last_name', 'email', 'employee_code', 'phone', 'status'),
+            'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
+            'selectedRoleIds' => $canManageRoles ? $user->roles()->pluck('roles.id')->all() : [],
+            'canManageRoles' => $canManageRoles,
             'canActivate' => $this->canActivate($actor),
-            'canManageType' => $actor->user_type === 'admin',
+            'canResetPassword' => $this->canResetPassword($actor),
         ]);
     }
 
@@ -68,15 +80,19 @@ class UserCrudController extends Controller
         $this->assertInScope($actor, $user);
 
         $data = $request->validated();
-        $this->validateManagerScope($actor, $data['manager_id'] ?? null, $user->id);
+        $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : null;
+        unset($data['role_ids'], $data['employee_code'], $data['user_type'], $data['manager_id']);
+        $this->validateRoleScope($actor, $roleIds ?? []);
         if (! $this->canActivate($actor)) unset($data['status']);
-        if ($actor->user_type !== 'admin') unset($data['user_type']);
         if (! $this->canResetPassword($actor) || empty($data['password'])) unset($data['password']);
         else $data['password'] = Hash::make($data['password']);
 
-        $user->fill($data)->save();
+        DB::transaction(function () use ($user, $data, $roleIds) {
+            $user->fill($data)->save();
+            if ($roleIds !== null) $user->roles()->sync($roleIds);
+        });
 
-        return redirect()->route('users.index')->with('success', 'اطلاعات کاربر به‌روزرسانی شد.');
+        return redirect()->route('users.index')->with('success', 'تغییرات کاربر با موفقیت ذخیره شد.');
     }
 
     public function destroy(User $user)
@@ -89,7 +105,43 @@ class UserCrudController extends Controller
 
         $user->delete();
 
-        return redirect()->route('users.index')->with('success', 'کاربر حذف نرم شد.');
+        return redirect()->route('users.index')->with('success', 'کاربر با موفقیت حذف شد.');
+    }
+
+    private function generateEmployeeCode(): string
+    {
+        do {
+            $code = 'HY-'.strtoupper(substr(str_replace('-', '', (string) Str::uuid()), 0, 8));
+        } while (User::withTrashed()->where('employee_code', $code)->exists());
+
+        return $code;
+    }
+
+    private function canManageRoles(User $actor): bool
+    {
+        return $actor->user_type === 'admin' || $actor->hasPermission('users.manage_roles');
+    }
+
+    private function roleOptions(User $actor)
+    {
+        $query = Role::query()->select('id', 'name', 'slug', 'agency_id');
+        if ($actor->user_type !== 'admin') {
+            $query->where(fn ($scope) => $scope->whereNull('agency_id')->orWhere('agency_id', $actor->agency_id));
+        }
+
+        return $query->orderBy('name')->get()->map(fn (Role $role) => [
+            'id' => $role->id, 'name' => $role->name, 'slug' => $role->slug,
+        ]);
+    }
+
+    private function validateRoleScope(User $actor, array $roleIds): void
+    {
+        if (! $roleIds) return;
+        $query = Role::query()->whereIn('id', $roleIds);
+        if ($actor->user_type !== 'admin') {
+            $query->where(fn ($scope) => $scope->whereNull('agency_id')->orWhere('agency_id', $actor->agency_id));
+        }
+        abort_unless($query->count() === count(array_unique($roleIds)), Response::HTTP_UNPROCESSABLE_ENTITY, 'یک یا چند نقش انتخاب‌شده معتبر نیست.');
     }
 
     private function canActivate(User $actor): bool
@@ -100,39 +152,6 @@ class UserCrudController extends Controller
     private function canResetPassword(User $actor): bool
     {
         return $actor->user_type === 'admin' || $actor->hasPermission('users.reset_password');
-    }
-
-    private function managerOptions(User $actor, ?string $excludeId = null)
-    {
-        $query = User::query()->where('status', 'active')->select('id', 'name', 'last_name', 'agency_id');
-        if ($actor->user_type !== 'admin') {
-            if ($actor->agency_id !== null) $query->where('agency_id', $actor->agency_id);
-            else $query->where(fn ($scope) => $scope->whereKey($actor->id)->orWhere('manager_id', $actor->id));
-        }
-        if ($excludeId) $query->where('id', '!=', $excludeId);
-
-        return $query->orderBy('name')->get()->map(fn (User $manager) => [
-            'id' => $manager->id, 'name' => trim($manager->name.' '.$manager->last_name),
-        ]);
-    }
-
-    private function validateManagerScope(User $actor, ?string $managerId, ?string $userId = null): void
-    {
-        if (! $managerId) return;
-        abort_if($managerId === $userId, Response::HTTP_UNPROCESSABLE_ENTITY, 'کاربر نمی‌تواند مدیر مستقیم خودش باشد.');
-        $manager = User::query()->where('status', 'active')->findOrFail($managerId);
-        $this->assertInScope($actor, $manager);
-        if ($userId !== null) {
-            $cursor = $manager;
-            $visited = [];
-            while ($cursor && $cursor->manager_id && ! in_array($cursor->id, $visited, true)) {
-                if ($cursor->manager_id === $userId) {
-                    abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'انتخاب این مدیر باعث ایجاد چرخه در ساختار سازمانی می‌شود.');
-                }
-                $visited[] = $cursor->id;
-                $cursor = User::query()->find($cursor->manager_id);
-            }
-        }
     }
 
     private function assertInScope(User $actor, User $target): void
