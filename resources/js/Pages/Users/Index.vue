@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3'
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import TeamIllustration from '@/Components/Illustrations/TeamIllustration.vue'
 import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, ShieldCheck, Plus, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-vue-next'
@@ -60,7 +60,9 @@ const clearFilters = () => {
   search.value = ''
   status.value = ''
   perPage.value = 15
-  visitFiltered(true)
+  if (searchTimer) clearTimeout(searchTimer)
+  router.get('/users', { per_page: 15, sort: 'name', direction: 'asc', page: 1 }, { preserveState: true, preserveScroll: true, replace: true })
+  nextTick(() => { suppressFilterWatch = false })
 }
 const sortBy = (key: SortKey) => {
   const direction = props.filters.sort === key && props.filters.direction === 'asc' ? 'desc' : 'asc'
