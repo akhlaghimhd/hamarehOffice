@@ -108,7 +108,7 @@ const closeMenu = () => { mobileMenuOpen.value = false }
       </header>
 
       <main class="mx-auto max-w-[1600px] px-4 pb-28 pt-5 sm:px-7 sm:pb-28 sm:pt-7 lg:px-9 lg:pb-10 lg:pt-8">
-        <slot />
+        <div class="page-content-motion"><slot /></div>
       </main>
     </div>
 
