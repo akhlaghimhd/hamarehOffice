@@ -18,8 +18,11 @@ class PasswordResetLinkController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $request->merge([
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
+        ]);
+
         $request->validate(['email' => ['required', 'email']]);
-        $request->merge(['email' => mb_strtolower(trim($request->input('email')))]);
 
         $status = Password::sendResetLink($request->only('email'));
 
