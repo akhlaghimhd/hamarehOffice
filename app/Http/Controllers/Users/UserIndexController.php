@@ -32,10 +32,6 @@ class UserIndexController extends Controller
                 $query->where(fn ($scope) => $scope->whereKey($actor->id)->orWhereHas('roles', fn ($roles) => $roles->whereIn('roles.id', $roleIds)));
             }
 
-            if (! $canViewAll) {
-                $roleIds = $actor->roles()->pluck('roles.id');
-                $query->where(fn ($scope) => $scope->whereKey($actor->id)->orWhereHas('roles', fn ($roles) => $roles->whereIn('roles.id', $roleIds)));
-            }
         }
 
         if ($request->filled('status')) {
