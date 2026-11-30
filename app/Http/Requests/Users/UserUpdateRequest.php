@@ -17,6 +17,7 @@ class UserUpdateRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:100'],
+            'employee_code_prefix' => ['sometimes', 'required', 'string', 'min:2', 'max:8', 'regex:/^[A-Za-z0-9]+$/'],
             'last_name' => ['nullable', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'phone' => ['nullable', 'string', 'max:30'],
@@ -33,6 +34,8 @@ class UserUpdateRequest extends FormRequest
     {
         return [
             'name.required' => 'وارد کردن نام الزامی است.',
+            'employee_code_prefix.required' => 'پیشوند کد پرسنلی را وارد کنید.',
+            'employee_code_prefix.regex' => 'پیشوند کد فقط می‌تواند شامل حروف انگلیسی و عدد باشد.',
             'name.max' => 'نام نباید بیشتر از ۱۰۰ نویسه باشد.',
             'last_name.max' => 'نام خانوادگی نباید بیشتر از ۱۰۰ نویسه باشد.',
             'email.required' => 'وارد کردن ایمیل الزامی است.',
