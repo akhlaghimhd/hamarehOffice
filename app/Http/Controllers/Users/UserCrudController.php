@@ -13,7 +13,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Encryption\DecryptException;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -85,11 +85,13 @@ class UserCrudController extends Controller
         $this->assertInScope($actor, $user);
         $canManageRoles = $this->canManageRoles($actor);
         $employeeCodeParts = explode('-', (string) $user->employee_code, 2);
+        $hasCodeSuffix = count($employeeCodeParts) === 2 && $employeeCodeParts[1] !== '';
+        $employeeCodeNumber = $hasCodeSuffix ? $employeeCodeParts[1] : $this->newEmployeeCodeNumber();
 
         return Inertia::render('Users/Form', [
             'mode' => 'edit',
-            'employeeCodeNumber' => $employeeCodeParts[1] ?? '',
-            'employeeCodeToken' => null,
+            'employeeCodeNumber' => $employeeCodeNumber,
+            'employeeCodeToken' => $hasCodeSuffix ? null : Crypt::encryptString($employeeCodeNumber),
             'user' => $user->only('id', 'name', 'last_name', 'email', 'employee_code', 'phone', 'status'),
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'selectedRoleIds' => $canManageRoles ? $user->roles()->pluck('roles.id')->all() : [],
@@ -119,6 +121,10 @@ class UserCrudController extends Controller
         if ($actor->user_type === 'admin' || $actor->hasPermission('users.edit')) {
             $prefix = strtoupper((string) $request->validated('employee_code_prefix', explode('-', (string) $user->employee_code, 2)[0]));
             $suffix = explode('-', (string) $user->employee_code, 2)[1] ?? '';
+            if ($suffix === '') {
+                try { $suffix = Crypt::decryptString((string) $request->input('employee_code_token')); } catch (DecryptException) { throw ValidationException::withMessages(['employee_code_prefix' => 'کد پرسنلی معتبر نیست؛ صفحه را تازه‌سازی کنید.']); }
+                abort_unless(preg_match('/^\\d{5}$/', $suffix), Response::HTTP_UNPROCESSABLE_ENTITY, 'بخش عددی کد پرسنلی معتبر نیست.');
+            }
             $newCode = $prefix.'-'.$suffix;
             if (User::withTrashed()->where('employee_code', $newCode)->where('id', '!=', $user->id)->exists()) throw ValidationException::withMessages(['employee_code_prefix' => 'این کد پرسنلی قبلاً ثبت شده است.']);
             $data['employee_code'] = $newCode;
