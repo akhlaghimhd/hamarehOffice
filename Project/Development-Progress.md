@@ -316,3 +316,12 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 
 ### مرحله بعدی مطابق اسناد معماری
 پس از تأیید Seed در Docker، تکمیل اولین Use Case ماژول Users & Access آغاز می‌شود: فهرست کاربران با pagination، فیلترهای پایه، رعایت Soft Delete و Agency Isolation، و کنترل مجوز در Backend. سپس ایجاد/ویرایش کاربر با Form Request و تست‌های مربوط اضافه می‌شود. هیچ مسیر مدیریتی بدون بررسی مجوز Backend در دسترس قرار نمی‌گیرد.
+
+
+### تأیید اجرای PermissionCatalogSeeder (۳۰ نوامبر ۲۰۲۶)
+
+- کاربر `docker compose exec app php artisan db:seed` را دو مرتبه متوالی اجرا کرد؛ هر دو اجرا با وضعیت `DONE` پایان یافتند.
+- هر دو اجرا گزارش کردند: `102 مجوز از کاتالوگ پروژه ثبت/به‌روزرسانی شد.`
+- اجرای دوم بدون خطای duplicate موفق شد و زمان آن از اجرای اول کمتر بود؛ رفتار idempotent در دیتابیس محلی تأیید شد.
+- مرحله آماده‌سازی کاتالوگ مجوزها تأیید شد.
+- گام بعد: پیاده‌سازی فهرست کاربران با pagination و فیلترهای پایه، رعایت Soft Delete و Agency Isolation، و بررسی مجوز در Backend طبق اسناد Users & Access و Coding/Architecture Rules.
