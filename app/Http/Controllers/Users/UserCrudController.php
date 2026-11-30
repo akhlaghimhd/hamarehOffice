@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Encryption\DecryptException;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -26,10 +25,11 @@ class UserCrudController extends Controller
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.create'), Response::HTTP_FORBIDDEN);
         abort_unless($actor->user_type === 'admin' || $actor->agency_id !== null || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN, 'برای ایجاد کاربر در این محدوده، امکان تخصیص نقش لازم است.');
         $canManageRoles = $this->canManageRoles($actor);
+        $employeeCodeNumber = $this->newEmployeeCodeNumber();
 
         return Inertia::render('Users/Form', [
             'mode' => 'create', 'user' => null,
-            'employeeCodeNumber' => $employeeCodeNumber = $this->newEmployeeCodeNumber(),
+            'employeeCodeNumber' => $employeeCodeNumber,
             'employeeCodeToken' => Crypt::encryptString($employeeCodeNumber),
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'canManageRoles' => $canManageRoles,
