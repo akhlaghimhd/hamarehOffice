@@ -36,6 +36,7 @@ class UserCrudController extends Controller
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'agencies' => $actor->user_type === 'admin' ? Agency::where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : [],
             'canAssignAgency' => $actor->user_type === 'admin',
+            'actorAgencyId' => $actor->agency_id,
             'canManageRoles' => $canManageRoles,
             'canEditUser' => true,
             'canActivate' => $this->canActivate($actor),
@@ -106,7 +107,7 @@ class UserCrudController extends Controller
     public function update(UserUpdateRequest $request, User $user)
     {
         $actor = $request->user();
-        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor) || $this->canManageDirectPermissions($actor), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
 
         $oldValues = $user->only('name', 'last_name', 'email', 'employee_code', 'phone', 'status');
