@@ -27,7 +27,7 @@ const closeMenu = () => { mobileMenuOpen.value = false }
 </script>
 
 <template>
-  <div class="min-h-screen text-slate-800">
+  <div class="min-h-screen overflow-x-clip text-slate-800">
     <div v-if="mobileMenuOpen" class="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-[2px] lg:hidden" @click="closeMenu" />
 
     <aside :class="mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'"
