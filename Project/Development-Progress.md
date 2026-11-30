@@ -280,3 +280,25 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 - Commit آیکون‌های چشم: `34e434ecac6666243a272b5e8055418dc0c5cf6c`.
 - Commit اصلاح حالت موفقیت فرم بازیابی: `70632a5f86435af060c32c328e23873453fc644c`.
 - این اصلاحات در GitHub ثبت شده‌اند؛ Build و بررسی نهایی مرورگر محلی پس از pull همچنان باید توسط کاربر انجام شود.
+
+
+## نقطه بازگشت تأییدشده: ورود و بازیابی رمز عبور (۳۰ نوامبر ۲۰۲۶)
+
+- کاربر پس از دریافت آخرین تغییرات، تأیید کرد که رابط محلی اکنون درست نمایش داده می‌شود و جریان ورود/بازیابی رمز عبور به وضعیت کامل و قابل قبول رسیده است.
+- این وضعیت به‌عنوان نسخه تمیز و قابل بازگردانی در Git ثبت شد.
+- **Commit مبنای نقطه بازگشت:** `f5cfc8cf1cf1d1cbd7f086abafa5d2333a2ac2c6` (آخرین commit ثبت‌شده پیش از ثبت این checkpoint در گزارش).
+- **Branch نقطه بازگشت:** `checkpoint/auth-login-password-reset-2026-11-30`.
+- این branch مستقل، کدهای تأییدشده ورود و بازیابی رمز عبور را نگه می‌دارد؛ توسعه بعدی باید روی `feature/persian-rtl-jalali` ادامه پیدا کند و checkpoint دست‌نخورده بماند.
+- این نقطه بازگشت شامل کدهای Git است و شامل دیتابیس محلی، فایل `.env` یا فایل‌های خارج از مخزن نمی‌شود.
+- وضعیت قبلی «تست UI پس از pull/build باقی مانده» با تأیید جدید کاربر جایگزین شد: **کاربر تأیید کرد که اصلاحات در لوکال درست شده‌اند.**
+
+### دستور بازگشت به نسخه تمیز
+برای مشاهده نسخه checkpoint در یک branch جدا:
+`git switch checkpoint/auth-login-password-reset-2026-11-30`
+
+برای ادامه توسعه روزمره، به branch اصلی کاری برگرد:
+`git switch feature/persian-rtl-jalali && git pull origin feature/persian-rtl-jalali`
+
+### گام بعد طبق اسناد معماری
+- ادامه ماژول **Users & Access** بر اساس `Documents/02-Module-Users-Access.md`، کاتالوگ `Documents/03-Permissions-Catalog.md`، قوانین `Documents/11-Database-and-Data-Rules.md` و استانداردهای `Documents/12-Coding-and-Architecture-Rules.md` و `Documents/13-Technology-Stack-and-Architecture.md`.
+- قبل از افزودن قابلیت، وضعیت فعلی migrationها، مدل‌ها، routeها، کنترل دسترسی backend و تست‌ها بررسی شود؛ سپس کوچک‌ترین بخش بعدی ماژول انتخاب و در همین گزارش ثبت گردد.
