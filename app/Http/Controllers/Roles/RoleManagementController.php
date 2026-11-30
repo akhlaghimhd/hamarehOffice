@@ -43,9 +43,12 @@ class RoleManagementController extends Controller
                 'denied_permissions' => $role->deniedPermissions,
             ]);
 
+        $permissionQuery = Permission::query()->orderBy('module')->orderBy('name');
+        if (! $isAdmin) $permissionQuery->whereIn('id', $this->allowedPermissionIds($actor));
+
         return Inertia::render('Roles/Index', [
             'roles' => $roles,
-            'permissions' => Permission::query()->orderBy('module')->orderBy('name')->get(['id', 'name', 'slug', 'module', 'description', 'admin_description']),
+            'permissions' => $permissionQuery->get(['id', 'name', 'slug', 'module', 'description', 'admin_description']),
             'agencies' => $isAdmin ? Agency::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : [],
             'canCreate' => $isAdmin || $actor->hasPermission('roles.create'),
             'canEdit' => $isAdmin || $actor->hasPermission('roles.edit'),
@@ -215,6 +218,13 @@ class RoleManagementController extends Controller
     {
         $effective = $parent->effectivePermissionIds();
         abort_unless(collect($deniedIds)->every(fn ($id) => in_array($id, $effective, true)), Response::HTTP_UNPROCESSABLE_ENTITY, 'فقط مجوزهای ارث‌رسیده از والد قابل استثنا هستند.');
+    }
+
+    private function allowedPermissionIds($actor): array
+    {
+        $direct = $actor->permissions()->pluck('permissions.id')->all();
+        $inherited = $actor->roles()->get()->flatMap(fn (Role $role) => $role->effectivePermissionIds())->all();
+        return array_values(array_unique(array_merge($direct, $inherited)));
     }
 
     private function validatePermissionScope($actor, array $permissionIds): void
