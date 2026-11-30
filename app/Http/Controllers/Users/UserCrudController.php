@@ -71,7 +71,7 @@ class UserCrudController extends Controller
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'selectedRoleIds' => $canManageRoles ? $user->roles()->pluck('roles.id')->all() : [],
             'canManageRoles' => $canManageRoles,
-            'canEditUser' => true,
+            'canEditUser' => $actor->user_type === 'admin' || $actor->hasPermission('users.edit'),
             'canActivate' => $this->canActivate($actor),
             'canResetPassword' => $this->canResetPassword($actor),
         ]);
