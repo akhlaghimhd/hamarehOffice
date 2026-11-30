@@ -24,11 +24,6 @@ return new class extends Migration
             DB::table('agencies')->insertOrIgnore(['id' => $agencyId, 'name' => 'نمایندگی منتقل‌شده '.substr((string) $agencyId, 0, 8), 'code' => 'AG-'.$agencyId, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         }
 
-        DB::table('roles')->whereNull('agency_id')->update(['scope' => 'company', 'scope_key' => 'company']);
-        DB::table('roles')->whereNotNull('agency_id')->get(['id', 'agency_id'])->each(function ($role) {
-            DB::table('roles')->where('id', $role->id)->update(['scope' => 'agency', 'scope_key' => 'agency:'.$role->agency_id]);
-        });
-
         Schema::table('roles', function (Blueprint $table) {
             $table->dropUnique('roles_agency_id_slug_unique');
             $table->string('scope', 24)->default('company')->index();
@@ -36,6 +31,14 @@ return new class extends Migration
             $table->uuid('parent_id')->nullable()->index();
             $table->foreign('parent_id')->references('id')->on('roles')->nullOnDelete();
             $table->foreign('agency_id')->references('id')->on('agencies')->nullOnDelete();
+        });
+
+        DB::table('roles')->whereNull('agency_id')->update(['scope' => 'company', 'scope_key' => 'company']);
+        DB::table('roles')->whereNotNull('agency_id')->get(['id', 'agency_id'])->each(function ($role) {
+            DB::table('roles')->where('id', $role->id)->update(['scope' => 'agency', 'scope_key' => 'agency:'.$role->agency_id]);
+        });
+
+        Schema::table('roles', function (Blueprint $table) {
             $table->unique(['scope_key', 'slug']);
         });
 
