@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import {
   LayoutDashboard, Users, ShieldCheck, ListTodo, Building2, BarChart3,
-  Menu, X, LogOut, Bell, Search, Sparkles, ChevronLeft,
+  Menu, X, LogOut, Bell, ChevronLeft,
 } from 'lucide-vue-next'
 import logoMark from '../../images/branding/logo-mark.png'
 
