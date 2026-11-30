@@ -66,7 +66,7 @@ class RoleScopeAndInheritanceTest extends TestCase
         $response = $this->actingAs($actor)->get(route('roles.index'));
         $response->assertOk();
         $response->assertInertia(fn ($page) => $page->component('Roles/Index')
-            ->where('roles', fn ($roles) => collect($roles)->every(fn ($role) => $role['agency_id'] === $agencyOne->id || $role['scope'] === 'agency_template')
-            && collect($roles)->doesntContain(fn ($role) => $role['id'] === $otherRole->id)));
+            ->has('roles', 1)
+            ->where('roles.0.id', $actorRole->id));
     }
 }
