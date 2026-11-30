@@ -93,6 +93,7 @@ class RoleManagementController extends Controller
         $this->validateUniqueSlug($scopeKey, $data['slug']);
         $parent = ! empty($data['parent_id']) ? Role::findOrFail($data['parent_id']) : null;
         $this->assertParentScope($parent, $scope, $agencyId, $scopeKey);
+        if (! $isAdmin && $parent) $this->validatePermissionScope($actor, $parent->effectivePermissionIds());
 
         $source = ! empty($data['clone_from_id']) ? Role::findOrFail($data['clone_from_id']) : null;
         $this->assertCloneSourceScope($actor, $source, $scope, $agencyId, $scopeKey);
@@ -138,6 +139,7 @@ class RoleManagementController extends Controller
         $this->validateUniqueSlug($role->scope_key, $data['slug'], $role->id);
         $parent = ! empty($data['parent_id']) ? Role::findOrFail($data['parent_id']) : null;
         $this->assertParentScope($parent, $role->scope, $role->agency_id, $role->scope_key);
+        if (! $isAdmin && $parent) $this->validatePermissionScope($actor, $parent->effectivePermissionIds());
         abort_if($parent && $parent->id === $role->id, Response::HTTP_UNPROCESSABLE_ENTITY, 'یک نقش نمی‌تواند والد خودش باشد.');
         if ($parent) abort_if(in_array($role->id, $this->ancestorIds($parent), true), Response::HTTP_UNPROCESSABLE_ENTITY, 'این انتخاب باعث ایجاد چرخه در سلسله‌مراتب نقش‌ها می‌شود.');
 
