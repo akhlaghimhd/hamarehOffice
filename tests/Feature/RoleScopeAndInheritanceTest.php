@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Agency;
+use App\Models\AuditLog;
+use App\Models\LoginHistory;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
@@ -71,6 +73,27 @@ class RoleScopeAndInheritanceTest extends TestCase
 
         $response->assertStatus(422);
         $this->assertDatabaseMissing('roles', ['slug' => 'invalid.child', 'agency_id' => $agencyOne->id]);
+    }
+
+
+    public function test_agency_audit_and_login_history_are_scoped_to_the_same_agency(): void
+    {
+        $agencyOne = Agency::create(['name' => 'نمایندگی یک', 'code' => 'AG-LOG1', 'status' => 'active']);
+        $agencyTwo = Agency::create(['name' => 'نمایندگی دو', 'code' => 'AG-LOG2', 'status' => 'active']);
+        $auditPermission = Permission::create(['name' => 'مشاهده ممیزی', 'slug' => 'audit.view', 'module' => 'audit', 'description' => 'مشاهده رخدادهای همان محدوده']);
+        $loginPermission = Permission::create(['name' => 'مشاهده ورود', 'slug' => 'login_history.view', 'module' => 'login_history', 'description' => 'مشاهده ورودهای همان محدوده']);
+        $role = Role::create(['agency_id' => $agencyOne->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agencyOne->id, 'name' => 'ممیز', 'slug' => 'auditor.local', 'is_system' => false]);
+        $role->permissions()->attach([$auditPermission->id, $loginPermission->id]);
+        $actor = User::create(['agency_id' => $agencyOne->id, 'name' => 'Audit', 'last_name' => 'Viewer', 'employee_code' => 'AG-00004', 'email' => 'audit-viewer@example.com', 'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active']);
+        $otherUser = User::create(['agency_id' => $agencyTwo->id, 'name' => 'Other', 'last_name' => 'Agency', 'employee_code' => 'AG-00005', 'email' => 'other-agency@example.com', 'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active']);
+        $actor->roles()->attach($role->id);
+        $ownAudit = AuditLog::create(['actor_id' => $actor->id, 'agency_id' => $agencyOne->id, 'action' => 'test.own', 'subject_type' => 'user', 'subject_id' => $actor->id, 'description' => 'رویداد نمایندگی خود', 'created_at' => now()]);
+        AuditLog::create(['actor_id' => $otherUser->id, 'agency_id' => $agencyTwo->id, 'action' => 'test.other', 'subject_type' => 'user', 'subject_id' => $otherUser->id, 'description' => 'رویداد نمایندگی دیگر', 'created_at' => now()]);
+        $ownLogin = LoginHistory::create(['user_id' => $actor->id, 'email' => $actor->email, 'status' => 'success', 'ip_address' => '127.0.0.1', 'attempted_at' => now()]);
+        LoginHistory::create(['user_id' => $otherUser->id, 'email' => $otherUser->email, 'status' => 'success', 'ip_address' => '127.0.0.2', 'attempted_at' => now()]);
+
+        $this->actingAs($actor)->get(route('audit-logs.index'))->assertInertia(fn ($page) => $page->component('AuditLogs/Index')->has('logs.data', 1)->where('logs.data.0.id', $ownAudit->id));
+        $this->actingAs($actor)->get(route('login-history.index'))->assertInertia(fn ($page) => $page->component('LoginHistory/Index')->has('history.data', 1)->where('history.data.0.id', $ownLogin->id));
     }
 
     public function test_agency_role_page_does_not_expose_other_agency_roles(): void
