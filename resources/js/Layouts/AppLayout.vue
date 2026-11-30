@@ -1,55 +1,125 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
+import {
+  LayoutDashboard, Users, ShieldCheck, ListTodo, Building2, BarChart3,
+  Menu, X, LogOut, Bell, Search, Sparkles, ChevronLeft,
+} from 'lucide-vue-next'
+import logoMark from '../../images/branding/logo-mark.png'
 
 const mobileMenuOpen = ref(false)
 const page = usePage()
 const authUser = page.props.auth?.user as { name?: string; last_name?: string; email?: string } | undefined
+const displayName = computed(() => [authUser?.name, authUser?.last_name].filter(Boolean).join(' ') || 'کاربر سامانه')
+const userInitial = computed(() => displayName.value.trim().charAt(0) || 'هـ')
 const navigation = [
-  { label: 'داشبورد', href: '/dashboard', icon: '▦' },
-  { label: 'کاربران', href: '/users', icon: '♙' },
-  { label: 'نقش‌ها و دسترسی‌ها', href: '/roles', icon: '◇' },
-  { label: 'تسک‌ها', href: '/tasks', icon: '☷' },
-  { label: 'نمایندگی‌ها', href: '/agencies', icon: '⌂' },
-  { label: 'گزارش‌ها', href: '/reports', icon: '▤' },
+  { label: 'داشبورد', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'کاربران', href: '/users', icon: Users },
+  { label: 'نقش‌ها و دسترسی‌ها', href: '/roles', icon: ShieldCheck },
+  { label: 'تسک‌ها', href: '/tasks', icon: ListTodo },
+  { label: 'نمایندگی‌ها', href: '/agencies', icon: Building2 },
+  { label: 'گزارش‌ها', href: '/reports', icon: BarChart3 },
 ]
+const primaryMobileNav = navigation.slice(0, 4)
+const isActive = (href: string) => page.url.split('?')[0] === href
+const closeMenu = () => { mobileMenuOpen.value = false }
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 text-slate-800">
-    <div v-if="mobileMenuOpen" class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden" @click="mobileMenuOpen = false" />
+  <div class="min-h-screen text-slate-800">
+    <div v-if="mobileMenuOpen" class="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-[2px] lg:hidden" @click="closeMenu" />
+
     <aside :class="mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'"
-      class="fixed inset-y-0 right-0 z-50 flex w-72 flex-col border-l border-slate-200 bg-white transition-transform duration-200 lg:translate-x-0">
-      <div class="flex h-20 items-center gap-3 border-b border-slate-100 px-6">
-        <div class="flex size-11 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">هـ</div>
-        <div><p class="font-bold text-slate-900">هماره‌یار</p><p class="text-xs text-slate-400">سامانه یکپارچه سازمانی</p></div>
+      class="fixed inset-y-0 right-0 z-50 flex w-[min(84vw,19rem)] flex-col border-l border-white/70 bg-white/95 shadow-2xl shadow-slate-900/10 backdrop-blur-xl transition-transform duration-300 ease-out lg:w-72 lg:translate-x-0 lg:shadow-none">
+      <div class="flex h-[92px] items-center justify-between border-b border-slate-100/90 px-5">
+        <div class="flex items-center gap-3">
+          <div class="flex size-12 items-center justify-center rounded-[17px] bg-slate-950 shadow-lg shadow-slate-900/20">
+            <img :src="logoMark" alt="نشان هماره‌یار" class="size-8 object-contain" />
+          </div>
+          <div>
+            <p class="text-base font-extrabold tracking-tight text-slate-950">هماره‌یار</p>
+            <p class="mt-0.5 text-[11px] font-medium text-slate-400">سامانه یکپارچه سازمانی</p>
+          </div>
+        </div>
+        <button class="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 lg:hidden" aria-label="بستن منو" @click="closeMenu">
+          <X class="size-5" />
+        </button>
       </div>
+
       <div class="px-4 pt-7">
-        <p class="mb-3 px-3 text-xs font-semibold text-slate-400">فضای کاری</p>
-        <nav class="space-y-1">
+        <div class="mb-3 flex items-center justify-between px-3">
+          <p class="text-[11px] font-bold tracking-wide text-slate-400">فضای کاری</p>
+          <span class="size-1.5 rounded-full bg-emerald-400 ring-4 ring-emerald-100" />
+        </div>
+        <nav class="space-y-1.5" aria-label="منوی اصلی">
           <Link v-for="item in navigation" :key="item.href" :href="item.href"
-            class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-            :class="$page.url === item.href ? 'bg-primary/10 text-primary hover:bg-primary/10' : ''"
-            @click="mobileMenuOpen = false"><span class="flex size-6 items-center justify-center text-lg">{{ item.icon }}</span>{{ item.label }}</Link>
+            class="nav-link" :class="isActive(item.href) ? 'nav-link-active' : ''" @click="closeMenu">
+            <component :is="item.icon" class="size-[18px] shrink-0" :stroke-width="1.8" />
+            <span class="flex-1">{{ item.label }}</span>
+            <ChevronLeft v-if="isActive(item.href)" class="size-4 opacity-70" />
+          </Link>
         </nav>
       </div>
-      <div class="mt-auto border-t border-slate-100 p-4">
-        <div class="rounded-xl bg-slate-50 p-3">
-          <p class="truncate text-sm font-semibold">{{ authUser?.name || 'کاربر سامانه' }} {{ authUser?.last_name || '' }}</p>
-          <p class="mt-1 truncate text-xs text-slate-500" dir="ltr">{{ authUser?.email }}</p>
+
+      <div class="mt-auto p-4">
+        <div class="relative overflow-hidden rounded-2xl bg-slate-900 p-4 text-white">
+          <div class="absolute -left-7 -top-8 size-24 rounded-full bg-amber-400/15 blur-xl" />
+          <div class="relative flex items-center gap-2 text-amber-200">
+            <Sparkles class="size-4" />
+            <span class="text-[11px] font-semibold">همراهِ کارهای روزانه</span>
+          </div>
+          <p class="relative mt-2 text-xs leading-6 text-slate-300">فضای کار یکپارچه برای تمرکز و پیشبرد عملیات سازمان.</p>
         </div>
-        <Link href="/logout" method="post" as="button" class="mt-3 w-full rounded-lg px-3 py-2 text-right text-sm text-slate-500 hover:bg-red-50 hover:text-red-600">خروج از حساب</Link>
+        <div class="mt-3 flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-3">
+          <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 text-sm font-bold text-amber-900">{{ userInitial }}</div>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-xs font-bold text-slate-800">{{ displayName }}</p>
+            <p class="mt-1 truncate text-[10px] text-slate-500" dir="ltr">{{ authUser?.email }}</p>
+          </div>
+          <Link href="/logout" method="post" as="button" class="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600" aria-label="خروج از حساب">
+            <LogOut class="size-4" />
+          </Link>
+        </div>
       </div>
     </aside>
+
     <div class="min-h-screen lg:pr-72">
-      <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-8">
-        <div class="flex items-center gap-3">
-          <button class="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="باز کردن منو" @click="mobileMenuOpen = true">☰</button>
-          <div><p class="text-sm font-semibold">فضای مدیریت هماره‌یار</p><p class="hidden text-xs text-slate-400 sm:block">به هماره‌یار خوش آمدید</p></div>
+      <header class="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-white/80 bg-white/75 px-4 backdrop-blur-xl sm:px-7 lg:px-9">
+        <div class="flex min-w-0 items-center gap-3">
+          <button class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 lg:hidden"
+            aria-label="باز کردن منوی موبایل" :aria-expanded="mobileMenuOpen" @click="mobileMenuOpen = true">
+            <Menu class="size-5" />
+          </button>
+          <div class="min-w-0">
+            <p class="truncate text-sm font-bold text-slate-900">فضای مدیریت هماره‌یار</p>
+            <p class="mt-1 hidden text-[11px] text-slate-400 sm:block">به فضای کاری خود خوش آمدید</p>
+          </div>
         </div>
-        <span class="text-xs text-slate-500">محصولی از شرکت هماره</span>
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="hidden items-center gap-2 rounded-full border border-slate-200/80 bg-white/80 px-3 py-2 text-[11px] text-slate-500 md:flex">
+            <span class="size-1.5 rounded-full bg-emerald-400" />
+            فضای کاری فعال
+          </div>
+          <div class="hidden size-10 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-500 sm:flex" aria-hidden="true">
+            <Bell class="size-[18px]" />
+          </div>
+          <div class="flex size-10 items-center justify-center rounded-xl bg-slate-900 text-sm font-bold text-white shadow-md shadow-slate-900/15">{{ userInitial }}</div>
+        </div>
       </header>
-      <main class="p-4 sm:p-6 lg:p-8"><slot /></main>
+
+      <main class="mx-auto max-w-[1600px] px-4 pb-28 pt-5 sm:px-7 sm:pb-10 sm:pt-7 lg:px-9 lg:pt-8">
+        <slot />
+      </main>
     </div>
+
+    <nav class="fixed inset-x-3 bottom-3 z-30 grid grid-cols-4 rounded-2xl border border-white/80 bg-white/95 p-2 shadow-[0_16px_50px_-18px_rgba(15,23,42,.35)] backdrop-blur-xl sm:hidden" aria-label="ناوبری موبایل">
+      <Link v-for="item in primaryMobileNav" :key="item.href" :href="item.href"
+        class="flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium transition"
+        :class="isActive(item.href) ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100'"
+        @click="closeMenu">
+        <component :is="item.icon" class="size-[18px]" :stroke-width="1.8" />
+        <span>{{ item.label }}</span>
+      </Link>
+    </nav>
   </div>
 </template>
