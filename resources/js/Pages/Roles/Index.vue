@@ -2,7 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import { computed, nextTick, ref, watch } from 'vue'
-import { ShieldCheck, Plus, Pencil, Trash2, Save, X, UsersRound, KeyRound, Copy, GitBranch, Building2 } from 'lucide-vue-next'
+import { ShieldCheck, Plus, Pencil, Trash2, Save, X, UsersRound, KeyRound, Copy, GitBranch, Building2, LockKeyhole } from 'lucide-vue-next'
 
 type Permission = { id: string; name: string; slug: string; module: string; description: string | null; admin_description?: string | null }
 type Agency = { id: string; name: string; code: string }
