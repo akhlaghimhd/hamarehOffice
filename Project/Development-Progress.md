@@ -302,3 +302,17 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 ### گام بعد طبق اسناد معماری
 - ادامه ماژول **Users & Access** بر اساس `Documents/02-Module-Users-Access.md`، کاتالوگ `Documents/03-Permissions-Catalog.md`، قوانین `Documents/11-Database-and-Data-Rules.md` و استانداردهای `Documents/12-Coding-and-Architecture-Rules.md` و `Documents/13-Technology-Stack-and-Architecture.md`.
 - قبل از افزودن قابلیت، وضعیت فعلی migrationها، مدل‌ها، routeها، کنترل دسترسی backend و تست‌ها بررسی شود؛ سپس کوچک‌ترین بخش بعدی ماژول انتخاب و در همین گزارش ثبت گردد.
+
+
+## آماده‌سازی کاتالوگ مجوزها برای ماژول Users & Access (۳۰ نوامبر ۲۰۲۶)
+
+- بر اساس `Documents/03-Permissions-Catalog.md`، Seeder استاندارد `PermissionCatalogSeeder` ایجاد شد و ۱۰۲ مجوز یکتا از کاتالوگ پروژه را ثبت/به‌روزرسانی می‌کند.
+- Seeder با `updateOrCreate` و slug ثابت idempotent است؛ اجرای مجدد رکورد تکراری نمی‌سازد و مجوزهایی را که از کاتالوگ حذف شده‌اند خودکار حذف نمی‌کند.
+- `DatabaseSeeder` اکنون فقط داده پایه کاتالوگ مجوزها را seed می‌کند و دیگر حساب تست با اطلاعات قابل پیش‌بینی را به‌صورت خودکار ایجاد نمی‌کند. حساب توسعه فقط با اجرای صریح `LocalTestUserSeeder` و در محیط‌های `local/testing` ساخته می‌شود.
+- این تغییر هیچ رکورد موجودی را حذف یا تغییر نمی‌دهد؛ حساب تستی که شاید قبلاً در دیتابیس محلی ساخته شده باشد نیز خودکار حذف نمی‌شود.
+- Commit ایجاد Seeder: `6fb54f6e8a92f82902a782b2f3ae73b13b87827b`.
+- Commit اصلاح DatabaseSeeder: `a8ed0f0e609cb8d3c49e82ef09a7e5122122780a`.
+- **تأیید محلی لازم:** اجرای `php artisan db:seed` داخل کانتینر app؛ سپس اجرای دوباره برای تأیید idempotence. این Seeder فقط مجوزها را ایجاد/به‌روزرسانی می‌کند.
+
+### مرحله بعدی مطابق اسناد معماری
+پس از تأیید Seed در Docker، تکمیل اولین Use Case ماژول Users & Access آغاز می‌شود: فهرست کاربران با pagination، فیلترهای پایه، رعایت Soft Delete و Agency Isolation، و کنترل مجوز در Backend. سپس ایجاد/ویرایش کاربر با Form Request و تست‌های مربوط اضافه می‌شود. هیچ مسیر مدیریتی بدون بررسی مجوز Backend در دسترس قرار نمی‌گیرد.
