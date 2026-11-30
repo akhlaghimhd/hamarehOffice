@@ -23,6 +23,7 @@ class UserCrudController extends Controller
             'managers' => $this->managerOptions($actor),
             'canActivate' => $this->canActivate($actor),
             'canManageType' => $actor->user_type === 'admin',
+            'canResetPassword' => $this->canResetPassword($actor),
         ]);
     }
 
@@ -70,7 +71,7 @@ class UserCrudController extends Controller
         $this->validateManagerScope($actor, $data['manager_id'] ?? null, $user->id);
         if (! $this->canActivate($actor)) unset($data['status']);
         if ($actor->user_type !== 'admin') unset($data['user_type']);
-        if (empty($data['password'])) unset($data['password']);
+        if (! $this->canResetPassword($actor) || empty($data['password'])) unset($data['password']);
         else $data['password'] = Hash::make($data['password']);
 
         $user->fill($data)->save();
@@ -94,6 +95,11 @@ class UserCrudController extends Controller
     private function canActivate(User $actor): bool
     {
         return $actor->user_type === 'admin' || $actor->hasPermission('users.activate');
+    }
+
+    private function canResetPassword(User $actor): bool
+    {
+        return $actor->user_type === 'admin' || $actor->hasPermission('users.reset_password');
     }
 
     private function managerOptions(User $actor, ?string $excludeId = null)
