@@ -86,11 +86,11 @@ class RoleSeeder extends Seeder
 
         $roles = [];
         foreach ($definitions as $definition) {
+            if ($definition['scope'] === 'agency_template') continue;
             $roles[$definition['slug']] = $this->syncSystemRole($definition, $roles, $permissionIds);
         }
 
-        // Materialize each agency template into a real role in that agency's scope.
-        // Templates remain reusable and are never directly assigned to users.
+        // Agency role definitions are materialized only inside each real agency; no template role is stored.
         $agencyTemplates = array_values(array_filter(
             $definitions,
             fn (array $definition) => $definition['scope'] === 'agency_template'
@@ -138,8 +138,9 @@ class RoleSeeder extends Seeder
             ->values()
             ->all();
 
-        // Reconcile system role permissions on every run; custom roles are untouched.
-        $role->permissions()->sync($ids);
+        // Reconcile permissions and their default organization scope; custom roles are untouched.
+        $permissionSync = collect($ids)->mapWithKeys(fn (string $id) => [$id => ['scope' => $definition['scope'] === 'company' ? 'company' : 'agency']])->all();
+        $role->permissions()->sync($permissionSync);
         $role->deniedPermissions()->sync([]);
 
         return $role;
