@@ -53,7 +53,7 @@ class RoleManagementController extends Controller
             'savedRoleId' => fn () => session('saved_role_id'),
             'permissions' => $permissionQuery->get(['id', 'name', 'slug', 'module', 'description', 'admin_description']),
             'restrictedPermissionIds' => Permission::query()->whereIn('slug', $this->restrictedAgencyPermissionSlugs())->pluck('id')->all(),
-            'agencies' => $isAdmin ? Agency::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : ($actor->agency_id ? Agency::query()->whereKey($actor->agency_id)->get(['id', 'name', 'code']) : []),
+            'agencies' => $isAdmin ? Agency::query()->orderBy('name')->get(['id', 'name', 'code']) : ($actor->agency_id ? Agency::query()->whereKey($actor->agency_id)->get(['id', 'name', 'code']) : []),
             'canCreate' => $isAdmin || $actor->hasPermission('roles.create'),
             'canEdit' => $isAdmin || $actor->hasPermission('roles.edit'),
             'canDelete' => $isAdmin || $actor->hasPermission('roles.delete'),
