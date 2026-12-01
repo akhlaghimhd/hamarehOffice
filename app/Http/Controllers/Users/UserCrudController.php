@@ -86,15 +86,23 @@ class UserCrudController extends Controller
             if ($this->canManageRoles($actor)) $user->roles()->sync($roleIds);
             return $user;
         });
+        $mailFailed = false;
         try {
             $createdUser->sendEmailVerificationNotification();
+        } catch (\Throwable $exception) {
+            $mailFailed = true;
+            Log::warning('User activation email could not be sent.', ['user_id' => $createdUser->id, 'exception' => $exception->getMessage()]);
+        }
+        try {
             $createdUser->notify(new WelcomeUserNotification($createdUser->email, $temporaryPassword));
         } catch (\Throwable $exception) {
-            Log::warning('User welcome/verification email could not be sent.', ['user_id' => $createdUser->id, 'exception' => $exception->getMessage()]);
+            $mailFailed = true;
+            Log::warning('User welcome email could not be sent.', ['user_id' => $createdUser->id, 'exception' => $exception->getMessage()]);
         }
         AuditLogger::record($actor, 'user.created', 'user', $createdUser->id, 'کاربر جدید ایجاد شد.', null, ['name' => $createdUser->name, 'last_name' => $createdUser->last_name, 'email' => $createdUser->email, 'employee_code' => $createdUser->employee_code, 'agency_id' => $createdUser->agency_id, 'role_ids' => $roleIds]);
 
-        return redirect()->route('users.index')->with('success', 'کاربر ایجاد شد؛ پیام خوش‌آمدگویی و فعال‌سازی برای او ارسال می‌شود.')->with('mail_notice', 'برای ارسال واقعی ایمیل، تنظیمات SMTP محیط باید فعال باشد.');
+        $redirect = redirect()->route('users.index')->with('success', 'کاربر ایجاد شد. رمز موقت و فعال‌سازی از طریق ایمیل برای او ارسال شده است.');
+        return $redirect->with('mail_notice', $mailFailed ? 'ارسال یکی از ایمیل‌ها ناموفق بود؛ تنظیمات SMTP و گزارش Laravel را بررسی کنید.' : 'در محیط توسعه، ایمیل‌ها در صندوق آزمایشی Mailpit قابل مشاهده‌اند.');
     }
 
     public function edit(User $user): InertiaResponse
