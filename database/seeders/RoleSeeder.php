@@ -87,6 +87,13 @@ class RoleSeeder extends Seeder
             ]],
         ];
 
+        array_unshift($definitions, [
+            'scope' => 'company', 'key' => 'company', 'slug' => 'company.manager',
+            'name' => 'مدیر شرکت', 'description' => 'مدیریت تمام ماژول‌ها و نمایندگی‌های متعلق به شرکت در محدوده شرکت',
+            'parent' => null,
+            'permissions' => Permission::query()->whereNotIn('slug', ['users.manage_permissions'])->pluck('slug')->all(),
+        ]);
+
         $roles = [];
         foreach ($definitions as $definition) {
             if ($definition['scope'] === 'agency_template') continue;
