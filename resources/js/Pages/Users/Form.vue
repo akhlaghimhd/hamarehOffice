@@ -3,7 +3,7 @@ import { Head, Link, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import UserAvatar from '@/Components/UserAvatar.vue'
 import { ArrowRight, Eye, EyeOff, Save, UserRound, ShieldCheck, KeyRound, BadgeCheck } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 type UserData = { id: string; public_id: string; avatar_path: string | null; agency_id: string | null; name: string; last_name: string | null; email: string; employee_code: string | null; phone: string | null; status: string }
 type RoleOption = { id: string; name: string; slug: string; scope: string; scope_key: string; agency_id: string | null; effective_permission_ids: string[] }
@@ -32,6 +32,7 @@ const chooseAvatarFile = (event: Event) => {
 }
 const currentEmployeeCode = props.user?.employee_code ?? ''
 const codeParts = currentEmployeeCode.includes('-') ? currentEmployeeCode.split('-', 2) : ['HY', '']
+const avatarPreview = ref<string | null>(null)
 const form = useForm({
   name: props.user?.name ?? '',
   last_name: props.user?.last_name ?? '',
@@ -47,6 +48,11 @@ const form = useForm({
   password: '',
   password_confirmation: '',
 })
+watch(() => form.avatar, (file) => {
+  if (avatarPreview.value) URL.revokeObjectURL(avatarPreview.value)
+  avatarPreview.value = file ? URL.createObjectURL(file) : null
+})
+onBeforeUnmount(() => { if (avatarPreview.value) URL.revokeObjectURL(avatarPreview.value) })
 const visibleRoles = computed(() => {
   if (form.agency_id) return props.roles.filter(role => role.scope === 'agency' && role.agency_id === form.agency_id)
   return props.roles.filter(role => role.scope === 'company' && role.agency_id === null)
@@ -86,10 +92,10 @@ const submit = () => isEdit
 
       <div class="border-t border-slate-100 px-4 py-4 sm:px-5">
         <div class="flex items-center gap-3">
-          <UserAvatar :avatar-path="form.avatar ? null : (form.avatar_preset ? 'preset:' + form.avatar_preset : user?.avatar_path)" :name="[form.name, form.last_name].filter(Boolean).join(' ')" size="lg" />
+          <UserAvatar :avatar-path="avatarPreview || (form.avatar_preset ? 'preset:' + form.avatar_preset : user?.avatar_path)" :name="[form.name, form.last_name].filter(Boolean).join(' ')" size="lg" />
           <div class="min-w-0 flex-1">
             <h3 class="text-sm font-bold text-slate-800">آواتار کاربر</h3>
-            <p class="mt-1 text-xs leading-5 text-slate-500">یک آواتار داخلی انتخاب کنید یا تصویر خودتان را بارگذاری کنید (حداکثر ۲ مگابایت).</p>
+            <p class="mt-1 text-xs leading-5 text-slate-500">یک آواتار داخلی انتخاب کنید یا تصویر خودتان را بارگذاری کنید (حداکثر ۲ مگابایت).</p><p v-if="form.avatar" class="mt-1 truncate text-[10px] text-violet-700">{{ form.avatar.name }}</p>
             <label class="app-button-secondary mt-2 inline-flex h-9 cursor-pointer px-3 text-xs">
               بارگذاری تصویر
               <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="!canEditUser" @change="chooseAvatarFile" />
