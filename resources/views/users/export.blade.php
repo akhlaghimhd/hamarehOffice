@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <title>گزارش کاربران هماره‌یار</title>
   <style>
-    @font-face { font-family: Vazirmatn; src: url('{{ public_path('build/assets/Vazirmatn-UI-FD-Regular.woff2') }}'); }
     body { font-family: Tahoma, sans-serif; color: #172033; margin: 24px; }
     header { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
     h1 { font-size:20px; margin:0; } p { font-size:11px; color:#64748b; }
