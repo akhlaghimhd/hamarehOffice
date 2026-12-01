@@ -49,14 +49,25 @@ const resetForm = () => {
   roleForm.permission_ids = []
   roleForm.denied_permission_ids = []
 }
+const restoreSelectedRolePermissions = () => {
+  const role = selectedRole.value
+  roleForm.permission_ids = [...(role?.direct_permission_ids ?? [])]
+  roleForm.denied_permission_ids = [...(role?.denied_permission_ids ?? [])]
+  roleForm.parent_id = role?.parent_id ?? ''
+  roleForm.scope = role?.scope ?? initialScope
+  roleForm.agency_id = role?.agency_id ?? (props.actorAgencyId ?? '')
+}
 const openCreate = () => {
   editingId.value = null
+  roleForm.transform(data => data)
   resetForm()
+  restoreSelectedRolePermissions()
   showRoleDialog.value = true
   nextTick(() => document.getElementById('role-name')?.focus())
 }
 const openEdit = (role: Role) => {
   selectedRoleId.value = role.id
+  roleForm.transform(data => data)
   editingId.value = role.id
   roleForm.clearErrors()
   roleForm.name = role.name
@@ -92,11 +103,19 @@ watch(() => roleForm.agency_id, () => {
   if (roleForm.scope === 'agency') { roleForm.parent_id = ''; roleForm.clone_from_id = '' }
 })
 const submitRole = () => {
-  const options = { preserveScroll: true, onSuccess: () => { showRoleDialog.value = false } }
+  const options = { preserveScroll: true, onSuccess: () => closeDialog() }
   if (editingId.value) roleForm.put('/roles/' + editingId.value, options)
-  else roleForm.post('/roles', options)
+  else {
+    roleForm.transform(data => ({ ...data, permission_ids: [], denied_permission_ids: [] }))
+    roleForm.post('/roles', options)
+  }
 }
-const closeDialog = () => { showRoleDialog.value = false; editingId.value = null }
+const closeDialog = () => {
+  showRoleDialog.value = false
+  editingId.value = null
+  roleForm.transform(data => data)
+  restoreSelectedRolePermissions()
+}
 const removeRole = (role: Role) => {
   if (role.is_system || role.scope === 'agency_template') return
   if (window.confirm('نقش «' + role.name + '» حذف شود؟')) router.delete('/roles/' + role.id, { preserveScroll: true })
@@ -271,7 +290,7 @@ const permissionCount = computed(() => effectivePermissionIds.value.length)
                   </label>
                 </div>
               </section>
-              <div v-if="!groupedPermissions.length" class="py-8 text-center text-xs text-slate-500">مجوزی پیدا نشد.</div>
+              <div v-if="!groupedPermissions.length" class="rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center"><KeyRound class="mx-auto size-7 text-slate-300" /><p class="mt-2 text-sm font-semibold text-slate-700">مجوزی برای نمایش وجود ندارد</p><p class="mt-1 text-xs leading-5 text-slate-500">اگر این بخش خالی است، ابتدا مجوزها را از «استخر مجوزها» در سامانه ثبت یا بررسی کنید.</p></div>
             </div>
           </div>
           <div v-if="canManagePermissions" class="flex items-center justify-between border-t border-slate-100 bg-white px-4 py-3">
@@ -283,13 +302,13 @@ const permissionCount = computed(() => effectivePermissionIds.value.length)
     </div>
 
     <!-- Simple role details popup -->
-    <div v-if="showRoleDialog" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" @click.self="closeDialog">
-      <form class="app-surface w-full max-w-lg overflow-hidden shadow-2xl" @submit.prevent="submitRole">
+    <div v-if="showRoleDialog" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/25 p-3 backdrop-blur-[2px] sm:p-4" @click.self="closeDialog">
+      <form class="app-surface flex max-h-[calc(100vh-1.5rem)] w-full max-w-lg flex-col overflow-hidden shadow-2xl sm:max-h-[calc(100vh-2rem)]" @submit.prevent="submitRole">
         <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <div><h2 class="text-lg font-bold text-slate-900">{{ editingId ? 'ویرایش نقش' : 'ایجاد نقش جدید' }}</h2><p class="mt-1 text-xs text-slate-500">نام و جایگاه نقش را مشخص کنید.</p></div>
           <button type="button" class="flex size-8 items-center justify-center rounded-lg hover:bg-slate-100" @click="closeDialog"><X class="size-4" /></button>
         </div>
-        <div class="space-y-3 p-5">
+        <div class="space-y-3 overflow-y-auto p-4 sm:p-5">
           <div><label for="role-name" class="mb-1 block text-xs font-semibold text-slate-600">نام نقش <span class="text-rose-500">*</span></label><input id="role-name" v-model="roleForm.name" class="app-field w-full" placeholder="مثلاً مدیر فروش" /><p v-if="roleForm.errors.name" class="mt-1 text-xs text-rose-600">{{ roleForm.errors.name }}</p></div>
           <div><label for="role-slug" class="mb-1 block text-xs font-semibold text-slate-600">شناسه فنی <span class="text-rose-500">*</span></label><input id="role-slug" v-model="roleForm.slug" dir="ltr" class="app-field w-full text-left" placeholder="sales.manager" /><p v-if="roleForm.errors.slug" class="mt-1 text-xs text-rose-600">{{ roleForm.errors.slug }}</p></div>
           <div v-if="isSystemAdmin && !editingId"><label class="mb-1 block text-xs font-semibold text-slate-600">محدوده</label><select v-model="roleForm.scope" class="app-field w-full"><option value="company">شرکت</option><option value="agency">نمایندگی</option><option value="agency_template">قالب نمایندگی</option></select></div>
@@ -298,7 +317,7 @@ const permissionCount = computed(() => effectivePermissionIds.value.length)
           <div v-if="!editingId"><label class="mb-1 block text-xs font-semibold text-slate-600">کپی دسترسی از نقش (اختیاری)</label><select v-model="roleForm.clone_from_id" class="app-field w-full"><option value="">بدون کپی</option><option v-for="role in props.roles.filter(r => r.id !== editingId)" :key="role.id" :value="role.id">{{ role.name }}</option></select></div>
           <div><label for="role-description" class="mb-1 block text-xs font-semibold text-slate-600">توضیح کوتاه (اختیاری)</label><textarea id="role-description" v-model="roleForm.description" rows="2" class="app-field h-auto w-full py-2.5" placeholder="مسئولیت این نقش…" /></div>
         </div>
-        <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-3"><button type="button" class="app-button-secondary" @click="closeDialog">انصراف</button><button type="submit" class="app-button-primary" :disabled="roleForm.processing"><Save class="size-4" /> {{ roleForm.processing ? 'در حال ذخیره…' : 'ذخیره نقش' }}</button></div>
+        <div class="flex shrink-0 justify-end gap-2 border-t border-slate-100 px-5 py-3"><button type="button" class="app-button-secondary" @click="closeDialog">انصراف</button><button type="submit" class="app-button-primary" :disabled="roleForm.processing"><Save class="size-4" /> {{ roleForm.processing ? 'در حال ذخیره…' : 'ذخیره نقش' }}</button></div>
       </form>
     </div>
   </AppLayout>
