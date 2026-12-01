@@ -96,7 +96,7 @@ class RoleManagementController extends Controller
             if ($actor->agency_id) {
                 $query->where(fn ($scope) => $scope
                     ->where(fn ($actual) => $actual->where('scope', 'agency')->where('agency_id', $actor->agency_id))
-                    ->orWhere('scope', 'agency_template'));
+                );
             } else {
                 $query->where('scope', 'company')->whereNull('agency_id');
             }
