@@ -24,12 +24,16 @@ final class PermissionScope
         };
     }
 
-    public static function maximumForRole(string $roleScope): string
+    public static function maximumForRole(?string $roleScope, ?string $agencyId = null): string
     {
+        // Older local databases may contain roles created before role scope was required.
+        // Resolve those conservatively from their agency ownership, otherwise keep them
+        // within company scope; system scope is never inferred from a missing value.
         return match ($roleScope) {
             'company' => self::COMPANY,
-            'agency' => self::AGENCY,
+            'agency', 'agency_template' => self::AGENCY,
             'system' => self::SYSTEM,
+            null, '' => $agencyId !== null ? self::AGENCY : self::COMPANY,
             default => self::SELF,
         };
     }
