@@ -10,28 +10,23 @@ type Role = { id: string; name: string; slug: string; description: string | null
 type TreeRow = { role: Role; depth: number; hasChildren: boolean }
 
 const props = defineProps<{ roles: Role[]; permissions: Permission[]; agencies: Agency[]; canCreate: boolean; canEdit: boolean; canDelete: boolean; canManagePermissions: boolean; canEditSystemRoles: boolean; isSystemAdmin: boolean; actorAgencyId: string | null }>()
-const moduleNames: Record<string, string> = { access: 'کاربران و دسترسی‌ها', agencies: 'نمایندگی‌ها و ساختار سازمانی', tasks: 'تسک‌ها و گردش‌کار', products: 'کاتالوگ محصولات', sales: 'فروش و سفارشات', marketing: 'بازاریابی و ارتباط با مشتری', operations: 'تولید، خرید، انبار و کیفیت', finance: 'مالی', documents: 'مدیریت اسناد', system: 'امکانات عمومی سامانه' }
-
-const permissionGroup = (permission: Permission): string => {
-  const prefix = permission.slug.split('.')[0]
-  if (['users', 'roles', 'permissions', 'audit', 'login_history', 'units', 'hierarchy'].includes(prefix)) return 'access'
-  if (prefix === 'agencies') return 'agencies'
-  if (prefix === 'tasks') return 'tasks'
-  if (prefix === 'products') return 'products'
-  if (['customers', 'quotations', 'orders', 'invoices'].includes(prefix)) return 'sales'
-  if (['opportunities', 'activities', 'marketing'].includes(prefix)) return 'marketing'
-  if (['inventory', 'warehouses', 'production', 'procurement', 'quality'].includes(prefix)) return 'operations'
-  if (prefix === 'finance') return 'finance'
-  if (prefix === 'documents') return 'documents'
-  if (['dashboard', 'profile', 'notifications'].includes(prefix)) return 'system'
-  return permission.module
+const moduleNames: Record<string, string> = {
+  users: 'کاربران', roles: 'نقش‌ها', permissions: 'مجوزها', audit: 'گزارش رویدادها',
+  login_history: 'تاریخچه ورود', agencies: 'نمایندگی‌ها', units: 'واحدهای سازمانی',
+  hierarchy: 'ساختار سازمانی', tasks: 'تسک‌ها', products: 'محصولات', customers: 'مشتریان',
+  quotations: 'پیش‌فاکتورها', orders: 'سفارشات', invoices: 'فاکتورها', inventory: 'موجودی',
+  warehouses: 'انبارها', production: 'تولید', procurement: 'خرید', quality: 'کنترل کیفیت',
+  finance: 'مالی', opportunities: 'فرصت‌های فروش', activities: 'فعالیت‌ها',
+  marketing: 'بازاریابی', documents: 'اسناد', dashboard: 'داشبورد',
+  profile: 'پروفایل', notifications: 'اعلان‌ها',
 }
+const moduleOrder = Object.keys(moduleNames)
+const permissionGroup = (permission: Permission): string => permission.module
 
 const initialRole = props.roles.find(role => role.scope === 'company') ?? props.roles[0] ?? null
 const selectedRoleId = ref<string | null>(initialRole?.id ?? null)
 const roleSearch = ref('')
 const permissionSearch = ref('')
-const expandedRoles = ref<Set<string>>(new Set(props.roles.map(role => role.id)))
 const expandedModules = ref<Set<string>>(new Set(props.permissions.map(permissionGroup)))
 const editingId = ref<string | null>(null)
 const showRoleDialog = ref(false)
@@ -154,34 +149,42 @@ const filteredRoles = computed(() => {
   }
   return props.roles.filter(role => included.has(role.id))
 })
-const treeRows = computed<TreeRow[]>(() => {
-  const ids = new Set(filteredRoles.value.map(role => role.id))
-  const children = new Map<string, Role[]>()
-  for (const role of filteredRoles.value) {
-    if (!role.parent_id || !ids.has(role.parent_id)) continue
-    const list = children.get(role.parent_id) ?? []
-    list.push(role)
-    children.set(role.parent_id, list)
-  }
-  for (const list of children.values()) list.sort((a, b) => a.name.localeCompare(b.name, 'fa'))
-  const roots = filteredRoles.value.filter(role => !role.parent_id || !ids.has(role.parent_id)).sort((a, b) => a.name.localeCompare(b.name, 'fa'))
-  const rows: TreeRow[] = []
-  const visited = new Set<string>()
-  const walk = (role: Role, depth: number) => {
-    if (visited.has(role.id)) return
-    visited.add(role.id)
-    rows.push({ role, depth, hasChildren: props.roles.some(item => item.parent_id === role.id) })
-    if (expandedRoles.value.has(role.id)) (children.get(role.id) ?? []).forEach(child => walk(child, depth + 1))
-  }
-  roots.forEach(role => walk(role, 0))
-  filteredRoles.value.forEach(role => { if (!visited.has(role.id)) walk(role, 0) })
-  return rows
-})
-const toggleRoleExpanded = (id: string) => {
-  const next = new Set(expandedRoles.value)
-  next.has(id) ? next.delete(id) : next.add(id)
-  expandedRoles.value = next
+const roleCategory = (role: Role): string => {
+  if (role.scope === 'agency_template' || role.scope === 'agency') return 'agency'
+  if (role.slug.includes('sales')) return 'sales'
+  if (role.slug.includes('marketing')) return 'marketing'
+  if (role.slug.includes('accountant') || role.slug.includes('finance')) return 'finance'
+  if (role.slug.includes('production')) return 'production'
+  if (role.slug.includes('warehouse')) return 'warehouse'
+  if (role.slug.includes('procurement')) return 'procurement'
+  if (role.slug.includes('quality')) return 'quality'
+  if (role.slug.includes('unit_manager')) return 'organization'
+  if (role.slug.includes('employee')) return 'base'
+  return 'other'
 }
+const roleCategoryNames: Record<string, string> = {
+  base: 'نقش‌های پایه', organization: 'مدیریت سازمانی', sales: 'فروش',
+  marketing: 'بازاریابی', finance: 'مالی', production: 'تولید',
+  warehouse: 'انبار', procurement: 'خرید', quality: 'کنترل کیفیت',
+  agency: 'قالب‌ها و نقش‌های نمایندگی', other: 'سایر نقش‌ها',
+}
+const roleCategoryOrder = Object.keys(roleCategoryNames)
+const roleGroups = computed(() => {
+  const groups = new Map<string, Role[]>()
+  for (const role of filteredRoles.value) {
+    const category = roleCategory(role)
+    const list = groups.get(category) ?? []
+    list.push(role)
+    groups.set(category, list)
+  }
+  return roleCategoryOrder
+    .filter(category => groups.has(category))
+    .map(category => ({
+      key: category,
+      name: roleCategoryNames[category],
+      roles: (groups.get(category) ?? []).sort((a, b) => a.name.localeCompare(b.name, 'fa')),
+    }))
+})
 const groupedPermissions = computed(() => {
   const q = permissionSearch.value.trim().toLocaleLowerCase()
   const groups: Record<string, Permission[]> = {}
@@ -189,7 +192,7 @@ const groupedPermissions = computed(() => {
     if (q && ![permission.name, permission.slug, permission.description ?? ''].some(value => value.toLocaleLowerCase().includes(q))) continue
     ;(groups[permissionGroup(permission)] ??= []).push(permission)
   }
-  return Object.entries(groups).sort(([a], [b]) => (moduleNames[a] ?? a).localeCompare(moduleNames[b] ?? b, 'fa'))
+  return Object.entries(groups).sort(([a], [b]) => moduleOrder.indexOf(a) - moduleOrder.indexOf(b))
 })
 const toggleModuleExpanded = (module: string) => {
   const next = new Set(expandedModules.value)
@@ -202,20 +205,19 @@ const moduleState = (items: Permission[]) => {
 }
 const toggleModule = (items: Permission[], checked: boolean) => items.forEach(item => togglePermission(item.id, checked))
 const savePermissions = () => {
-  if (!selectedRole.value || !canManagePermissions) return
+  if (!selectedRole.value || !canManagePermissions || savingPermissions.value) return
   const role = selectedRole.value
-  router.put('/roles/' + role.id, {
-    name: role.name,
-    slug: role.slug,
-    description: role.description ?? '',
-    scope: role.scope,
-    agency_id: role.agency_id ?? '',
-    parent_id: roleForm.parent_id,
+  savingPermissions.value = true
+  router.put('/roles/' + role.id + '/permissions', {
     permission_ids: roleForm.permission_ids,
     denied_permission_ids: roleForm.denied_permission_ids,
-  }, { preserveScroll: true })
+  }, {
+    preserveScroll: true,
+    onFinish: () => { savingPermissions.value = false },
+  })
 }
 const permissionCount = computed(() => effectivePermissionIds.value.length)
+const savingPermissions = ref(false)
 </script>
 
 <template>
@@ -239,45 +241,39 @@ const permissionCount = computed(() => effectivePermissionIds.value.length)
             <Search class="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <input v-model="roleSearch" class="app-field w-full pr-9" placeholder="جست‌وجوی نقش…" />
           </div>
-          <div class="mt-2 flex gap-2">
-            <button type="button" class="app-button-secondary h-8 px-2 text-xs" @click="expandedRoles = new Set(props.roles.map(role => role.id))">باز کردن همه</button>
-            <button type="button" class="app-button-secondary h-8 px-2 text-xs" @click="expandedRoles = new Set()">بستن همه</button>
-          </div>
+
         </div>
-        <div class="max-h-[70vh] overflow-y-auto bg-slate-50/60 p-3">
-          <div v-if="treeRows.length" class="space-y-1.5">
-            <div v-for="{ role, depth, hasChildren } in treeRows" :key="role.id"
-              class="group relative flex min-w-0 items-center gap-1.5 rounded-xl border px-2 py-1.5 transition-colors"
-              :class="selectedRoleId === role.id ? 'border-violet-200 bg-white shadow-sm ring-1 ring-violet-100' : 'border-transparent bg-white/70 hover:border-slate-200 hover:bg-white'">
-              <span v-if="depth > 0" class="pointer-events-none absolute bottom-1/2 right-3 h-[calc(100%+0.5rem)] w-px bg-slate-200" :style="{ right: (12 + (depth - 1) * 16) + 'px' }"></span>
-              <span v-if="depth > 0" class="pointer-events-none absolute right-3 top-1/2 h-px w-3 bg-slate-200" :style="{ right: (12 + (depth - 1) * 16) + 'px' }"></span>
-              <div class="flex shrink-0 items-center" :style="{ paddingRight: (depth * 16) + 'px' }">
-                <button type="button" class="flex size-7 items-center justify-center rounded-lg transition-colors"
-                  :class="hasChildren ? 'text-slate-500 hover:bg-violet-50 hover:text-violet-700' : 'text-slate-300'"
-                  :disabled="!hasChildren" :aria-label="hasChildren ? (expandedRoles.has(role.id) ? 'بستن زیرنقش‌ها' : 'باز کردن زیرنقش‌ها') : 'نقش بدون زیرنقش'"
-                  @click="toggleRoleExpanded(role.id)">
-                  <ChevronDown v-if="hasChildren" class="size-4 transition-transform" :class="{ '-rotate-90': !expandedRoles.has(role.id) }" />
-                  <span v-else class="size-1.5 rounded-full bg-current" />
-                </button>
+        <div class="max-h-[70vh] overflow-y-auto bg-slate-50/50 p-3">
+          <div v-if="roleGroups.length" class="space-y-4">
+            <section v-for="group in roleGroups" :key="group.key" class="overflow-hidden rounded-xl bg-white/80">
+              <div class="flex items-center justify-between border-b border-slate-100 px-3 py-2">
+                <h3 class="text-[11px] font-bold text-slate-600">{{ group.name }}</h3>
+                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] tabular-nums text-slate-500">{{ group.roles.length.toLocaleString('fa-IR') }}</span>
               </div>
-              <button type="button" class="min-w-0 flex-1 rounded-lg py-1.5 text-right" @click="selectedRoleId = role.id; roleForm.permission_ids = [...role.direct_permission_ids]; roleForm.denied_permission_ids = [...role.denied_permission_ids]; roleForm.parent_id = role.parent_id ?? ''; roleForm.scope = role.scope; roleForm.agency_id = role.agency_id ?? ''">
-                <span class="flex min-w-0 items-center gap-1.5">
-                  <span class="truncate text-xs font-semibold" :class="selectedRoleId === role.id ? 'text-violet-900' : 'text-slate-800'">{{ role.name }}</span>
-                  <span v-if="role.is_system" class="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500">سیستمی</span>
-                </span>
-                <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-500">
-                  <span>{{ scopeLabel(role) }}</span>
-                  <span class="text-slate-300">•</span>
-                  <span>{{ role.effective_permission_ids.length.toLocaleString('fa-IR') }} مجوز</span>
-                  <span class="text-slate-300">•</span>
-                  <span>{{ role.users_count.toLocaleString('fa-IR') }} کاربر</span>
-                </span>
-              </button>
-              <div class="flex shrink-0 items-center gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
-                <button v-if="canEdit && (!role.is_system || canEditSystemRoles) && role.scope !== 'agency_template'" type="button" class="flex size-7 items-center justify-center rounded-lg text-slate-400 hover:bg-violet-50 hover:text-violet-700" title="ویرایش نقش" @click="openEdit(role)"><Pencil class="size-3.5" /></button>
-                <button v-if="canDelete && !role.is_system && role.scope !== 'agency_template' && !hasChildren" type="button" class="flex size-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="حذف نقش" @click="removeRole(role)"><Trash2 class="size-3.5" /></button>
+              <div class="divide-y divide-slate-100/80">
+                <div v-for="role in group.roles" :key="role.id" class="group relative flex min-w-0 items-center gap-2 px-2.5 py-2 transition-colors"
+                  :class="selectedRoleId === role.id ? 'bg-violet-50/70' : 'hover:bg-slate-50'">
+                  <span v-if="selectedRoleId === role.id" class="absolute right-0 top-2 bottom-2 w-1 rounded-l-full bg-violet-500"></span>
+                  <button type="button" class="min-w-0 flex-1 py-0.5 text-right" @click="selectedRoleId = role.id; roleForm.permission_ids = [...role.direct_permission_ids]; roleForm.denied_permission_ids = [...role.denied_permission_ids]; roleForm.parent_id = role.parent_id ?? ''; roleForm.scope = role.scope; roleForm.agency_id = role.agency_id ?? ''">
+                    <span class="flex min-w-0 items-center gap-1.5">
+                      <span class="truncate text-xs" :class="selectedRoleId === role.id ? 'font-bold text-violet-800' : 'font-semibold text-slate-800'">{{ role.name }}</span>
+                      <span v-if="role.is_system" class="shrink-0 text-[9px] text-slate-400">سیستمی</span>
+                    </span>
+                    <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-500">
+                      <span>{{ role.parent ? 'والد: ' + role.parent.name : scopeLabel(role) }}</span>
+                      <span class="text-slate-300">•</span>
+                      <span>{{ role.effective_permission_ids.length.toLocaleString('fa-IR') }} مجوز</span>
+                      <span class="text-slate-300">•</span>
+                      <span>{{ role.users_count.toLocaleString('fa-IR') }} کاربر</span>
+                    </span>
+                  </button>
+                  <div class="flex shrink-0 items-center gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
+                    <button v-if="canEdit && (!role.is_system || canEditSystemRoles) && role.scope !== 'agency_template'" type="button" class="flex size-7 items-center justify-center rounded-lg text-slate-400 hover:bg-violet-50 hover:text-violet-700" title="ویرایش نقش" @click="openEdit(role)"><Pencil class="size-3.5" /></button>
+                    <button v-if="canDelete && !role.is_system && role.scope !== 'agency_template'" type="button" class="flex size-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="حذف نقش" @click="removeRole(role)"><Trash2 class="size-3.5" /></button>
+                  </div>
+                </div>
               </div>
-            </div>
+            </section>
           </div>
           <div v-else class="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center text-xs text-slate-500">نقشی پیدا نشد.</div>
         </div>
@@ -332,7 +328,7 @@ const permissionCount = computed(() => effectivePermissionIds.value.length)
           </div>
           <div v-if="canManagePermissions" class="flex items-center justify-between border-t border-slate-100 bg-white px-4 py-3">
             <p class="text-[10px] text-slate-500">برای ثبت تغییرات، ذخیره را بزنید.</p>
-            <button type="button" class="app-button-primary" @click="savePermissions"><Save class="size-4" /> ذخیره مجوزها</button>
+            <button type="button" class="app-button-primary" :disabled="savingPermissions" @click="savePermissions"><Save class="size-4" /> {{ savingPermissions ? 'در حال ذخیره…' : 'ذخیره مجوزها' }}</button>
           </div>
         </div>
       </section>
