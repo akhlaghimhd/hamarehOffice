@@ -23,7 +23,6 @@ class UserStoreRequest extends FormRequest
             'agency_id' => ['nullable', 'uuid', Rule::exists('agencies', 'id')->where('status', 'active')],
             'role_ids' => ['sometimes', 'array'],
             'role_ids.*' => ['uuid', 'distinct', 'exists:roles,id'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ];
     }
 
@@ -55,9 +54,6 @@ class UserStoreRequest extends FormRequest
             'role_ids.array' => 'نقش‌های انتخاب‌شده معتبر نیستند.',
             'role_ids.min' => 'برای این کاربر حداقل یک نقش انتخاب کنید.',
             'role_ids.*.exists' => 'یکی از نقش‌های انتخاب‌شده در سامانه وجود ندارد.',
-            'password.required' => 'وارد کردن رمز عبور الزامی است.',
-            'password.min' => 'رمز عبور باید حداقل ۸ کاراکتر باشد.',
-            'password.confirmed' => 'رمز عبور و تکرار آن یکسان نیستند.',
         ];
     }
 }
