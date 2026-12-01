@@ -70,6 +70,7 @@ const restoreSelectedRolePermissions = () => {
 }
 const openCreate = () => {
   editingId.value = null
+  slugWasManuallyEdited.value = false
   roleForm.transform(data => data)
   resetForm()
   restoreSelectedRolePermissions()
@@ -77,6 +78,7 @@ const openCreate = () => {
   nextTick(() => document.getElementById('role-name')?.focus())
 }
 const openEdit = (role: Role) => {
+  slugWasManuallyEdited.value = true
   selectedRoleId.value = role.id
   roleForm.transform(data => data)
   editingId.value = role.id
@@ -113,8 +115,31 @@ watch(() => roleForm.scope, scope => {
 watch(() => roleForm.agency_id, () => {
   if (roleForm.scope === 'agency') { roleForm.parent_id = ''; roleForm.clone_from_id = '' }
 })
+const autoSlug = (value: string): string => {
+  const map: Record<string, string> = {
+    'ا':'a','آ':'a','أ':'a','إ':'e','ب':'b','پ':'p','ت':'t','ث':'s','ج':'j','چ':'ch',
+    'ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','ژ':'zh','س':'s','ش':'sh','ص':'s',
+    'ض':'z','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ک':'k','ك':'k','گ':'g',
+    'ل':'l','م':'m','ن':'n','و':'v','ه':'h','ۀ':'h','ی':'y','ي':'y','ئ':'y'
+  }
+  return value.toLocaleLowerCase().split('').map(char => map[char] ?? char)
+    .join('').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 120)
+}
+const slugWasManuallyEdited = ref(false)
+watch(() => roleForm.slug, () => { slugWasManuallyEdited.value = true })
+watch(() => roleForm.name, name => {
+  if (!editingId.value && !slugWasManuallyEdited.value) roleForm.slug = autoSlug(name)
+})
 const submitRole = () => {
-  const options = { preserveScroll: true, onSuccess: () => closeDialog() }
+  roleForm.clearErrors()
+  if (!roleForm.slug.trim()) roleForm.slug = autoSlug(roleForm.name)
+  const options = {
+    preserveScroll: true,
+    onSuccess: () => closeDialog(),
+    onError: (errors: Record<string, string>) => {
+      if (!Object.values(errors).length) roleForm.setError('name', 'ذخیره نقش انجام نشد. لطفاً مجوز دسترسی و خطای سرور را بررسی کنید.')
+    },
+  }
   if (editingId.value) roleForm.put('/roles/' + editingId.value, options)
   else {
     roleForm.transform(data => ({ ...data, permission_ids: [], denied_permission_ids: [] }))
