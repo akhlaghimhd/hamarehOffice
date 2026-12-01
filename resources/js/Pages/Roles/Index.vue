@@ -18,12 +18,11 @@ const props = defineProps<{
   actorAgencyId: string | null; savedRoleId?: string | null
 }>()
 const search = ref('')
-const category = ref<'all' | 'company' | 'agency' | 'template'>('all')
+const category = ref<'all' | 'company' | 'agency'>('all')
 const categoryTabs = [
   { key: 'all', label: 'همه نقش‌ها', icon: ShieldCheck },
   { key: 'company', label: 'شرکت', icon: Building2 },
   { key: 'agency', label: 'نمایندگی‌ها', icon: Network },
-  { key: 'template', label: 'قالب نمایندگی', icon: Copy },
 ] as const
 const selectCategory = (value: typeof category.value) => { category.value = value }
 const page = ref(1)
@@ -39,7 +38,6 @@ watch([search, category, perPage, sortBy], () => { page.value = 1 })
 const categoryRoles = computed(() => props.roles.filter(role => {
   if (category.value === 'company') return role.scope === 'company'
   if (category.value === 'agency') return role.scope === 'agency'
-  if (category.value === 'template') return role.scope === 'agency_template'
   return true
 }))
 const filteredRoles = computed(() => {
@@ -62,10 +60,9 @@ const paginatedRoles = computed(() => {
 const rangeStart = computed(() => filteredRoles.value.length ? (page.value - 1) * perPage.value + 1 : 0)
 const rangeEnd = computed(() => Math.min(page.value * perPage.value, filteredRoles.value.length))
 const goToPage = (nextPage: number) => { page.value = Math.min(Math.max(1, nextPage), totalPages.value) }
-const categoryCount = (kind: string) => kind === 'all' ? props.roles.length : props.roles.filter(role => role.scope === (kind === 'template' ? 'agency_template' : kind)).length
+const categoryCount = (kind: string) => kind === 'all' ? props.roles.length : props.roles.filter(role => role.scope === kind).length
 const scopeLabel = (role: Role) => {
   if (role.scope === 'company') return 'شرکت'
-  if (role.scope === 'agency_template') return 'قالب نمایندگی'
   return props.agencies.find(a => a.id === role.agency_id)?.name ?? 'نمایندگی نامشخص'
 }
 const roleGroups = computed<RoleGroup[]>(() => {
@@ -88,12 +85,10 @@ const roleGroups = computed<RoleGroup[]>(() => {
     })
   }
 
-  const templates = roles.filter(role => role.scope === 'agency_template')
-  if (templates.length) groups.push({ key: 'templates', title: 'قالب‌های نمایندگی', subtitle: 'الگوهای قابل کپی؛ قابل انتساب مستقیم به کاربر نیستند', roles: templates, kind: 'template' })
   return groups
 })
 const removeRole = (role: Role) => {
-  if (role.is_system || role.scope === 'agency_template') return
+  if (role.is_system) return
   if (window.confirm('نقش «' + role.name + '» حذف شود؟')) router.delete('/roles/' + role.id, { preserveScroll: true })
 }
 </script>
@@ -106,7 +101,7 @@ const removeRole = (role: Role) => {
         <div>
           <div class="mb-1 flex items-center gap-2 text-sm font-medium text-violet-700"><ShieldCheck class="size-4" /> مدیریت دسترسی‌ها</div>
           <h1 class="text-2xl font-extrabold text-slate-950">نقش‌ها</h1>
-          <p class="mt-1 text-sm text-slate-500">نقش‌های شرکت، نمایندگی‌ها و قالب‌های آماده را جداگانه مدیریت کنید.</p>
+          <p class="mt-1 text-sm text-slate-500">نقش‌های شرکت و نمایندگی‌ها را جداگانه مدیریت کنید.</p>
         </div>
         <Link v-if="canCreate" href="/roles/create" class="app-button-primary"><Plus class="size-4" /> ایجاد نقش</Link>
       </header>
