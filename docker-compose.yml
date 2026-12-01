@@ -17,11 +17,13 @@ services:
       DB_DATABASE: hamarehoffice
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      MAIL_MAILER: smtp
-      MAIL_HOST: mailpit
-      MAIL_PORT: 1025
-      MAIL_FROM_ADDRESS: noreply@hamareh.local
-      MAIL_FROM_NAME: هماره‌یار
+      MAIL_MAILER: ${MAIL_MAILER_DOCKER:-smtp}
+      MAIL_HOST: ${MAIL_HOST_DOCKER:-mailpit}
+      MAIL_PORT: ${MAIL_PORT_DOCKER:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME_DOCKER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD_DOCKER:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS_DOCKER:-noreply@hamareh.local}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME_DOCKER:-هماره‌یار}
     command: sh -c "composer install --no-interaction --prefer-dist && php-fpm"
     depends_on:
       - db
