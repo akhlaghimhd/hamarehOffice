@@ -341,7 +341,7 @@ class RoleManagementController extends Controller
             ])->save();
 
             if ($isAdmin || $this->canManagePermissions($actor)) {
-                $role->permissions()->sync($permissionIds);
+                $role->permissions()->sync($this->permissionSyncData($permissionIds, $role->scope));
                 $role->deniedPermissions()->sync($deniedIds);
             }
 
