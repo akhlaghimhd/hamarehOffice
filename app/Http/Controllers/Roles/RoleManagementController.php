@@ -183,7 +183,7 @@ class RoleManagementController extends Controller
     {
         $query = Role::withTrashed()->where('scope_key', $scopeKey)->where('slug', $slug);
         if ($ignoreId) $query->where('id', '!=', $ignoreId);
-        abort_if($query->exists(), Response::HTTP_UNPROCESSABLE_ENTITY, 'این شناسه در همین محدوده نقش‌ها قبلاً استفاده شده است.');
+        if ($query->exists()) {\n            throw ValidationException::withMessages([\n                'slug' => 'این شناسه در همین محدوده نقش‌ها قبلاً استفاده شده است. یک شناسهٔ دیگر وارد کنید.',\n            ]);\n        }
     }
 
     private function assertRoleScope($actor, Role $role): void
