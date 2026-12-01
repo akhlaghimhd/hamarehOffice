@@ -2,12 +2,11 @@
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import { computed, nextTick, ref, watch } from 'vue'
-import { ShieldCheck, Plus, Pencil, Trash2, Save, X, KeyRound, GitBranch, Search, ChevronDown, ChevronLeft, LockKeyhole } from 'lucide-vue-next'
+import { ShieldCheck, Plus, Pencil, Trash2, Save, X, KeyRound, GitBranch, Search, ChevronDown, LockKeyhole } from 'lucide-vue-next'
 
 type Permission = { id: string; name: string; slug: string; module: string; description: string | null }
 type Agency = { id: string; name: string; code: string }
 type Role = { id: string; name: string; slug: string; description: string | null; is_system: boolean; scope: string; scope_key: string; agency_id: string | null; parent_id: string | null; parent: { id: string; name: string } | null; users_count: number; direct_permission_ids: string[]; denied_permission_ids: string[]; effective_permission_ids: string[]; permissions: Permission[]; denied_permissions: Permission[] }
-type TreeRow = { role: Role; depth: number; hasChildren: boolean }
 
 const props = defineProps<{ roles: Role[]; permissions: Permission[]; agencies: Agency[]; canCreate: boolean; canEdit: boolean; canDelete: boolean; canManagePermissions: boolean; canEditSystemRoles: boolean; isSystemAdmin: boolean; actorAgencyId: string | null }>()
 const moduleNames: Record<string, string> = {
@@ -236,7 +235,7 @@ const savingPermissions = ref(false)
       <!-- Role tree: first grid track stays on the right in RTL -->
       <aside class="app-surface min-w-0 overflow-hidden">
         <div class="border-b border-slate-100 p-4">
-          <h2 class="flex items-center gap-2 text-base font-bold text-slate-900"><GitBranch class="size-4 text-violet-600" /> درخت نقش‌ها</h2>
+          <h2 class="flex items-center gap-2 text-base font-bold text-slate-900"><GitBranch class="size-4 text-violet-600" /> دسته‌بندی نقش‌ها</h2>
           <div class="relative mt-3">
             <Search class="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <input v-model="roleSearch" class="app-field w-full pr-9" placeholder="جست‌وجوی نقش…" />
