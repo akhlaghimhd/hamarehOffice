@@ -9,9 +9,9 @@ class CompanySeeder extends Seeder
 {
     public function run(): void
     {
-        Company::query()->withTrashed()->updateOrCreate(
-            ['code' => 'HAMAREH'],
-            ['name' => 'هوشمند آرمان هماره', 'status' => 'active', 'deleted_at' => null]
-        );
+        $company = Company::withTrashed()->firstOrNew(['code' => 'HAMAREH']);
+        if ($company->exists && $company->trashed()) $company->restore();
+
+        $company->fill(['name' => 'هوشمند آرمان هماره', 'status' => 'active'])->save();
     }
 }
