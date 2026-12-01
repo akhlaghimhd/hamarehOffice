@@ -3,10 +3,11 @@ import { Head, Link, router } from '@inertiajs/vue3'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import TeamIllustration from '@/Components/Illustrations/TeamIllustration.vue'
+import UserAvatar from '@/Components/UserAvatar.vue'
 import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, ShieldCheck, Plus, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-vue-next'
 
 type UserRow = {
-  id: string; public_id: string; name: string; last_name: string | null; employee_code: string | null
+  id: string; public_id: string; avatar_path: string | null; name: string; last_name: string | null; employee_code: string | null
   email: string; phone: string | null; user_type: string; status: string
   created_at: string | null
   roles: { id: string; name: string; slug: string }[]
@@ -174,7 +175,7 @@ const pageLabel = (label: string) => {
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="user in users.data" :key="user.id" class="users-row-motion group transition-colors hover:bg-violet-50/35">
-              <td class="px-5 py-3.5"><div class="flex items-center gap-3"><div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-sm font-bold text-violet-700">{{ initial(user) }}</div><div class="min-w-0"><p class="font-bold text-slate-800">{{ fullName(user) }}</p><p class="mt-0.5 truncate text-xs text-slate-400" dir="ltr">{{ user.email }}</p></div></div></td>
+              <td class="px-5 py-3.5"><div class="flex items-center gap-3"><UserAvatar :avatar-path="user.avatar_path" :name="fullName(user)" size="sm" /><div class="min-w-0"><p class="font-bold text-slate-800">{{ fullName(user) }}</p><p class="mt-0.5 truncate text-xs text-slate-400" dir="ltr">{{ user.email }}</p></div></div></td>
               <td class="px-4 py-3.5 text-xs text-slate-600">{{ user.employee_code || '—' }}</td>
               <td class="px-4 py-3.5"><div v-if="user.roles?.length" class="flex flex-wrap gap-1"><span v-for="role in user.roles.slice(0, 2)" :key="role.id" class="rounded-md bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700">{{ role.name }}</span><span v-if="user.roles.length > 2" class="rounded-md bg-slate-100 px-2 py-1 text-[10px] text-slate-500">+{{ user.roles.length - 2 }}</span></div><span v-else class="text-xs text-slate-400">بدون نقش</span></td>
               <td class="px-4 py-3.5"><span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold" :class="user.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"><span class="size-1.5 rounded-full" :class="user.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400'" />{{ user.status === 'active' ? 'فعال' : 'غیرفعال' }}</span></td>
@@ -186,7 +187,7 @@ const pageLabel = (label: string) => {
 
       <div class="space-y-2.5 p-3 xl:hidden">
         <article v-for="user in users.data" :key="user.id" class="users-row-motion rounded-xl border border-slate-100 bg-white p-3">
-          <div class="flex items-start gap-3"><div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 font-bold text-violet-700">{{ initial(user) }}</div><div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="truncate text-sm font-bold text-slate-800">{{ fullName(user) }}</p><p class="mt-0.5 break-all text-[11px] text-slate-400" dir="ltr">{{ user.email }}</p></div><span class="shrink-0 rounded-full px-2 py-1 text-[10px] font-bold" :class="user.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'">{{ user.status === 'active' ? 'فعال' : 'غیرفعال' }}</span></div>
+          <div class="flex items-start gap-3"><UserAvatar :avatar-path="user.avatar_path" :name="fullName(user)" /><div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="truncate text-sm font-bold text-slate-800">{{ fullName(user) }}</p><p class="mt-0.5 break-all text-[11px] text-slate-400" dir="ltr">{{ user.email }}</p></div><span class="shrink-0 rounded-full px-2 py-1 text-[10px] font-bold" :class="user.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'">{{ user.status === 'active' ? 'فعال' : 'غیرفعال' }}</span></div>
           <div class="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2"><div><p class="text-[10px] text-slate-400">کد پرسنلی</p><p class="mt-0.5 text-xs text-slate-700" dir="ltr">{{ user.employee_code || '—' }}</p></div><div><p class="text-[10px] text-slate-400">نقش‌ها</p><p class="mt-0.5 truncate text-xs text-slate-700">{{ user.roles?.length ? user.roles.map(role => role.name).join('، ') : 'بدون نقش' }}</p></div></div>
           <div class="mt-2 flex justify-end gap-2"><Link v-if="canEdit" :href="`/users/${user.id}/edit`" class="app-button-secondary h-8 px-2.5 text-xs"><Pencil class="size-3.5" /> ویرایش</Link><button v-if="canDelete" type="button" class="app-button-secondary h-8 px-2.5 text-xs text-rose-600" @click="removeUser(user)"><Trash2 class="size-3.5" /> حذف</button></div>
           </div></div>
