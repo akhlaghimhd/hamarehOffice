@@ -4,7 +4,7 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 import { ArrowRight, Eye, EyeOff, Save, UserRound, ShieldCheck, KeyRound, BadgeCheck } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 
-type UserData = { id: string; agency_id: string | null; name: string; last_name: string | null; email: string; employee_code: string | null; phone: string | null; status: string }
+type UserData = { id: string; public_id: string; agency_id: string | null; name: string; last_name: string | null; email: string; employee_code: string | null; phone: string | null; status: string }
 type RoleOption = { id: string; name: string; slug: string; scope: string; scope_key: string; agency_id: string | null; effective_permission_ids: string[] }
 type AgencyOption = { id: string; name: string; code: string }
 const props = defineProps<{
@@ -38,7 +38,7 @@ watch(() => form.agency_id, () => {
   form.role_ids = form.role_ids.filter(id => visibleRoles.value.some(role => role.id === id))
 })
 const submit = () => isEdit
-  ? form.put('/users/' + props.user!.id, { preserveScroll: true })
+  ? form.put('/users/' + props.user!.public_id, { preserveScroll: true })
   : form.post('/users', { preserveScroll: true })
 </script>
 
