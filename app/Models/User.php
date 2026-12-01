@@ -21,6 +21,20 @@ class User extends Authenticatable
 
     protected $hidden = ['password', 'remember_token'];
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $user) {
+            if (! $user->public_id) {
+                $user->public_id = Str::random(16);
+            }
+        });
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'public_id';
+    }
+
     protected function casts(): array
     {
         return [
