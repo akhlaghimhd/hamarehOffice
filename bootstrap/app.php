@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);
-        //
+        $middleware->alias(['account.setup' => \\App\\Http\\Middleware\\RequireAccountSetup::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
