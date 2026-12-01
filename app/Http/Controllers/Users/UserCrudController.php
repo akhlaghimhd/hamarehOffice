@@ -26,7 +26,7 @@ class UserCrudController extends Controller
     public function create(): InertiaResponse
     {
         $actor = request()->user();
-        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.create'), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->permissionScope('users.create') !== null, Response::HTTP_FORBIDDEN);
         abort_unless($actor->user_type === 'admin' || $actor->agency_id !== null || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN, 'برای ایجاد کاربر در این محدوده، امکان تخصیص نقش لازم است.');
         $canManageRoles = $this->canManageRoles($actor);
         $employeeCodeNumber = $this->newEmployeeCodeNumber();
@@ -70,7 +70,7 @@ class UserCrudController extends Controller
         // Until activation, keep an unguessable password that is never emailed.
         $data['password'] = Hash::make(Str::random(64));
         $data['email_verified_at'] = null;
-        $data['status'] = $this->canActivate($actor) ? $data['status'] : 'active';
+        $data['status'] = $this->canActivate($actor) ? $data['status'] : 'inactive';
 
         $createdUser = DB::transaction(function () use ($data, $roleIds, $actor) {
             $user = User::create($data);
@@ -98,7 +98,7 @@ class UserCrudController extends Controller
     public function edit(User $user): InertiaResponse
     {
         $actor = request()->user();
-        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->canManageUserWithPermission('users.edit', $user) || $actor->canManageUserWithPermission('users.manage_roles', $user), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
         $canManageRoles = $this->canManageRoles($actor);
         $employeeCodeParts = explode('-', (string) $user->employee_code, 2);
@@ -116,7 +116,7 @@ class UserCrudController extends Controller
             'canAssignAgency' => $actor->user_type === 'admin',
             'selectedRoleIds' => $canManageRoles ? $user->roles()->pluck('roles.id')->all() : [],
             'canManageRoles' => $canManageRoles,
-            'canEditUser' => $actor->user_type === 'admin' || $actor->hasPermission('users.edit'),
+            'canEditUser' => $actor->user_type === 'admin' || $actor->canManageUserWithPermission('users.edit', $user),
             'canActivate' => $this->canActivate($actor),
             'canResetPassword' => $this->canResetPassword($actor),
         ]);
@@ -148,11 +148,11 @@ class UserCrudController extends Controller
             $data['employee_code'] = $newCode;
         }
         $this->validateRoleScope($actor, $roleIds ?? [], $targetAgencyId);
-        if (! $this->canActivate($actor)) unset($data['status']);
+        if (! $this->canActivate($actor) || ! $actor->canManageUserWithPermission('users.activate', $user)) unset($data['status']);
         if ($actor->user_type !== 'admin' && ! $actor->hasPermission('users.edit')) {
             $data = [];
         }
-        if (! $this->canResetPassword($actor) || empty($data['password'])) unset($data['password']);
+        if (! $this->canResetPassword($actor) || ! $actor->canManageUserWithPermission('users.reset_password', $user) || empty($data['password'])) unset($data['password']);
         else $data['password'] = Hash::make($data['password']);
 
         DB::transaction(function () use ($user, $data, $roleIds) {
@@ -171,7 +171,7 @@ class UserCrudController extends Controller
     public function destroy(User $user)
     {
         $actor = request()->user();
-        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.delete'), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->canManageUserWithPermission('users.delete', $user), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
         abort_if($actor->id === $user->id, Response::HTTP_FORBIDDEN, 'حساب خودتان قابل حذف نیست.');
         abort_if($user->user_type === 'admin', Response::HTTP_FORBIDDEN, 'حساب مدیر ارشد قابل حذف نیست.');
@@ -192,7 +192,7 @@ class UserCrudController extends Controller
 
     private function canManageRoles(User $actor): bool
     {
-        return $actor->user_type === 'admin' || $actor->hasPermission('users.manage_roles');
+        return $actor->user_type === 'admin' || $actor->permissionScope('users.manage_roles') !== null;
     }
 
     private function roleOptions(User $actor)
@@ -242,22 +242,18 @@ class UserCrudController extends Controller
 
     private function canActivate(User $actor): bool
     {
-        return $actor->user_type === 'admin' || $actor->hasPermission('users.activate');
+        return $actor->user_type === 'admin' || $actor->permissionScope('users.activate') !== null;
     }
 
     private function canResetPassword(User $actor): bool
     {
-        return $actor->user_type === 'admin' || $actor->hasPermission('users.reset_password');
+        return $actor->user_type === 'admin' || $actor->permissionScope('users.reset_password') !== null;
     }
 
     private function assertInScope(User $actor, User $target): void
     {
         if ($actor->user_type === 'admin') return;
-        if ($actor->agency_id !== null) {
-            abort_unless($target->agency_id === $actor->agency_id, Response::HTTP_NOT_FOUND);
-            return;
-        }
-        $roleIds = $actor->roles()->pluck('roles.id');
-        abort_unless($target->id === $actor->id || $target->roles()->whereIn('roles.id', $roleIds)->exists(), Response::HTTP_NOT_FOUND);
+        $maximumScope = $actor->agency_id !== null ? 'agency' : 'company';
+        abort_unless($actor->userIsWithinScope($target, $maximumScope), Response::HTTP_NOT_FOUND);
     }
 }
