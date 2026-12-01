@@ -151,6 +151,12 @@ const pageLabel = (label: string) => {
               <ChevronLeft class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 -rotate-90 text-slate-400" />
             </div>
           </div>
+          <div v-if="canFilterScope">
+            <label for="user-scope" class="mb-1.5 block text-xs font-semibold text-slate-600">محدوده کاربران</label>
+            <select id="user-scope" v-model="scope" class="app-field w-full">
+              <option value="">همه محدوده‌ها</option><option value="company">شرکت</option><option value="agency">نمایندگی‌ها</option>
+            </select>
+          </div>
           <div>
             <label for="user-per-page" class="mb-1.5 block text-xs font-semibold text-slate-600">تعداد در صفحه</label>
             <div class="relative">
