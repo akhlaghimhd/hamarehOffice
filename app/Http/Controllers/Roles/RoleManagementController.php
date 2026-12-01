@@ -214,15 +214,42 @@ class RoleManagementController extends Controller
         if ($parent) $this->validateDeniedIdsAgainstParent($parent, $deniedIds);
         else abort_if(count($deniedIds) > 0, Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش بدون والد نمی‌تواند مجوز ارثی را مستثنا کند.');
 
-        $role->fill(['name' => $data['name'], 'slug' => $data['slug'], 'description' => $data['description'] ?? null, 'parent_id' => $parent?->id])->save();
-        if ($isAdmin || $this->canManagePermissions($actor)) {
-            $role->permissions()->sync($permissionIds);
-            $role->deniedPermissions()->sync($deniedIds);
-        }
-        $new = ['name' => $role->name, 'slug' => $role->slug, 'description' => $role->description, 'parent_id' => $role->parent_id, 'permission_ids' => $permissionIds, 'denied_permission_ids' => $deniedIds];
-        AuditLogger::record($actor, 'role.updated', 'role', $role->id, 'نقش، والد یا مجوزهای آن ویرایش شد.', $old, $new);
+        $role = DB::transaction(function () use ($role, $data, $parent, $isAdmin, $actor, $permissionIds, $deniedIds, $old) {
+            $role->fill([
+                'name' => $data['name'],
+                'slug' => $data['slug'],
+                'description' => $data['description'] ?? null,
+                'parent_id' => $parent?->id,
+            ])->save();
 
-        return redirect()->route('roles.index')->with('success', 'تغییرات نقش «'.$role->name.'» ذخیره شد.')->with('saved_role_id', $role->id);
+            if ($isAdmin || $this->canManagePermissions($actor)) {
+                $role->permissions()->sync($permissionIds);
+                $role->deniedPermissions()->sync($deniedIds);
+            }
+
+            $role->refresh();
+            $new = [
+                'name' => $role->name,
+                'slug' => $role->slug,
+                'description' => $role->description,
+                'parent_id' => $role->parent_id,
+                'permission_ids' => $permissionIds,
+                'denied_permission_ids' => $deniedIds,
+            ];
+            AuditLogger::record($actor, 'role.updated', 'role', $role->id, 'نقش، والد یا مجوزهای آن ویرایش شد.', $old, $new);
+
+            return $role;
+        });
+
+        abort_unless(
+            Role::query()->whereKey($role->id)->where('name', $data['name'])->where('slug', $data['slug'])->exists(),
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            'تغییرات نقش در پایگاه داده تأیید نشد.'
+        );
+
+        return redirect()->route('roles.index')
+            ->with('success', 'تغییرات نقش «'.$role->name.'» ذخیره و تأیید شد.')
+            ->with('saved_role_id', $role->id);
     }
 
     public function destroy(Request $request, Role $role)
