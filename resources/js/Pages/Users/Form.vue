@@ -25,11 +25,6 @@ const avatarOptions = [
   { id: 'moon', label: 'ماه', emoji: '🌙' }, { id: 'rainbow', label: 'رنگین‌کمان', emoji: '🌈' },
   { id: 'heart', label: 'قلب', emoji: '💖' }, { id: 'mushroom', label: 'قارچ', emoji: '🍄' },
 ]
-const chooseAvatarPreset = (id: string) => { form.avatar_preset = id; form.avatar = null }
-const chooseAvatarFile = (event: Event) => {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (file) { form.avatar = file; form.avatar_preset = '' }
-}
 const currentEmployeeCode = props.user?.employee_code ?? ''
 const codeParts = currentEmployeeCode.includes('-') ? currentEmployeeCode.split('-', 2) : ['HY', '']
 const avatarPreview = ref<string | null>(null)
@@ -48,6 +43,11 @@ const form = useForm({
   password: '',
   password_confirmation: '',
 })
+const chooseAvatarPreset = (id: string) => { form.avatar_preset = id; form.avatar = null }
+const chooseAvatarFile = (event: Event) => {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (file) { form.avatar = file; form.avatar_preset = '' }
+}
 watch(() => form.avatar, (file) => {
   if (avatarPreview.value) URL.revokeObjectURL(avatarPreview.value)
   avatarPreview.value = file ? URL.createObjectURL(file) : null
