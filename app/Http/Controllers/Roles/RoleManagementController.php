@@ -59,13 +59,14 @@ class RoleManagementController extends Controller
             'savedRoleId' => fn () => session('saved_role_id'),
             'permissions' => $permissionQuery->get(['id', 'name', 'slug', 'module', 'description', 'admin_description']),
             'restrictedPermissionIds' => Permission::query()->whereIn('slug', $this->restrictedAgencyPermissionSlugs())->pluck('id')->all(),
-            'agencies' => $isAdmin ? Agency::query()->orderBy('name')->get(['id', 'name', 'code']) : ($actor->agency_id ? Agency::query()->whereKey($actor->agency_id)->get(['id', 'name', 'code']) : []),
+            'agencies' => $isAdmin ? Agency::query()->orderBy('name')->get(['id', 'name', 'code']) : ($actor->agency_id ? Agency::query()->whereKey($actor->agency_id)->get(['id', 'name', 'code']) : Agency::query()->where('company_id', $actor->companyId())->orderBy('name')->get(['id', 'name', 'code'])),
             'canCreate' => $isAdmin || $actor->hasPermission('roles.create'),
             'canEdit' => $isAdmin || $actor->hasPermission('roles.edit'),
             'canDelete' => $isAdmin || $actor->hasPermission('roles.delete'),
             'canManagePermissions' => $isAdmin || $actor->hasPermission('permissions.manage'),
             'canEditSystemRoles' => $isAdmin,
             'isSystemAdmin' => $isAdmin,
+            'canChooseAgencyScope' => $isAdmin || ($actor->agency_id === null && $actor->permissionScope('roles.create') === 'company'),
             'actorAgencyId' => $actor->agency_id,
         ]);
     }
@@ -74,7 +75,8 @@ class RoleManagementController extends Controller
     {
         $actor = $request->user();
         $isAdmin = $actor->user_type === 'admin';
-        abort_unless($isAdmin || $actor->hasPermission('roles.create'), Response::HTTP_FORBIDDEN);
+        $canManageCompany = $actor->agency_id === null && $actor->permissionScope('roles.create') === 'company';
+        abort_unless($isAdmin || $actor->permissionScope('roles.create') !== null, Response::HTTP_FORBIDDEN);
 
         return Inertia::render('Roles/Form', $this->formPageProps($request, null));
     }
@@ -174,7 +176,7 @@ class RoleManagementController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'slug' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9][a-z0-9._-]*$/'],
             'description' => ['nullable', 'string', 'max:500'],
-            'scope' => ['sometimes', Rule::in($isAdmin ? ['company', 'agency'] : [$actor->agency_id ? 'agency' : 'company'])],
+            'scope' => ['sometimes', Rule::in(($isAdmin || $canManageCompany) ? ['company', 'agency'] : [$actor->agency_id ? 'agency' : 'company'])],
             'agency_id' => ['nullable', 'uuid', Rule::exists('agencies', 'id')->where('status', 'active')],
             'parent_id' => ['nullable', 'uuid', 'exists:roles,id'],
             'clone_from_id' => ['nullable', 'uuid', 'exists:roles,id'],
@@ -190,9 +192,10 @@ class RoleManagementController extends Controller
             'slug.regex' => 'شناسه نقش فقط می‌تواند شامل حروف انگلیسی کوچک، عدد، نقطه، خط تیره و زیرخط باشد.',
         ]);
 
-        $scope = $isAdmin ? ($data['scope'] ?? 'company') : ($actor->agency_id ? 'agency' : 'company');
-        $agencyId = $scope === 'agency' ? ($isAdmin ? ($data['agency_id'] ?? null) : $actor->agency_id) : null;
+        $scope = ($isAdmin || $canManageCompany) ? ($data['scope'] ?? 'company') : ($actor->agency_id ? 'agency' : 'company');
+        $agencyId = $scope === 'agency' ? (($isAdmin || $canManageCompany) ? ($data['agency_id'] ?? null) : $actor->agency_id) : null;
         abort_if($scope === 'agency' && ! $agencyId, Response::HTTP_UNPROCESSABLE_ENTITY, 'برای نقش نمایندگی باید نمایندگی مشخص شود.');
+        if ($canManageCompany && $scope === 'agency') abort_unless(Agency::query()->whereKey($agencyId)->where('company_id', $actor->companyId())->exists(), Response::HTTP_UNPROCESSABLE_ENTITY, 'نمایندگی انتخاب‌شده متعلق به شرکت شما نیست.');
         abort_if($scope !== 'agency' && ! empty($data['agency_id']), Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش مرکزی یا الگو نباید به یک نمایندگی متصل باشد.');
         $scopeKey = Role::scopeKey($scope, $agencyId);
 
