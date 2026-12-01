@@ -3,7 +3,7 @@ import { computed, ref, type Component } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import {
   LayoutDashboard, Users, ShieldCheck, ListTodo, Building2, BarChart3,
-  Menu, X, LogOut, Bell, ChevronLeft, CheckCircle2, ClipboardList, Clock3, KeyRound,
+  Menu, X, LogOut, Bell, ChevronLeft, CheckCircle2, ClipboardList, Clock3, KeyRound, UserRound,
 } from 'lucide-vue-next'
 import logoMark from '../../images/branding/logo-mark.png'
 
@@ -16,6 +16,7 @@ const displayName = computed(() => [authUser?.name, authUser?.last_name].filter(
 const userInitial = computed(() => displayName.value.trim().charAt(0) || 'هـ')
 const navigation = computed(() => { const items: { label: string; href: string; icon: Component }[] = [
   { label: 'داشبورد', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'پروفایل من', href: '/profile', icon: UserRound },
   { label: 'کاربران', href: '/users', icon: Users },
   { label: 'تسک‌ها', href: '/tasks', icon: ListTodo },
   { label: 'گزارش‌ها', href: '/reports', icon: BarChart3 },
