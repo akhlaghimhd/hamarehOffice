@@ -10,7 +10,6 @@ use App\Models\Agency;
 use App\Models\Permission;
 use App\Models\User;
 use App\Support\AuditLogger;
-use App\Notifications\WelcomeUserNotification;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -75,8 +74,8 @@ class UserCrudController extends Controller
         $data['manager_id'] = null; // reporting/authority comes from role assignments, not a manually selected person
         $data['user_type'] = 'employee'; // retained for compatibility; actual authorization is role-based
         $data['employee_code'] = $employeeCode;
-        $temporaryPassword = Str::random(14);
-        $data['password'] = Hash::make($temporaryPassword);
+        // Until activation, keep an unguessable password that is never emailed.
+        $data['password'] = Hash::make(Str::random(64));
         $data['email_verified_at'] = null;
         $data['status'] = $this->canActivate($actor) ? $data['status'] : 'active';
 
@@ -93,17 +92,11 @@ class UserCrudController extends Controller
             $mailFailed = true;
             Log::warning('User activation email could not be sent.', ['user_id' => $createdUser->id, 'exception' => $exception->getMessage()]);
         }
-        try {
-            $createdUser->notify(new WelcomeUserNotification($createdUser->email, $temporaryPassword));
-        } catch (\Throwable $exception) {
-            $mailFailed = true;
-            Log::warning('User welcome email could not be sent.', ['user_id' => $createdUser->id, 'exception' => $exception->getMessage()]);
-        }
         AuditLogger::record($actor, 'user.created', 'user', $createdUser->id, 'کاربر جدید ایجاد شد.', null, ['name' => $createdUser->name, 'last_name' => $createdUser->last_name, 'email' => $createdUser->email, 'employee_code' => $createdUser->employee_code, 'agency_id' => $createdUser->agency_id, 'role_ids' => $roleIds]);
 
         $mailNotice = $mailFailed
             ? 'ارسال یکی از ایمیل‌ها ناموفق بود؛ تنظیمات SMTP و گزارش Laravel را بررسی کنید.'
-            : (app()->environment('local') ? 'ایمیل‌ها در صندوق آزمایشی Mailpit قابل مشاهده‌اند.' : 'ایمیل فعال‌سازی و پیام خوش‌آمدگویی ارسال شدند.');
+            : (app()->environment('local') ? 'لینک فعال‌سازی در صندوق آزمایشی Mailpit قابل مشاهده است.' : 'ایمیل فعال‌سازی و تعیین رمز ارسال شد.');
         return redirect()->route('users.index')
             ->with('success', 'کاربر ایجاد شد؛ وضعیت ارسال ایمیل در پیام زیر آمده است.')
             ->with('mail_notice', $mailNotice);
