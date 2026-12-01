@@ -10,7 +10,7 @@ class WelcomeUserNotification extends Notification
 {
     use Queueable;
 
-    public function __construct(private readonly string $loginEmail)
+    public function __construct(private readonly string $loginEmail, private readonly string $temporaryPassword)
     {
     }
 
@@ -26,7 +26,8 @@ class WelcomeUserNotification extends Notification
             ->greeting('سلام '.($notifiable->name ?? 'همکار عزیز').'،')
             ->line('حساب کاربری شما در سامانه هماره‌یار ایجاد شده است.')
             ->line('برای فعال‌سازی حساب، ایمیل فعال‌سازی را تأیید کنید.')
-            ->line('پس از ورود نخست، لازم است رمز عبور شخصی خود را تعیین کنید.')
+            ->line('رمز عبور موقت شما: '.$this->temporaryPassword)
+            ->line('پس از ورود نخست، سامانه شما را ملزم می‌کند رمز شخصی خود را تعیین کنید. این رمز موقت را پس از ورود تغییر دهید.')
             ->action('ورود به هماره‌یار', route('login'))
             ->line('نام کاربری شما: '.$this->loginEmail)
             ->salutation('با احترام، تیم هماره‌یار');
