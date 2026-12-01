@@ -64,7 +64,7 @@ class UserIndexController extends Controller
                 'direction' => $direction,
             ],
             'canCreate' => $isSystemAdmin || $actor->permissionScope('users.create') !== null,
-            'canEdit' => $isSystemAdmin || $actor->permissionScopeForAny(['users.edit', 'users.manage_roles', 'users.manage_permissions']) !== null,
+            'canEdit' => $isSystemAdmin || $actor->permissionScopeForAny(['users.edit', 'users.manage_roles']) !== null,
             'canDelete' => $isSystemAdmin || $actor->permissionScope('users.delete') !== null,
             'canManageRoles' => $isSystemAdmin || $actor->permissionScope('users.manage_roles') !== null,
             'canFilterScope' => $isSystemAdmin,
