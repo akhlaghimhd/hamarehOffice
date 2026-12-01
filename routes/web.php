@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -49,11 +50,59 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::get('/email/verify/{id}/{hash}', function (Request $request, string $id, string $hash) {
-    $user = User::query()->findOrFail($id);
-    abort_unless(hash_equals(sha1($user->getEmailForVerification()), $hash), 403, 'لینک فعال‌سازی معتبر نیست.');
-    if (! $user->hasVerifiedEmail()) $user->markEmailAsVerified();
-    return redirect()->route('login')->with('status', 'ایمیل حساب شما تأیید شد. اکنون با ایمیل و رمز موقت وارد شوید و رمز شخصی خود را تنظیم کنید.');
-})->middleware('signed')->name('verification.verify');
+    $user = User::query()->find($id);
+    $hashMatches = $user && hash_equals(sha1($user->getEmailForVerification()), $hash);
+    $linkValid = $hashMatches && $request->hasValidSignature();
+
+    if ($linkValid && $user->hasVerifiedEmail() && ! $user->must_change_password) {
+        return redirect()->route('login')->with('status', 'حساب شما قبلاً فعال شده است؛ وارد سامانه شوید.');
+    }
+
+    return Inertia::render('Auth/ActivateAccount', [
+        'email' => $linkValid ? $user->email : null,
+        'activationUrl' => $linkValid ? $request->fullUrl() : null,
+        'linkValid' => (bool) $linkValid,
+        'message' => $linkValid ? null : 'لینک فعال‌سازی نامعتبر یا منقضی شده است. ایمیل خود را وارد کنید تا لینک تازه‌ای ارسال شود.',
+    ]);
+})->middleware('throttle:10,1')->name('verification.verify');
+
+Route::post('/email/verify/{id}/{hash}', function (Request $request, string $id, string $hash) {
+    $user = User::query()->find($id);
+    $hashMatches = $user && hash_equals(sha1($user->getEmailForVerification()), $hash);
+
+    if (! $hashMatches || ! $request->hasValidSignature()) {
+        return Inertia::render('Auth/ActivateAccount', [
+            'email' => null,
+            'activationUrl' => null,
+            'linkValid' => false,
+            'message' => 'لینک فعال‌سازی نامعتبر یا منقضی شده است. ایمیل خود را وارد کنید تا لینک تازه‌ای ارسال شود.',
+        ]);
+    }
+
+    $data = $request->validate([
+        'password' => ['required', 'confirmed', PasswordRule::defaults()],
+    ]);
+
+    $activatedUser = DB::transaction(function () use ($id, $data) {
+        $user = User::query()->lockForUpdate()->findOrFail($id);
+        $user->forceFill([
+            'password' => Hash::make($data['password']),
+            'email_verified_at' => $user->email_verified_at ?? now(),
+            'must_change_password' => false,
+        ])->save();
+
+        return $user;
+    });
+
+    if ($activatedUser->status !== 'active') {
+        return redirect()->route('login')->with('status', 'حساب شما فعال‌سازی ایمیل و رمز را انجام داد؛ برای ورود، منتظر تأیید مدیر بمانید.');
+    }
+
+    Auth::login($activatedUser);
+    $request->session()->regenerate();
+
+    return redirect()->route('dashboard')->with('success', 'حساب شما فعال شد. خوش آمدید!');
+})->middleware('throttle:5,1')->name('verification.complete');
 
 Route::middleware(['auth', 'account.setup'])->group(function () {
     Route::get('/email/verify', fn (Request $request) => Inertia::render('Auth/VerifyEmail', ['status' => $request->session()->get('status')]))->name('verification.notice');
