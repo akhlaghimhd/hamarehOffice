@@ -19,6 +19,13 @@ const props = defineProps<{
 }>()
 const search = ref('')
 const category = ref<'all' | 'company' | 'agency' | 'template'>('all')
+const categoryTabs = [
+  { key: 'all', label: 'همه نقش‌ها', icon: ShieldCheck },
+  { key: 'company', label: 'شرکت', icon: Building2 },
+  { key: 'agency', label: 'نمایندگی‌ها', icon: Network },
+  { key: 'template', label: 'قالب نمایندگی', icon: Copy },
+] as const
+const selectCategory = (value: typeof category.value) => { category.value = value }
 const categoryRoles = computed(() => props.roles.filter(role => {
   if (category.value === 'company') return role.scope === 'company'
   if (category.value === 'agency') return role.scope === 'agency'
@@ -32,7 +39,7 @@ const filteredRoles = computed(() => {
   ].some(value => value.toLocaleLowerCase().includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name, 'fa'))
 })
-const categoryCount = (kind: string) => kind === 'all' ? props.roles.length : props.roles.filter(role => role.scope === kind).length
+const categoryCount = (kind: string) => kind === 'all' ? props.roles.length : props.roles.filter(role => role.scope === (kind === 'template' ? 'agency_template' : kind)).length
 const scopeLabel = (role: Role) => {
   if (role.scope === 'company') return 'شرکت'
   if (role.scope === 'agency_template') return 'قالب نمایندگی'
@@ -95,15 +102,10 @@ const removeRole = (role: Role) => {
           </div>
 
           <div class="flex flex-wrap gap-2" role="tablist" aria-label="دسته‌بندی نقش‌ها">
-            <button v-for="tab in [
-              { key: 'all', label: 'همه نقش‌ها', icon: ShieldCheck },
-              { key: 'company', label: 'شرکت', icon: Building2 },
-              { key: 'agency', label: 'نمایندگی‌ها', icon: Network },
-              { key: 'template', label: 'قالب نمایندگی', icon: Copy },
-            ]" :key="tab.key" type="button" role="tab" :aria-selected="category === tab.key"
+            <button v-for="tab in categoryTabs" :key="tab.key" type="button" role="tab" :aria-selected="category === tab.key"
               class="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
               :class="category === tab.key ? 'border-violet-200 bg-violet-50 text-violet-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'"
-              @click="category = tab.key as typeof category">
+              @click="selectCategory(tab.key)">
               <component :is="tab.icon" class="size-3.5" /> {{ tab.label }}
               <span class="rounded-md px-1.5 py-0.5 text-[10px]" :class="category === tab.key ? 'bg-white/80' : 'bg-slate-100'">{{ categoryCount(tab.key).toLocaleString('fa-IR') }}</span>
             </button>
