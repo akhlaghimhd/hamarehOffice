@@ -2,7 +2,7 @@
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import { computed, nextTick, ref, watch } from 'vue'
-import { ShieldCheck, Plus, Pencil, Trash2, Save, X, UsersRound, KeyRound, Copy, GitBranch, Building2, LockKeyhole, Search, ChevronDown, ChevronLeft, Check, CircleDot, FolderTree, SlidersHorizontal, RotateCcw } from 'lucide-vue-next'
+import { ShieldCheck, Plus, Pencil, Trash2, Save, X, UsersRound, KeyRound, Copy, GitBranch, Building2, LockKeyhole, Search, ChevronDown, ChevronLeft, Check, CircleDot, FolderTree } from 'lucide-vue-next'
 
 type Permission = { id: string; name: string; slug: string; module: string; description: string | null; admin_description?: string | null }
 type Agency = { id: string; name: string; code: string }
@@ -16,8 +16,8 @@ const selectedRoleId = ref<string | null>(null)
 const roleSearch = ref('')
 const permissionSearch = ref('')
 const scopeFilter = ref('all')
-const expandedRoles = ref<Set<string>>(new Set())
-const expandedModules = ref<Set<string>>(new Set())
+const expandedRoles = ref<Set<string>>(new Set(props.roles.map(role => role.id)))
+const expandedModules = ref<Set<string>>(new Set(props.permissions.map(permission => permission.module)))
 const editingId = ref<string | null>(null)
 const showEditor = ref(false)
 const initialScope = props.actorAgencyId ? 'agency' : 'company'
@@ -121,7 +121,6 @@ const filteredRoles = computed(() => props.roles.filter(role => {
   const matchesScope = scopeFilter.value === 'all' || role.scope === scopeFilter.value
   return matchesSearch && matchesScope
 }))
-const roleById = computed(() => new Map(props.roles.map(role => [role.id, role])))
 const treeRows = computed<TreeRow[]>(() => {
   const visibleIds = new Set(filteredRoles.value.map(role => role.id))
   const children = new Map<string, Role[]>()
@@ -160,6 +159,11 @@ const groupedPermissions = computed(() => {
   }
   return Object.entries(groups).sort(([a], [b]) => (moduleNames[a] ?? a).localeCompare(moduleNames[b] ?? b, 'fa'))
 })
+const toggleModuleExpanded = (module: string) => {
+  const next = new Set(expandedModules.value)
+  next.has(module) ? next.delete(module) : next.add(module)
+  expandedModules.value = next
+}
 const modulePermissionIds = (permissions: Permission[]) => permissions.map(permission => permission.id)
 const moduleState = (permissions: Permission[]) => {
   const ids = modulePermissionIds(permissions)
@@ -172,7 +176,6 @@ const permissionSummary = computed(() => {
   const active = effectivePermissionIds.value.length
   return { active, all, direct: roleForm.permission_ids.length, denied: roleForm.denied_permission_ids.length }
 })
-const canEditSelected = computed(() => !!selectedRoleId.value && !!props.roles.find(role => role.id === selectedRoleId.value))
 const selectedRole = computed(() => props.roles.find(role => role.id === selectedRoleId.value) ?? null)
 const closeEditor = () => { showEditor.value = false; editingId.value = null }
 </script>
