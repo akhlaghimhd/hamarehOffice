@@ -13,6 +13,8 @@ use App\Notifications\AccountActivationNotification;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class User extends Authenticatable implements MustVerifyEmailContract
 {
@@ -63,7 +65,17 @@ class User extends Authenticatable implements MustVerifyEmailContract
         return $this->hasMany(self::class, 'manager_id');
     }
 
-    public function memberships(): HasMany\n    {\n        return $this->hasMany(Membership::class);\n    }\n\n    public function activeMembership(): \Illuminate\\Database\\Eloquent\\Relations\\HasOne\n    {\n        return $this->hasOne(Membership::class)->where('status', 'active')->where('is_primary', true);\n    }\n\n    public function roles(): BelongsToMany
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(Membership::class);
+    }
+
+    public function activeMembership(): HasOne
+    {
+        return $this->hasOne(Membership::class)->where('status', 'active')->where('is_primary', true);
+    }
+
+    public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class)->withTimestamps();
     }
