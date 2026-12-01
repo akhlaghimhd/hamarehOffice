@@ -8,80 +8,120 @@ use Illuminate\Database\Seeder;
 
 class RoleSeeder extends Seeder
 {
+    /**
+     * Seed baseline company roles and reusable agency role templates.
+     * Re-running synchronizes system role metadata and direct permissions.
+     */
     public function run(): void
     {
         $permissionIds = Permission::query()->pluck('id', 'slug');
 
-        $companyEmployee = $this->seedRole('company', 'company', 'company.employee', 'کارمند شرکت', 'نقش پایه کارکنان شرکت', null, [
-            'dashboard.view', 'profile.edit', 'profile.change_password', 'notifications.view', 'tasks.view',
-        ], $permissionIds);
+        $definitions = [
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.employee', 'name' => 'کارمند شرکت', 'description' => 'دسترسی پایه برای کارمند شرکت', 'parent' => null, 'permissions' => [
+                'dashboard.view', 'profile.edit', 'profile.change_password', 'notifications.view', 'tasks.view',
+            ]],
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.unit_manager', 'name' => 'سرپرست واحد', 'description' => 'پیگیری کارهای تیم و مدیریت محدود کاربران واحد', 'parent' => 'company.employee', 'permissions' => [
+                'users.view', 'users.edit', 'users.create', 'users.manage_roles', 'units.view', 'units.manage',
+                'tasks.view_team', 'tasks.assign', 'tasks.create', 'tasks.edit', 'tasks.change_status',
+            ]],
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.sales_staff', 'name' => 'کارشناس فروش', 'description' => 'ثبت و پیگیری مشتری، پیش‌فاکتور و سفارش', 'parent' => 'company.employee', 'permissions' => [
+                'customers.view', 'customers.create', 'customers.edit', 'quotations.view', 'quotations.create',
+                'quotations.edit', 'quotations.convert', 'orders.view', 'orders.create', 'orders.edit',
+                'opportunities.view', 'activities.view', 'activities.create',
+            ]],
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.sales_manager', 'name' => 'مدیر فروش', 'description' => 'مدیریت تیم فروش و فرایند فروش شرکت', 'parent' => 'company.sales_staff', 'permissions' => [
+                'opportunities.create', 'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage',
+                'opportunities.convert', 'orders.cancel', 'invoices.view', 'marketing.reports',
+            ]],
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.marketing_staff', 'name' => 'کارشناس بازاریابی', 'description' => 'ثبت و پیگیری فرصت‌ها و فعالیت‌های بازاریابی', 'parent' => 'company.employee', 'permissions' => [
+                'opportunities.view', 'opportunities.create', 'opportunities.edit', 'activities.view', 'activities.create',
+            ]],
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.marketing_manager', 'name' => 'مدیر بازاریابی', 'description' => 'مدیریت فرصت‌ها، فعالیت‌ها و گزارش‌های بازاریابی', 'parent' => 'company.marketing_staff', 'permissions' => [
+                'opportunities.assign', 'opportunities.change_stage', 'opportunities.convert', 'marketing.reports',
+            ]],
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.accountant', 'name' => 'حسابدار', 'description' => 'ثبت دریافت و پرداخت و مشاهده اسناد مالی مجاز', 'parent' => 'company.employee', 'permissions' => [
+                'finance.accounts.view', 'finance.receipts.view', 'finance.receipts.create', 'finance.payments.view',
+                'finance.payments.create', 'finance.reports.view', 'invoices.view', 'invoices.create',
+                'invoices.create_official', 'invoices.create_unofficial', 'orders.view',
+            ]],
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.finance_manager', 'name' => 'مدیر مالی', 'description' => 'مدیریت حساب‌ها و نظارت بر عملیات مالی', 'parent' => 'company.accountant', 'permissions' => [
+                'finance.accounts.manage', 'invoices.view',
+            ]],
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.production_manager', 'name' => 'مدیر تولید', 'description' => 'مدیریت برنامه و وضعیت دستورات تولید', 'parent' => 'company.employee', 'permissions' => [
+                'products.view', 'products.create', 'products.edit', 'products.manage_configuration',
+                'production.view', 'production.create', 'production.edit', 'production.change_status', 'production.complete',
+                'tasks.view_team', 'tasks.create', 'tasks.edit', 'tasks.assign',
+            ]],
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.warehouse_manager', 'name' => 'مدیر انبار', 'description' => 'مدیریت انبار و گردش موجودی', 'parent' => 'company.employee', 'permissions' => [
+                'inventory.view', 'inventory.adjust', 'inventory.transfer', 'inventory.charge', 'inventory.discharge',
+                'warehouses.manage', 'products.view', 'orders.view',
+            ]],
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.procurement_officer', 'name' => 'کارشناس خرید', 'description' => 'ثبت درخواست خرید و رسید کالا', 'parent' => 'company.employee', 'permissions' => [
+                'procurement.request', 'procurement.receive', 'products.view', 'inventory.view',
+            ]],
+            ['scope' => 'company', 'key' => 'company', 'slug' => 'company.quality_inspector', 'name' => 'کارشناس کنترل کیفیت', 'description' => 'ثبت نتایج کنترل کیفیت و مدیریت قرنطینه', 'parent' => 'company.employee', 'permissions' => [
+                'quality.inspect', 'quality.manage_quarantine', 'production.view', 'products.view',
+            ]],
+            ['scope' => 'agency_template', 'key' => 'agency-template', 'slug' => 'agency.employee', 'name' => 'کارمند نمایندگی', 'description' => 'دسترسی پایه کارکنان نمایندگی؛ برای هر نمایندگی از این الگو کپی شود', 'parent' => null, 'permissions' => [
+                'dashboard.view', 'profile.edit', 'profile.change_password', 'notifications.view', 'tasks.view',
+                'customers.view', 'opportunities.view', 'activities.view',
+            ]],
+            ['scope' => 'agency_template', 'key' => 'agency-template', 'slug' => 'agency.manager', 'name' => 'مدیر نمایندگی', 'description' => 'مدیریت کاربران و عملیات همان نمایندگی، بدون دسترسی به سایر نمایندگی‌ها', 'parent' => 'agency.employee', 'permissions' => [
+                'agencies.manage_own_users', 'customers.create', 'customers.edit', 'opportunities.create',
+                'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage', 'activities.create',
+                'quotations.view', 'quotations.create', 'quotations.edit', 'quotations.convert',
+                'orders.view', 'orders.create', 'orders.edit', 'marketing.reports',
+            ]],
+            ['scope' => 'agency_template', 'key' => 'agency-template', 'slug' => 'agency.sales_manager', 'name' => 'مدیر فروش نمایندگی', 'description' => 'مدیریت فروش در محدوده همان نمایندگی', 'parent' => 'agency.employee', 'permissions' => [
+                'customers.create', 'customers.edit', 'quotations.view', 'quotations.create', 'quotations.edit',
+                'quotations.convert', 'orders.view', 'orders.create', 'orders.edit', 'opportunities.create',
+                'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage', 'activities.create',
+            ]],
+            ['scope' => 'agency_template', 'key' => 'agency-template', 'slug' => 'agency.marketing_manager', 'name' => 'مدیر بازاریابی نمایندگی', 'description' => 'مدیریت بازاریابی و فرصت‌های همان نمایندگی', 'parent' => 'agency.employee', 'permissions' => [
+                'marketing.reports', 'opportunities.create', 'opportunities.edit', 'opportunities.assign',
+                'opportunities.change_stage', 'opportunities.convert', 'activities.create',
+            ]],
+        ];
 
-        $unitManager = $this->seedRole('company', 'company', 'company.unit_manager', 'مدیر واحد', 'مدیریت کاربران و فعالیت‌های واحد در محدوده مجاز', $companyEmployee, [
-            'users.view', 'users.create', 'users.edit', 'users.manage_roles', 'roles.view', 'roles.create', 'roles.edit',
-            'permissions.manage', 'units.view', 'tasks.view_team', 'tasks.assign',
-        ], $permissionIds);
-
-        $this->seedRole('company', 'company', 'company.sales_manager', 'مدیر فروش', 'مدیریت فرایند فروش، مشتریان و سفارشات شرکت', $unitManager, [
-            'customers.view', 'customers.create', 'customers.edit', 'quotations.view', 'quotations.create', 'quotations.edit',
-            'quotations.convert', 'orders.view', 'orders.create', 'orders.edit', 'opportunities.view', 'opportunities.create',
-            'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage', 'activities.view', 'activities.create',
-        ], $permissionIds);
-
-        $this->seedRole('company', 'company', 'company.marketing_manager', 'مدیر بازاریابی', 'مدیریت فعالیت‌ها و فرصت‌های بازاریابی شرکت', $unitManager, [
-            'marketing.reports', 'opportunities.view', 'opportunities.create', 'opportunities.edit', 'opportunities.assign',
-            'opportunities.change_stage', 'activities.view', 'activities.create',
-        ], $permissionIds);
-
-        $this->seedRole('company', 'company', 'company.accountant', 'حسابدار', 'مشاهده و انجام عملیات مالی مجاز', $companyEmployee, [
-            'finance.accounts.view', 'finance.receipts.view', 'finance.receipts.create', 'finance.payments.view', 'finance.payments.create', 'finance.reports.view', 'invoices.view', 'invoices.create', 'invoices.create_official',
-            'invoices.create_unofficial', 'orders.view',
-        ], $permissionIds);
-
-        $this->seedRole('company', 'company', 'company.production_manager', 'مدیر تولید', 'مدیریت عملیات تولید در محدوده مجاز', $companyEmployee, [
-            'products.view', 'products.create', 'products.edit', 'products.manage_configuration', 'tasks.view_team',
-            'tasks.create', 'tasks.edit', 'tasks.assign', 'tasks.manage_workflow',
-        ], $permissionIds);
-
-        $this->seedRole('company', 'company', 'company.warehouse_manager', 'مدیر انبار', 'مدیریت انبار و گردش موجودی', $companyEmployee, [
-            'inventory.view', 'inventory.adjust', 'inventory.transfer', 'inventory.charge', 'inventory.discharge',
-            'warehouses.manage', 'products.view', 'orders.view',
-        ], $permissionIds);
-
-        $agencyEmployee = $this->seedRole('agency_template', 'agency-template', 'agency.employee', 'کارمند نمایندگی', 'نقش پایه کارکنان نمایندگی؛ پس از ایجاد نمایندگی از این الگو کپی شود', null, [
-            'dashboard.view', 'profile.edit', 'profile.change_password', 'notifications.view', 'tasks.view',
-            'customers.view', 'opportunities.view', 'activities.view',
-        ], $permissionIds);
-
-        $this->seedRole('agency_template', 'agency-template', 'agency.manager', 'مدیر نمایندگی', 'مدیریت کاربران، مشتریان و عملیات همان نمایندگی؛ بدون دسترسی به شرکت یا نمایندگی‌های دیگر', $agencyEmployee, [
-            'users.view', 'users.create', 'users.edit', 'users.manage_roles', 'roles.view', 'roles.create', 'roles.edit',
-            'permissions.manage', 'customers.create', 'customers.edit', 'opportunities.create', 'opportunities.edit',
-            'opportunities.assign', 'opportunities.change_stage', 'activities.create', 'quotations.view', 'quotations.create',
-            'orders.view', 'orders.create', 'marketing.reports',
-        ], $permissionIds);
-
-        $this->seedRole('agency_template', 'agency-template', 'agency.sales_manager', 'مدیر فروش نمایندگی', 'مدیریت فروش در محدوده همان نمایندگی', $agencyEmployee, [
-            'customers.create', 'customers.edit', 'quotations.view', 'quotations.create', 'quotations.edit',
-            'quotations.convert', 'orders.view', 'orders.create', 'opportunities.create', 'opportunities.edit',
-            'opportunities.assign', 'opportunities.change_stage', 'activities.create',
-        ], $permissionIds);
-
-        $this->seedRole('agency_template', 'agency-template', 'agency.marketing_manager', 'مدیر بازاریابی نمایندگی', 'مدیریت بازاریابی و فرصت‌های همان نمایندگی', $agencyEmployee, [
-            'marketing.reports', 'opportunities.create', 'opportunities.edit', 'opportunities.assign',
-            'opportunities.change_stage', 'activities.create',
-        ], $permissionIds);
+        $roles = [];
+        foreach ($definitions as $definition) {
+            $roles[$definition['slug']] = $this->syncSystemRole($definition, $roles, $permissionIds);
+        }
     }
 
-    private function seedRole(string $scope, string $scopeKey, string $slug, string $name, string $description, ?Role $parent, array $slugs, $permissionIds): Role
+    private function syncSystemRole(array $definition, array $roles, $permissionIds): Role
     {
-        $role = Role::firstOrCreate(
-            ['scope_key' => $scopeKey, 'slug' => $slug],
-            ['scope' => $scope, 'agency_id' => null, 'name' => $name, 'description' => $description, 'parent_id' => $parent?->id, 'is_system' => true],
-        );
+        $parent = $definition['parent'] ? ($roles[$definition['parent']] ?? null) : null;
 
-        if ($role->wasRecentlyCreated) {
-            $ids = collect($slugs)->map(fn ($permission) => $permissionIds[$permission] ?? null)->filter()->values()->all();
-            $role->permissions()->sync($ids);
+        $role = Role::withTrashed()->firstOrNew([
+            'scope_key' => $definition['key'],
+            'slug' => $definition['slug'],
+        ]);
+
+        if ($role->trashed()) {
+            $role->restore();
         }
+
+        $role->fill([
+            'scope' => $definition['scope'],
+            'scope_key' => $definition['key'],
+            'agency_id' => null,
+            'name' => $definition['name'],
+            'description' => $definition['description'],
+            'parent_id' => $parent?->id,
+            'is_system' => true,
+        ])->save();
+
+        $ids = collect($definition['permissions'])
+            ->map(fn (string $slug) => $permissionIds[$slug] ?? null)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        // Reconcile system role permissions on every run; custom roles are untouched.
+        $role->permissions()->sync($ids);
+        $role->deniedPermissions()->sync([]);
 
         return $role;
     }
