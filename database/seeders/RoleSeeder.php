@@ -6,6 +6,7 @@ use App\Models\Agency;
 use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class RoleSeeder extends Seeder
 {
@@ -141,9 +142,15 @@ class RoleSeeder extends Seeder
             'is_system' => true,
         ])->save();
 
+        $missingSlugs = collect($definition['permissions'])
+            ->reject(fn (string $slug) => isset($permissionIds[$slug]))
+            ->unique()->values()->all();
+        if ($missingSlugs) {
+            throw new RuntimeException('RoleSeeder references missing permission slugs: '.implode(', ', $missingSlugs));
+        }
+
         $ids = collect($definition['permissions'])
-            ->map(fn (string $slug) => $permissionIds[$slug] ?? null)
-            ->filter()
+            ->map(fn (string $slug) => $permissionIds[$slug])
             ->unique()
             ->values()
             ->all();
