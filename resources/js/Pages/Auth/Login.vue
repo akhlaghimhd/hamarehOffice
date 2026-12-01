@@ -5,6 +5,11 @@ import logo from '../../../images/branding/logo-horizontal.png'
 const page = usePage()
 const flashStatus = computed(() => (page.props.flash as { status?: string } | undefined)?.status)
 const form = useForm({ email: '', password: '', remember: false })
+const resendForm = useForm({ email: '' })
+const resendActivation = () => {
+  resendForm.email = form.email
+  resendForm.post('/email/verification-notification')
+}
 const showPassword = ref(false)
 const submit = () => form.post('/login')
 </script>
@@ -53,6 +58,14 @@ const submit = () => form.post('/login')
             <label class="flex cursor-pointer items-center gap-2.5 text-sm text-slate-600"><input v-model="form.remember" type="checkbox" class="size-4 rounded border-slate-300 accent-purple-700" />مرا به خاطر بسپار</label>
             <button type="submit" :disabled="form.processing" class="flex h-12 w-full items-center justify-center rounded-xl bg-gradient-to-l from-[#64118f] to-[#8b20c2] px-4 text-sm font-bold text-white shadow-lg shadow-purple-900/15 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">{{ form.processing ? 'در حال ورود...' : 'ورود به سامانه' }}</button>
           </form>
+          <div class="mt-4 border-t border-slate-100 pt-4">
+            <form class="text-center" @submit.prevent="resendActivation">
+              <button type="submit" class="text-xs font-semibold text-purple-700 hover:text-purple-900" :disabled="resendForm.processing || !form.email.trim()">
+                {{ resendForm.processing ? 'در حال ارسال…' : 'لینک فعال‌سازی منقضی شده؟ ارسال دوباره' }}
+              </button>
+              <p v-if="resendForm.errors.email" class="mt-2 text-xs text-red-600">{{ resendForm.errors.email }}</p>
+            </form>
+          </div>
           <p class="mt-7 border-t border-slate-100 pt-4 text-center text-xs text-slate-400">هماره‌یار <span class="mx-1">·</span> محصولی از هوشمند آرمان هماره</p>
         </div>
       </div>
