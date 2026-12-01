@@ -118,6 +118,46 @@ class RoleManagementController extends Controller
         return back()->with('success', 'نقش جدید با موفقیت ایجاد شد.');
     }
 
+    public function updatePermissions(Request $request, Role $role)
+    {
+        $actor = $request->user();
+        $isAdmin = $actor->user_type === 'admin';
+        abort_unless($isAdmin || $this->canManagePermissions($actor), Response::HTTP_FORBIDDEN);
+        $this->assertRoleScope($actor, $role);
+
+        $data = $request->validate([
+            'permission_ids' => ['present', 'array'],
+            'permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
+            'denied_permission_ids' => ['present', 'array'],
+            'denied_permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
+        ], [
+            'permission_ids.present' => 'فهرست مجوزهای مستقیم ارسال نشده است.',
+            'denied_permission_ids.present' => 'فهرست مجوزهای مستثنا ارسال نشده است.',
+        ]);
+
+        $permissionIds = $data['permission_ids'];
+        $deniedIds = $data['denied_permission_ids'];
+        if (! $isAdmin) $this->validatePermissionScope($actor, array_merge($permissionIds, $deniedIds));
+
+        $parent = $role->parent;
+        if ($parent) $this->validateDeniedIdsAgainstParent($parent, $deniedIds);
+        else abort_if(count($deniedIds) > 0, Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش بدون والد نمی‌تواند مجوز ارثی را مستثنا کند.');
+
+        $old = [
+            'permission_ids' => $role->permissions()->pluck('permissions.id')->all(),
+            'denied_permission_ids' => $role->deniedPermissions()->pluck('permissions.id')->all(),
+        ];
+        $role->permissions()->sync($permissionIds);
+        $role->deniedPermissions()->sync($deniedIds);
+
+        AuditLogger::record($actor, 'role.permissions_updated', 'role', $role->id, 'مجوزهای نقش به‌روزرسانی شد.', $old, [
+            'permission_ids' => $permissionIds,
+            'denied_permission_ids' => $deniedIds,
+        ]);
+
+        return back()->with('success', 'مجوزهای نقش با موفقیت ذخیره شد.');
+    }
+
     public function update(Request $request, Role $role)
     {
         $actor = $request->user();
