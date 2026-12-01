@@ -256,7 +256,7 @@ class UserCrudController extends Controller
         else $query->where('scope', 'agency')->where('agency_id', $targetAgencyId);
 
         $roles = $query->get();
-        abort_unless($roles->count() === count(array_unique($roleIds)), Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش‌ها باید فقط از محدوده شرکت یا همان نمایندگی انتخاب شوند؛ قالب‌ها قابل انتساب نیستند.');
+        abort_unless($roles->count() === count(array_unique($roleIds)), Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش‌ها باید فقط از شرکت یا همان نمایندگی کاربر انتخاب شوند.');
 
         if ($actor->user_type !== 'admin') {
             if ($actor->agency_id !== null) {
