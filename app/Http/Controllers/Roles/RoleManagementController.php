@@ -194,6 +194,7 @@ class RoleManagementController extends Controller
 
         $permissionIds = $data['permission_ids'] ?? ($source ? $source->permissions()->pluck('permissions.id')->all() : []);
         $deniedIds = $data['denied_permission_ids'] ?? ($source ? $source->deniedPermissions()->pluck('permissions.id')->all() : []);
+        $this->assertScopePermissionPolicy($scope, array_merge($permissionIds, $parent?->effectivePermissionIds() ?? []));
         if (! $isAdmin && $this->canManagePermissions($actor)) $this->validatePermissionScope($actor, array_merge($permissionIds, $deniedIds));
         if ($parent) $this->validateDeniedIdsAgainstParent($parent, $deniedIds);
 
@@ -264,6 +265,7 @@ class RoleManagementController extends Controller
         if (! $isAdmin) $this->validatePermissionScope($actor, array_merge($permissionIds, $deniedIds));
 
         $parent = $role->parent;
+        $this->assertScopePermissionPolicy($role->scope, array_merge($permissionIds, $parent?->effectivePermissionIds() ?? []));
         if ($parent) $this->validateDeniedIdsAgainstParent($parent, $deniedIds);
         else abort_if(count($deniedIds) > 0, Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش بدون والد نمی‌تواند مجوز ارثی را مستثنا کند.');
 
@@ -322,6 +324,7 @@ class RoleManagementController extends Controller
 
         $permissionIds = $data['permission_ids'] ?? $role->permissions()->pluck('permissions.id')->all();
         $deniedIds = $data['denied_permission_ids'] ?? $role->deniedPermissions()->pluck('permissions.id')->all();
+        $this->assertScopePermissionPolicy($role->scope, array_merge($permissionIds, $parent?->effectivePermissionIds() ?? []));
         if (! $isAdmin && $this->canManagePermissions($actor)) $this->validatePermissionScope($actor, array_merge($permissionIds, $deniedIds));
         if ($parent) $this->validateDeniedIdsAgainstParent($parent, $deniedIds);
         else abort_if(count($deniedIds) > 0, Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش بدون والد نمی‌تواند مجوز ارثی را مستثنا کند.');
@@ -440,6 +443,44 @@ class RoleManagementController extends Controller
         $direct = $actor->permissions()->pluck('permissions.id')->all();
         $inherited = $actor->roles()->get()->flatMap(fn (Role $role) => $role->effectivePermissionIds())->all();
         return array_values(array_unique(array_merge($direct, $inherited)));
+    }
+
+    /**
+     * Agency roles and agency templates must never receive system-wide control permissions.
+     * This policy is enforced server-side for create, update, permission sync and inheritance.
+     */
+    private function assertScopePermissionPolicy(string $scope, array $permissionIds): void
+    {
+        if (! in_array($scope, ['agency', 'agency_template'], true) || ! $permissionIds) {
+            return;
+        }
+
+        $restrictedSlugs = [
+            'permissions.manage',
+            'users.view_all',
+            'users.manage_permissions',
+            'agencies.view',
+            'agencies.create',
+            'agencies.edit',
+            'agencies.delete',
+            'audit.view',
+            'login_history.view',
+            'hierarchy.manage',
+        ];
+
+        $restricted = Permission::query()
+            ->whereIn('id', array_unique($permissionIds))
+            ->whereIn('slug', $restrictedSlugs)
+            ->pluck('slug')
+            ->unique()
+            ->values()
+            ->all();
+
+        abort_if(
+            $restricted,
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+            'این نقش در محدوده نمایندگی است و نمی‌تواند مجوزهای سراسری و حساس سامانه را دریافت کند: '.implode('، ', $restricted)
+        );
     }
 
     private function validatePermissionScope($actor, array $permissionIds): void
