@@ -68,7 +68,8 @@ class UserCrudController extends Controller
         $data['manager_id'] = null; // reporting/authority comes from role assignments, not a manually selected person
         $data['user_type'] = 'employee'; // retained for compatibility; actual authorization is role-based
         $data['employee_code'] = $employeeCode;
-        $data['password'] = Hash::make(Str::random(48));
+        $temporaryPassword = Str::random(14);
+        $data['password'] = Hash::make($temporaryPassword);
         $data['email_verified_at'] = null;
         $data['status'] = $this->canActivate($actor) ? $data['status'] : 'active';
 
@@ -80,7 +81,7 @@ class UserCrudController extends Controller
         });
         try {
             $createdUser->sendEmailVerificationNotification();
-            $createdUser->notify(new WelcomeUserNotification($createdUser->email));
+            $createdUser->notify(new WelcomeUserNotification($createdUser->email, $temporaryPassword));
         } catch (\\Throwable $exception) {
             Log::warning('User welcome/verification email could not be sent.', ['user_id' => $createdUser->id, 'exception' => $exception->getMessage()]);
         }
