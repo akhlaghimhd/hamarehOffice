@@ -12,7 +12,8 @@ type TreeRow = { role: Role; depth: number; hasChildren: boolean }
 const props = defineProps<{ roles: Role[]; permissions: Permission[]; agencies: Agency[]; canCreate: boolean; canEdit: boolean; canDelete: boolean; canManagePermissions: boolean; canEditSystemRoles: boolean; isSystemAdmin: boolean; actorAgencyId: string | null }>()
 const moduleNames: Record<string, string> = { users: 'کاربران', roles: 'نقش‌ها', permissions: 'مجوزها', tasks: 'تسک‌ها', agencies: 'نمایندگی‌ها', units: 'واحدها', hierarchy: 'سلسله‌مراتب', dashboard: 'داشبورد', profile: 'پروفایل', audit: 'ممیزی', login_history: 'تاریخچه ورود', products: 'محصولات', customers: 'مشتریان', quotations: 'پیش‌فاکتورها', orders: 'سفارشات', invoices: 'فاکتورها', inventory: 'موجودی', warehouses: 'انبارها', finance: 'مالی', marketing: 'بازاریابی', opportunities: 'فرصت‌ها', activities: 'فعالیت‌ها', documents: 'اسناد', notifications: 'اعلان‌ها' }
 
-const selectedRoleId = ref<string | null>(null)
+const initialRole = props.roles.find(role => role.scope === 'company') ?? props.roles[0] ?? null
+const selectedRoleId = ref<string | null>(initialRole?.id ?? null)
 const roleSearch = ref('')
 const permissionSearch = ref('')
 const expandedRoles = ref<Set<string>>(new Set(props.roles.map(role => role.id)))
@@ -20,7 +21,7 @@ const expandedModules = ref<Set<string>>(new Set(props.permissions.map(permissio
 const editingId = ref<string | null>(null)
 const showRoleDialog = ref(false)
 const initialScope = props.actorAgencyId ? 'agency' : 'company'
-const roleForm = useForm({ name: '', slug: '', description: '', scope: initialScope, agency_id: props.actorAgencyId ?? '', parent_id: '', clone_from_id: '', permission_ids: [] as string[], denied_permission_ids: [] as string[] })
+const roleForm = useForm({ name: '', slug: '', description: '', scope: initialRole?.scope ?? initialScope, agency_id: initialRole?.agency_id ?? (props.actorAgencyId ?? ''), parent_id: initialRole?.parent_id ?? '', clone_from_id: '', permission_ids: [...(initialRole?.direct_permission_ids ?? [])], denied_permission_ids: [...(initialRole?.denied_permission_ids ?? [])] })
 
 const selectedRole = computed(() => props.roles.find(role => role.id === selectedRoleId.value) ?? null)
 const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : role.scope === 'agency_template' ? 'قالب نمایندگی' : (props.agencies.find(a => a.id === role.agency_id)?.name || 'نمایندگی')
@@ -193,7 +194,7 @@ const savePermissions = () => {
     description: role.description ?? '',
     scope: role.scope,
     agency_id: role.agency_id ?? '',
-    parent_id: roleForm.parent_id || role.parent_id || '',
+    parent_id: roleForm.parent_id,
     permission_ids: roleForm.permission_ids,
     denied_permission_ids: roleForm.denied_permission_ids,
   }, { preserveScroll: true })
