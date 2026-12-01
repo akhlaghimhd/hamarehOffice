@@ -30,7 +30,7 @@ class UserStoreRequest extends FormRequest
     {
         $validator->after(function (Validator $validator) {
             $actor = $this->user();
-            $mustAssignRole = $actor && $actor->user_type !== 'admin' && $actor->hasPermission('users.manage_roles');
+            $mustAssignRole = $actor && $actor->user_type !== 'admin' && $actor->permissionScope('users.manage_roles') !== null;
             if ($mustAssignRole && count((array) $this->input('role_ids', [])) < 1) {
                 $validator->errors()->add('role_ids', 'برای کاربری که در محدوده نقش‌ها مدیریت می‌شود، حداقل یک نقش انتخاب کنید.');
             }
