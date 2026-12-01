@@ -6,7 +6,7 @@ import TeamIllustration from '@/Components/Illustrations/TeamIllustration.vue'
 import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, ShieldCheck, Plus, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-vue-next'
 
 type UserRow = {
-  id: string; name: string; last_name: string | null; employee_code: string | null
+  id: string; public_id: string; name: string; last_name: string | null; employee_code: string | null
   email: string; phone: string | null; user_type: string; status: string
   created_at: string | null
   roles: { id: string; name: string; slug: string }[]
@@ -78,7 +78,7 @@ const sortBy = (key: SortKey) => {
 const sortIcon = (key: SortKey) => props.filters.sort !== key ? ArrowUpDown : props.filters.direction === 'asc' ? ArrowUp : ArrowDown
 const removeUser = (user: UserRow) => {
   if (!window.confirm(`کاربر «${fullName(user)}» حذف نرم شود؟`)) return
-  router.delete(`/users/${user.id}`, { preserveScroll: true })
+  router.delete(`/users/${user.public_id}`, { preserveScroll: true })
 }
 const fullName = (user: UserRow) => [user.name, user.last_name].filter(Boolean).join(' ')
 const initial = (user: UserRow) => fullName(user).trim().charAt(0) || 'هـ'
@@ -178,7 +178,7 @@ const pageLabel = (label: string) => {
               <td class="px-4 py-3.5 text-xs text-slate-600">{{ user.employee_code || '—' }}</td>
               <td class="px-4 py-3.5"><div v-if="user.roles?.length" class="flex flex-wrap gap-1"><span v-for="role in user.roles.slice(0, 2)" :key="role.id" class="rounded-md bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700">{{ role.name }}</span><span v-if="user.roles.length > 2" class="rounded-md bg-slate-100 px-2 py-1 text-[10px] text-slate-500">+{{ user.roles.length - 2 }}</span></div><span v-else class="text-xs text-slate-400">بدون نقش</span></td>
               <td class="px-4 py-3.5"><span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold" :class="user.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"><span class="size-1.5 rounded-full" :class="user.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400'" />{{ user.status === 'active' ? 'فعال' : 'غیرفعال' }}</span></td>
-              <td class="px-5 py-3.5"><div class="flex justify-end gap-1.5"><Link v-if="canEdit" :href="`/users/${user.id}/edit`" class="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700" :aria-label="`ویرایش ${fullName(user)}`" title="ویرایش"><Pencil class="size-3.5" /></Link><button v-if="canDelete" type="button" class="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600" :aria-label="`حذف ${fullName(user)}`" title="حذف نرم" @click="removeUser(user)"><Trash2 class="size-3.5" /></button></div></td>
+              <td class="px-5 py-3.5"><div class="flex justify-end gap-1.5"><Link v-if="canEdit" :href="`/users/${user.public_id}/edit`" class="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700" :aria-label="`ویرایش ${fullName(user)}`" title="ویرایش"><Pencil class="size-3.5" /></Link><button v-if="canDelete" type="button" class="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600" :aria-label="`حذف ${fullName(user)}`" title="حذف نرم" @click="removeUser(user)"><Trash2 class="size-3.5" /></button></div></td>
             </tr>
           </tbody>
         </table>
