@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PermissionScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -55,6 +56,37 @@ class Role extends Model
         $denied = $this->deniedPermissions()->pluck('permissions.id')->all();
 
         return array_values(array_diff(array_unique(array_merge($inherited, $granted)), $denied));
+    }
+
+    public function effectivePermissionScope(string $permissionId, array $visited = []): ?string
+    {
+        if (isset($visited[$this->id])) return null;
+        $visited[$this->id] = true;
+
+        if ($this->deniedPermissions()->where('permissions.id', $permissionId)->exists()) return null;
+
+        $direct = $this->permissions()->where('permissions.id', $permissionId)->value('permission_role.scope');
+        $inherited = $this->parent?->effectivePermissionScope($permissionId, $visited);
+        $scope = $direct ?: $inherited;
+        if (! $scope) return null;
+
+        // A child role can narrow an inherited permission, never broaden it.
+        if ($direct && $inherited) {
+            $scope = PermissionScope::rank($direct) <= PermissionScope::rank($inherited) ? $direct : $inherited;
+        }
+
+        $ceiling = PermissionScope::maximumForRole($this->scope);
+        return PermissionScope::rank($scope) <= PermissionScope::rank($ceiling) ? $scope : $ceiling;
+    }
+
+    public function effectivePermissionScopes(): array
+    {
+        $result = [];
+        foreach ($this->effectivePermissionIds() as $permissionId) {
+            $scope = $this->effectivePermissionScope($permissionId);
+            if ($scope) $result[$permissionId] = $scope;
+        }
+        return $result;
     }
 
     public static function scopeKey(string $scope, ?string $agencyId = null): string
