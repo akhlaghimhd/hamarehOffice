@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Plus, Search, Pencil, Trash2, ShieldCheck, Users, KeyRound, GitBranch, Building2, Network, Copy } from 'lucide-vue-next'
 
 type Role = {
@@ -26,6 +26,16 @@ const categoryTabs = [
   { key: 'template', label: 'قالب نمایندگی', icon: Copy },
 ] as const
 const selectCategory = (value: typeof category.value) => { category.value = value }
+const page = ref(1)
+const perPage = ref(10)
+const sortBy = ref<'name_asc' | 'name_desc' | 'users_desc' | 'permissions_desc'>('name_asc')
+const sortOptions = [
+  { value: 'name_asc', label: 'نام نقش (الف تا ی)' },
+  { value: 'name_desc', label: 'نام نقش (ی تا الف)' },
+  { value: 'users_desc', label: 'بیشترین کاربران' },
+  { value: 'permissions_desc', label: 'بیشترین مجوزها' },
+] as const
+watch([search, category, perPage, sortBy], () => { page.value = 1 })
 const categoryRoles = computed(() => props.roles.filter(role => {
   if (category.value === 'company') return role.scope === 'company'
   if (category.value === 'agency') return role.scope === 'agency'
@@ -34,11 +44,24 @@ const categoryRoles = computed(() => props.roles.filter(role => {
 }))
 const filteredRoles = computed(() => {
   const q = search.value.trim().toLocaleLowerCase()
-  return categoryRoles.value.filter(role => !q || [
+  const matches = categoryRoles.value.filter(role => !q || [
     role.name, role.slug, role.parent?.name ?? '', scopeLabel(role),
   ].some(value => value.toLocaleLowerCase().includes(q)))
-    .sort((a, b) => a.name.localeCompare(b.name, 'fa'))
+  return matches.sort((a, b) => {
+    if (sortBy.value === 'name_desc') return b.name.localeCompare(a.name, 'fa')
+    if (sortBy.value === 'users_desc') return b.users_count - a.users_count || a.name.localeCompare(b.name, 'fa')
+    if (sortBy.value === 'permissions_desc') return b.effective_permission_ids.length - a.effective_permission_ids.length || a.name.localeCompare(b.name, 'fa')
+    return a.name.localeCompare(b.name, 'fa')
+  })
 })
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredRoles.value.length / perPage.value)))
+const paginatedRoles = computed(() => {
+  const start = (page.value - 1) * perPage.value
+  return filteredRoles.value.slice(start, start + perPage.value)
+})
+const rangeStart = computed(() => filteredRoles.value.length ? (page.value - 1) * perPage.value + 1 : 0)
+const rangeEnd = computed(() => Math.min(page.value * perPage.value, filteredRoles.value.length))
+const goToPage = (nextPage: number) => { page.value = Math.min(Math.max(1, nextPage), totalPages.value) }
 const categoryCount = (kind: string) => kind === 'all' ? props.roles.length : props.roles.filter(role => role.scope === (kind === 'template' ? 'agency_template' : kind)).length
 const scopeLabel = (role: Role) => {
   if (role.scope === 'company') return 'شرکت'
@@ -46,7 +69,7 @@ const scopeLabel = (role: Role) => {
   return props.agencies.find(a => a.id === role.agency_id)?.name ?? 'نمایندگی نامشخص'
 }
 const roleGroups = computed<RoleGroup[]>(() => {
-  const roles = filteredRoles.value
+  const roles = paginatedRoles.value
   const groups: RoleGroup[] = []
   const company = roles.filter(role => role.scope === 'company')
   if (company.length) groups.push({ key: 'company', title: 'نقش‌های شرکت', subtitle: 'نقش‌های مربوط به شرکت اصلی', roles: company, kind: 'company' })
@@ -95,9 +118,14 @@ const removeRole = (role: Role) => {
               <h2 class="text-base font-bold text-slate-900">فهرست نقش‌ها</h2>
               <p class="mt-1 text-xs text-slate-500">{{ filteredRoles.length.toLocaleString('fa-IR') }} نقش در این فهرست</p>
             </div>
-            <div class="relative w-full sm:max-w-xs">
-              <Search class="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input v-model="search" class="app-field w-full pr-9" placeholder="جست‌وجوی نام، شناسه یا والد…" />
+            <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <div class="relative min-w-[220px] flex-1 sm:flex-none">
+                <Search class="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                <input v-model="search" class="app-field w-full pr-9" placeholder="جست‌وجوی نام، شناسه یا والد…" />
+              </div>
+              <select v-model="sortBy" class="app-field min-w-[180px]" aria-label="مرتب‌سازی نقش‌ها">
+                <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
             </div>
           </div>
 
@@ -174,6 +202,26 @@ const removeRole = (role: Role) => {
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-3">
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <label class="flex items-center gap-2">
+              <span>نمایش</span>
+              <select v-model.number="perPage" class="app-field h-9 min-w-[76px] py-1">
+                <option :value="10">۱۰</option>
+                <option :value="25">۲۵</option>
+                <option :value="50">۵۰</option>
+              </select>
+              <span>نقش در هر صفحه</span>
+            </label>
+            <span class="text-slate-400">{{ rangeStart.toLocaleString('fa-IR') }} تا {{ rangeEnd.toLocaleString('fa-IR') }} از {{ filteredRoles.length.toLocaleString('fa-IR') }}</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" class="app-button-secondary h-9 px-3 text-xs" :disabled="page <= 1" @click="goToPage(page - 1)">قبلی</button>
+            <span class="min-w-[88px] text-center text-xs text-slate-600">صفحه {{ page.toLocaleString('fa-IR') }} از {{ totalPages.toLocaleString('fa-IR') }}</span>
+            <button type="button" class="app-button-secondary h-9 px-3 text-xs" :disabled="page >= totalPages" @click="goToPage(page + 1)">بعدی</button>
+          </div>
         </div>
       </section>
     </div>
