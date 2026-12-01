@@ -15,7 +15,7 @@ class PermissionCatalogSeeder extends Seeder
     {
         $permissions = [
             ['slug' => "users.view", 'name' => "مشاهده لیست کاربران (محدوده خود)", 'module' => "users", 'description' => "مشاهده لیست کاربران (محدوده خود)"],
-            ['slug' => "users.view_all", 'name' => "مشاهده تمام کاربران سیستم", 'module' => "users", 'description' => "مشاهده تمام کاربران سیستم"],
+            ['slug' => "users.view_all", 'name' => "مشاهده همه کاربران در محدوده مجاز", 'module' => "users", 'description' => "مشاهده همه کاربران در محدوده مجاز"],
             ['slug' => "users.create", 'name' => "ایجاد کاربر جدید", 'module' => "users", 'description' => "ایجاد کاربر جدید"],
             ['slug' => "users.edit", 'name' => "ویرایش اطلاعات کاربران", 'module' => "users", 'description' => "ویرایش اطلاعات کاربران"],
             ['slug' => "users.delete", 'name' => "حذف نرم کاربر", 'module' => "users", 'description' => "حذف نرم کاربر"],
