@@ -13,20 +13,14 @@ class UserExportController extends Controller
     {
         $actor = $request->user();
         $isAdmin = $actor->user_type === 'admin';
-        abort_unless($isAdmin || $actor->hasPermission('users.view_all') || $actor->hasPermission('users.view'), Response::HTTP_FORBIDDEN);
+        $scope = $actor->permissionScopeForAny(['users.view_all', 'users.view']);
+        abort_unless($isAdmin || $scope !== null, Response::HTTP_FORBIDDEN);
 
         $query = User::query()->with('roles:id,name')->select([
             'id', 'agency_id', 'name', 'last_name', 'email', 'phone', 'employee_code', 'status', 'created_at',
         ]);
 
-        if (! $isAdmin) {
-            if ($actor->agency_id !== null) {
-                $query->where('agency_id', $actor->agency_id);
-            } elseif (! $actor->hasPermission('users.view_all')) {
-                $roleIds = $actor->roles()->pluck('roles.id');
-                $query->where(fn ($scope) => $scope->whereKey($actor->id)->orWhereHas('roles', fn ($roles) => $roles->whereIn('roles.id', $roleIds)));
-            }
-        }
+        if (! $isAdmin) $actor->applyUserScope($query, $scope);
 
         if ($isAdmin && $request->validated('scope') === 'company') $query->whereNull('agency_id');
         elseif ($isAdmin && $request->validated('scope') === 'agency') $query->whereNotNull('agency_id');
