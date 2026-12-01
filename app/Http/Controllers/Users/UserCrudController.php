@@ -89,7 +89,7 @@ class UserCrudController extends Controller
         try {
             $createdUser->sendEmailVerificationNotification();
             $createdUser->notify(new WelcomeUserNotification($createdUser->email, $temporaryPassword));
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             Log::warning('User welcome/verification email could not be sent.', ['user_id' => $createdUser->id, 'exception' => $exception->getMessage()]);
         }
         AuditLogger::record($actor, 'user.created', 'user', $createdUser->id, 'کاربر جدید ایجاد شد.', null, ['name' => $createdUser->name, 'last_name' => $createdUser->last_name, 'email' => $createdUser->email, 'employee_code' => $createdUser->employee_code, 'agency_id' => $createdUser->agency_id, 'role_ids' => $roleIds]);
