@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\ProfileController;\nuse App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Audit\AuditLogController;
@@ -118,7 +118,7 @@ Route::middleware(['auth', 'account.setup'])->group(function () {
         return redirect()->route('dashboard')->with('success', 'رمز عبور شما با موفقیت تنظیم شد.');
     })->name('password.force.update');
     Route::get('/', fn () => redirect()->route('dashboard'));
-    Route::get('/dashboard', function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');\n    Route::put('/profile/avatar', [ProfileController::class, 'updateAvatar'])->name('profile.avatar.update');\n\n    Route::get('/dashboard', function () {
         $actor = request()->user();
         $usersQuery = DB::table('users')->whereNull('deleted_at');
         $rolesQuery = DB::table('roles')->whereNull('deleted_at');
