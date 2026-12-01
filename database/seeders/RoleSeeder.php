@@ -103,7 +103,7 @@ class RoleSeeder extends Seeder
         // Agency role definitions are materialized only inside each real agency; no template role is stored.
         $agencyRoleDefinitions = array_values(array_filter(
             $definitions,
-            fn (array $definition) => $definition['scope'] === 'agency_template'
+            fn (array $definition) => $definition['scope'] === 'agency_definition'
         ));
 
         foreach (Agency::query()->orderBy('id')->get() as $agency) {
