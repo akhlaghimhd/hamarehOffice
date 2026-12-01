@@ -64,7 +64,7 @@ class RoleManagementController extends Controller
             'canCreate' => $isAdmin || $this->hasOrganizationScope($actor, 'roles.create'),
             'canEdit' => $isAdmin || $this->hasOrganizationScope($actor, 'roles.edit'),
             'canDelete' => $isAdmin || $this->hasOrganizationScope($actor, 'roles.delete'),
-            'canManagePermissions' => $isAdmin || $actor->hasPermission('permissions.manage'),
+            'canManagePermissions' => $isAdmin || $this->hasOrganizationScope($actor, 'permissions.manage'),
             'canEditSystemRoles' => $isAdmin,
             'isSystemAdmin' => $isAdmin,
             'canChooseAgencyScope' => $isAdmin || ($actor->agency_id === null && $actor->permissionScope('roles.create') === 'company'),
