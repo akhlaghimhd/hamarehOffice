@@ -12,6 +12,18 @@ final class PermissionScope
 
     public const ALL = [self::SELF, self::UNIT, self::AGENCY, self::COMPANY, self::SYSTEM];
 
+    public static function rank(?string $scope): int
+    {
+        return match ($scope) {
+            self::SELF => 1,
+            self::UNIT => 2,
+            self::AGENCY => 3,
+            self::COMPANY => 4,
+            self::SYSTEM => 5,
+            default => 0,
+        };
+    }
+
     public static function maximumForRole(string $roleScope): string
     {
         return match ($roleScope) {
