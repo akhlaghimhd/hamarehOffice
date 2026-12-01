@@ -10,6 +10,7 @@ use App\Http\Controllers\Roles\RoleManagementController;
 use App\Http\Controllers\Permissions\PermissionPoolController;
 use App\Http\Controllers\Users\UserCrudController;
 use App\Http\Controllers\Users\UserIndexController;
+use App\Http\Controllers\Users\UserExportController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
@@ -76,6 +77,8 @@ Route::middleware(['auth', 'account.setup'])->group(function () {
 
     Route::get('/users', UserIndexController::class)->name('users.index');
     Route::get('/users/create', [UserCrudController::class, 'create'])->name('users.create');
+    Route::get('/users/export/excel', [UserExportController::class, 'excel'])->name('users.export.excel');
+    Route::get('/users/export/pdf', [UserExportController::class, 'pdf'])->name('users.export.pdf');
     Route::post('/users', [UserCrudController::class, 'store'])->name('users.store');
     Route::get('/users/{user}/edit', [UserCrudController::class, 'edit'])->name('users.edit');
     Route::put('/users/{user}', [UserCrudController::class, 'update'])->name('users.update');
