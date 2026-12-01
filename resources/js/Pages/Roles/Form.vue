@@ -11,6 +11,7 @@ type Role = {
   scope: string; scope_key: string; agency_id: string | null; parent_id: string | null
   parent: { id: string; name: string } | null; users_count: number
   direct_permission_ids: string[]; denied_permission_ids: string[]; effective_permission_ids: string[]
+  permission_scopes: Record<string, string>; effective_permission_scopes: Record<string, string>
 }
 const props = defineProps<{
   role: Role | null; roles: Role[]; permissions: Permission[]; agencies: Agency[]; restrictedPermissionIds: string[]
@@ -28,6 +29,7 @@ const form = useForm({
   agency_id: props.role?.agency_id ?? props.actorAgencyId ?? '',
   parent_id: props.role?.parent_id ?? '',
   permission_ids: [...(props.role?.direct_permission_ids ?? [])],
+  permission_scopes: { ...(props.role?.permission_scopes ?? {}) },
   denied_permission_ids: [...(props.role?.denied_permission_ids ?? [])],
 })
 const slugTouched = ref(Boolean(props.role?.slug))
@@ -81,12 +83,29 @@ const effectiveIds = computed(() => {
 })
 const isInherited = (id: string) => parentRole.value?.effective_permission_ids.includes(id) ?? false
 const isChecked = (id: string) => effectiveIds.value.includes(id)
+const scopeLabels: Record<string, string> = {
+  self: 'خود کاربر', unit: 'واحد کاری', agency: 'نمایندگی', company: 'شرکت', system: 'کل سامانه',
+}
+const availablePermissionScopes = computed(() => form.scope === 'agency'
+  ? ['self', 'unit', 'agency']
+  : ['self', 'unit', 'company'])
+const defaultPermissionScope = () => form.scope === 'agency' ? 'agency' : 'company'
+const permissionScopeLabel = (scope?: string) => scope ? (scopeLabels[scope] ?? scope) : 'نامشخص'
 const togglePermission = (id: string, checked: boolean) => {
-  form.permission_ids = form.permission_ids.filter(value => value !== id)
+  const inherited = isInherited(id)
+  if (!checked) {
+    form.permission_ids = form.permission_ids.filter(value => value !== id)
+    delete form.permission_scopes[id]
+    form.denied_permission_ids = form.denied_permission_ids.filter(value => value !== id)
+    if (inherited) form.denied_permission_ids.push(id)
+    return
+  }
+
   form.denied_permission_ids = form.denied_permission_ids.filter(value => value !== id)
-  if (isInherited(id)) {
-    if (!checked) form.denied_permission_ids.push(id)
-  } else if (checked) form.permission_ids.push(id)
+  if (!inherited) {
+    if (!form.permission_ids.includes(id)) form.permission_ids.push(id)
+    form.permission_scopes[id] ??= defaultPermissionScope()
+  }
 }
 const groupedPermissions = computed(() => {
   const q = permissionSearch.value.trim().toLocaleLowerCase()
@@ -132,6 +151,8 @@ watch(() => form.name, name => {
 })
 watch(() => form.scope, scope => {
   if (scope !== 'agency') form.agency_id = ''
+  const allowedScopes = availablePermissionScopes.value
+  for (const id of form.permission_ids) if (!allowedScopes.includes(form.permission_scopes[id])) form.permission_scopes[id] = defaultPermissionScope()
   else if (!form.agency_id && props.actorAgencyId) form.agency_id = props.actorAgencyId
   form.parent_id = ''
   parentSearch.value = ''
@@ -156,6 +177,7 @@ const submit = () => {
     permissionSaving.value = true
     router.put('/roles/' + props.role.id + '/permissions', {
       permission_ids: form.permission_ids,
+      permission_scopes: form.permission_scopes,
       denied_permission_ids: form.denied_permission_ids,
     }, {
       onSuccess: () => { permissionSuccess.value = 'مجوزها ذخیره شدند.' },
@@ -280,6 +302,13 @@ const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : (prop
                     <span class="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-800">{{ permission.name }}<span v-if="isInherited(permission.id)" class="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">ارث‌رسیده</span><span v-else-if="form.permission_ids.includes(permission.id)" class="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700">مستقیم</span></span>
                     <span class="mt-0.5 block text-xs text-slate-400" dir="ltr">{{ permission.slug }}</span>
                     <span v-if="permission.description" class="mt-1 block text-xs leading-5 text-slate-500">{{ permission.description }}</span>
+                    <span v-if="form.permission_ids.includes(permission.id)" class="mt-2 flex items-center gap-2" @click.stop>
+                      <span class="text-[11px] text-slate-500">محدوده این مجوز:</span>
+                      <select v-model="form.permission_scopes[permission.id]" class="app-field h-8 max-w-[150px] py-1 text-xs" :disabled="!canManagePermissions">
+                        <option v-for="scope in availablePermissionScopes" :key="scope" :value="scope">{{ permissionScopeLabel(scope) }}</option>
+                      </select>
+                    </span>
+                    <span v-else-if="isInherited(permission.id)" class="mt-1 block text-[11px] text-blue-700">محدوده ارثی: {{ permissionScopeLabel(parentRole?.effective_permission_scopes?.[permission.id]) }}</span>
                   </span>
                 </label>
               </div>
