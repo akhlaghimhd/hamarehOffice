@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -49,42 +50,40 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.store');
 });
 
-Route::get('/email/verify/{id}/{hash}', function (Request $request, string $id, string $hash) {
-    $user = User::query()->find($id);
-    $hashMatches = $user && hash_equals(sha1($user->getEmailForVerification()), $hash);
-    $linkValid = $hashMatches && $request->hasValidSignature();
+// Compatibility for activation links generated before the clean token URL was introduced.
+Route::get('/email/verify/{id}/{hash}', function () {
+    return Inertia::render('Auth/ActivateAccount', [
+        'email' => null,
+        'activationUrl' => null,
+        'linkValid' => false,
+        'message' => 'این لینک قدیمی است یا اعتبار آن پایان یافته است. ایمیل خود را وارد کنید تا لینک فعال‌سازی تازه‌ای دریافت کنید.',
+    ]);
+})->name('verification.verify');
 
-    if ($linkValid && $user->hasVerifiedEmail() && ! $user->must_change_password) {
-        return redirect()->route('login')->with('status', 'حساب شما قبلاً فعال شده است؛ وارد سامانه شوید.');
-    }
+Route::get('/activate/{token}', function (string $token) {
+    $userId = Cache::get('account_activation:'.hash('sha256', $token));
+    $user = $userId ? User::query()->find($userId) : null;
+    $linkValid = $user && (! $user->hasVerifiedEmail() || $user->must_change_password);
 
     return Inertia::render('Auth/ActivateAccount', [
         'email' => $linkValid ? $user->email : null,
-        'activationUrl' => $linkValid ? $request->fullUrl() : null,
+        'activationUrl' => $linkValid ? route('account.activate.complete', ['token' => $token]) : null,
         'linkValid' => (bool) $linkValid,
         'message' => $linkValid ? null : 'لینک فعال‌سازی نامعتبر یا منقضی شده است. ایمیل خود را وارد کنید تا لینک تازه‌ای ارسال شود.',
     ]);
-})->middleware('throttle:10,1')->name('verification.verify');
+})->middleware('throttle:10,1')->name('account.activate');
 
-Route::post('/email/verify/{id}/{hash}', function (Request $request, string $id, string $hash) {
-    $user = User::query()->find($id);
-    $hashMatches = $user && hash_equals(sha1($user->getEmailForVerification()), $hash);
-
-    if (! $hashMatches || ! $request->hasValidSignature()) {
-        return Inertia::render('Auth/ActivateAccount', [
-            'email' => null,
-            'activationUrl' => null,
-            'linkValid' => false,
-            'message' => 'لینک فعال‌سازی نامعتبر یا منقضی شده است. ایمیل خود را وارد کنید تا لینک تازه‌ای ارسال شود.',
-        ]);
-    }
+Route::post('/activate/{token}', function (Request $request, string $token) {
+    $cacheKey = 'account_activation:'.hash('sha256', $token);
+    $userId = Cache::get($cacheKey);
+    abort_unless($userId, 403, 'لینک فعال‌سازی نامعتبر یا منقضی شده است.');
 
     $data = $request->validate([
         'password' => ['required', 'confirmed', PasswordRule::defaults()],
     ]);
 
-    $activatedUser = DB::transaction(function () use ($id, $data) {
-        $user = User::query()->lockForUpdate()->findOrFail($id);
+    $activatedUser = DB::transaction(function () use ($userId, $data) {
+        $user = User::query()->lockForUpdate()->findOrFail($userId);
         $user->forceFill([
             'password' => Hash::make($data['password']),
             'email_verified_at' => $user->email_verified_at ?? now(),
@@ -93,16 +92,17 @@ Route::post('/email/verify/{id}/{hash}', function (Request $request, string $id,
 
         return $user;
     });
+    Cache::forget($cacheKey);
 
     if ($activatedUser->status !== 'active') {
-        return redirect()->route('login')->with('status', 'حساب شما فعال‌سازی ایمیل و رمز را انجام داد؛ برای ورود، منتظر تأیید مدیر بمانید.');
+        return redirect()->route('login')->with('status', 'ایمیل و رمز عبور ثبت شد. حساب شما هنوز غیرفعال است؛ برای ورود با مدیر سامانه تماس بگیرید.');
     }
 
     Auth::login($activatedUser);
     $request->session()->regenerate();
 
-    return redirect()->route('dashboard')->with('success', 'حساب شما فعال شد. خوش آمدید!');
-})->middleware('throttle:5,1')->name('verification.complete');
+    return redirect()->route('dashboard')->with('success', 'حساب هماره‌یار شما فعال شد. خوش آمدید!');
+})->middleware('throttle:5,1')->name('account.activate.complete');
 
 Route::middleware(['auth', 'account.setup'])->group(function () {
     Route::get('/email/verify', fn (Request $request) => Inertia::render('Auth/VerifyEmail', ['status' => $request->session()->get('status')]))->name('verification.notice');
