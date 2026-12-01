@@ -17,6 +17,11 @@ services:
       DB_DATABASE: hamarehoffice
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_FROM_ADDRESS: noreply@hamareh.local
+      MAIL_FROM_NAME: هماره‌یار
     command: sh -c "composer install --no-interaction --prefer-dist && php-fpm"
     depends_on:
       - db
@@ -47,6 +52,14 @@ services:
       - "3307:3306"
     volumes:
       - hamarehoffice_db_data:/var/lib/mysql
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: hamarehoffice-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
   redis:
     image: redis:alpine
