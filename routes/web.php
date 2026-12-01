@@ -83,6 +83,10 @@ Route::post('/activate/{token}', function (Request $request, string $token) {
         'password' => ['required', 'confirmed', PasswordRule::defaults()],
     ]);
 
+    // Atomically claim the one-time token after validation, preventing concurrent replay.
+    $claimedUserId = Cache::pull($cacheKey);
+    abort_unless($claimedUserId && (string) $claimedUserId === (string) $userId, 403, 'لینک فعال‌سازی قبلاً استفاده شده یا اعتبار آن پایان یافته است.');
+
     $activatedUser = DB::transaction(function () use ($userId, $data) {
         $user = User::query()->lockForUpdate()->findOrFail($userId);
         $user->forceFill([
@@ -93,8 +97,6 @@ Route::post('/activate/{token}', function (Request $request, string $token) {
 
         return $user;
     });
-    Cache::forget($cacheKey);
-
     if ($activatedUser->status !== 'active') {
         return redirect()->route('login')->with('status', 'ایمیل و رمز عبور ثبت شد. حساب شما هنوز غیرفعال است؛ برای ورود با مدیر سامانه تماس بگیرید.');
     }
