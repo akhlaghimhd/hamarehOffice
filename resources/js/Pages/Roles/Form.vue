@@ -13,7 +13,7 @@ type Role = {
   direct_permission_ids: string[]; denied_permission_ids: string[]; effective_permission_ids: string[]
 }
 const props = defineProps<{
-  role: Role | null; roles: Role[]; permissions: Permission[]; agencies: Agency[]
+  role: Role | null; roles: Role[]; permissions: Permission[]; agencies: Agency[]; restrictedPermissionIds: string[]
   canEdit: boolean; canManagePermissions: boolean; canEditSystemRoles: boolean
   isSystemAdmin: boolean; actorAgencyId: string | null
 }>()
@@ -64,7 +64,7 @@ const restrictedAgencyPermissionSlugs = new Set([
 const isAgencyScope = computed(() => form.scope === 'agency' || form.scope === 'agency_template')
 const isRestrictedForAgency = (permission: Permission) => isAgencyScope.value && restrictedAgencyPermissionSlugs.has(permission.slug)
 const scopeKey = computed(() => form.scope === 'agency' ? 'agency:' + form.agency_id : form.scope === 'agency_template' ? 'agency-template' : 'company')
-const restrictedPermissionIds = computed(() => props.permissions.filter(permission => restrictedAgencyPermissionSlugs.has(permission.slug)).map(permission => permission.id))
+const restrictedPermissionIds = computed(() => props.restrictedPermissionIds)
 const eligibleParents = computed(() => props.roles.filter(role =>
   role.scope_key === scopeKey.value
   && role.id !== props.role?.id
