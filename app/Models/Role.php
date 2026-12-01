@@ -75,7 +75,7 @@ class Role extends Model
             $scope = PermissionScope::rank($direct) <= PermissionScope::rank($inherited) ? $direct : $inherited;
         }
 
-        $ceiling = PermissionScope::maximumForRole($this->scope);
+        $ceiling = PermissionScope::maximumForRole($this->scope, $this->agency_id);
         return PermissionScope::rank($scope) <= PermissionScope::rank($ceiling) ? $scope : $ceiling;
     }
 
