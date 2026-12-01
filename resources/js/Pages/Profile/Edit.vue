@@ -46,7 +46,7 @@ const submit = () => form.put('/profile/avatar', { preserveScroll: true })
 
       <form class="border-t border-slate-100 p-5" @submit.prevent="submit">
         <div class="flex items-center gap-4">
-          <UserAvatar :avatar-path="form.avatar_preset ? 'preset:' + form.avatar_preset : props.user.avatar_path" :name="[props.user.name, props.user.last_name].filter(Boolean).join(' ')" size="xl" />
+          <UserAvatar :avatar-path="form.avatar_preset ? 'preset:' + form.avatar_preset : props.user.avatar_path" :name="[props.user.name, props.user.last_name].filter(Boolean).join(' ')" size="lg" />
           <div class="min-w-0 flex-1">
             <h3 class="text-sm font-bold text-slate-800">آواتار من</h3>
             <p class="mt-1 text-xs leading-6 text-slate-500">یک تصویر بارگذاری کنید یا از آواتارهای داخلی استفاده کنید.</p>
