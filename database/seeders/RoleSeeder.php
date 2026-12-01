@@ -10,7 +10,7 @@ use Illuminate\Database\Seeder;
 class RoleSeeder extends Seeder
 {
     /**
-     * Seed company roles, reusable agency templates, and agency-scoped copies.
+     * Seed company roles and standard roles directly within each agency.
      * Re-running reconciles system role metadata, hierarchy, and direct permissions.
      */
     public function run(): void
@@ -66,7 +66,7 @@ class RoleSeeder extends Seeder
             ['scope' => 'company', 'key' => 'company', 'slug' => 'company.quality_inspector', 'name' => 'کارشناس کنترل کیفیت', 'description' => 'ثبت نتایج کنترل کیفیت و مدیریت قرنطینه', 'parent' => 'company.employee', 'permissions' => [
                 'quality.inspect', 'quality.manage_quarantine', 'production.view', 'products.view',
             ]],
-            ['scope' => 'agency_template', 'key' => 'agency-template', 'slug' => 'agency.employee', 'name' => 'کارمند نمایندگی', 'description' => 'دسترسی پایه کارکنان نمایندگی؛ برای هر نمایندگی از این الگو کپی شود', 'parent' => null, 'permissions' => [
+            ['scope' => 'agency_definition', 'key' => 'agency-template', 'slug' => 'agency.employee', 'name' => 'کارمند نمایندگی', 'description' => 'دسترسی پایه کارکنان نمایندگی؛ برای هر نمایندگی از این الگو کپی شود', 'parent' => null, 'permissions' => [
                 'dashboard.view', 'profile.edit', 'profile.change_password', 'notifications.view', 'tasks.view',
                 'customers.view', 'opportunities.view', 'activities.view',
             ]],
@@ -96,19 +96,19 @@ class RoleSeeder extends Seeder
 
         $roles = [];
         foreach ($definitions as $definition) {
-            if ($definition['scope'] === 'agency_template') continue;
+            if ($definition['scope'] === 'agency_definition') continue;
             $roles[$definition['slug']] = $this->syncSystemRole($definition, $roles, $permissionIds);
         }
 
         // Agency role definitions are materialized only inside each real agency; no template role is stored.
-        $agencyTemplates = array_values(array_filter(
+        $agencyRoleDefinitions = array_values(array_filter(
             $definitions,
             fn (array $definition) => $definition['scope'] === 'agency_template'
         ));
 
         foreach (Agency::query()->orderBy('id')->get() as $agency) {
             $agencyRoles = [];
-            foreach ($agencyTemplates as $template) {
+            foreach ($agencyTemplates as $agencyDefinition) {
                 $definition = $template;
                 $definition['scope'] = 'agency';
                 $definition['key'] = Role::scopeKey('agency', $agency->id);
