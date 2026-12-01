@@ -150,6 +150,8 @@ class RoleManagementController extends Controller
                 'direct_permission_ids' => $role->permissions()->pluck('permissions.id')->all(),
                 'denied_permission_ids' => $role->deniedPermissions()->pluck('permissions.id')->all(),
                 'effective_permission_ids' => $role->effectivePermissionIds(),
+                'permission_scopes' => $role->permissions()->pluck('permission_role.scope', 'permissions.id'),
+                'effective_permission_scopes' => $role->effectivePermissionScopes(),
             ];
         }
 
@@ -157,11 +159,12 @@ class RoleManagementController extends Controller
             'role' => $roleData,
             'roles' => $roles,
             'permissions' => $permissionQuery->get(['id', 'name', 'slug', 'module', 'description', 'admin_description']),
-            'agencies' => $isAdmin ? Agency::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : ($actor->agency_id ? Agency::query()->whereKey($actor->agency_id)->get(['id', 'name', 'code']) : []),
+            'agencies' => $isAdmin ? Agency::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : ($actor->agency_id ? Agency::query()->whereKey($actor->agency_id)->get(['id', 'name', 'code']) : Agency::query()->where('company_id', $actor->companyId())->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code'])),
             'canEdit' => $isAdmin || $actor->hasPermission('roles.edit'),
             'canManagePermissions' => $isAdmin || $this->canManagePermissions($actor),
             'canEditSystemRoles' => $isAdmin,
             'isSystemAdmin' => $isAdmin,
+            'canChooseAgencyScope' => $isAdmin || ($actor->agency_id === null && $actor->permissionScope('roles.create') === 'company'),
             'actorAgencyId' => $actor->agency_id,
         ];
     }
@@ -170,7 +173,8 @@ class RoleManagementController extends Controller
     {
         $actor = $request->user();
         $isAdmin = $actor->user_type === 'admin';
-        abort_unless($isAdmin || $actor->hasPermission('roles.create'), Response::HTTP_FORBIDDEN);
+        $canManageCompany = $actor->agency_id === null && $actor->permissionScope('roles.create') === 'company';
+        abort_unless($isAdmin || $actor->permissionScope('roles.create') !== null, Response::HTTP_FORBIDDEN);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
