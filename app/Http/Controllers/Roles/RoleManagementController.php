@@ -231,6 +231,7 @@ class RoleManagementController extends Controller
                 'scope_key' => $scopeKey,
                 'parent_id' => $created->parent_id,
                 'permission_ids' => $permissionIds,
+                'permission_scopes' => $permissionScopes,
                 'denied_permission_ids' => $deniedIds,
             ]);
 
@@ -285,6 +286,7 @@ class RoleManagementController extends Controller
 
         $old = [
             'permission_ids' => $role->permissions()->pluck('permissions.id')->all(),
+            'permission_scopes' => $role->permissions()->pluck('permission_role.scope', 'permissions.id'),
             'denied_permission_ids' => $role->deniedPermissions()->pluck('permissions.id')->all(),
         ];
 
@@ -294,6 +296,7 @@ class RoleManagementController extends Controller
 
             AuditLogger::record($actor, 'role.permissions_updated', 'role', $role->id, 'مجوزهای نقش به‌روزرسانی شد.', $old, [
                 'permission_ids' => $permissionIds,
+                'permission_scopes' => $permissionScopes,
                 'denied_permission_ids' => $deniedIds,
             ]);
         });
@@ -318,7 +321,7 @@ class RoleManagementController extends Controller
         $this->assertRoleScope($actor, $role);
         abort_if($role->is_system && ! $isAdmin, Response::HTTP_FORBIDDEN, 'نقش سیستمی فقط توسط مدیر ارشد قابل تغییر است.');
 
-        $old = ['name' => $role->name, 'slug' => $role->slug, 'description' => $role->description, 'parent_id' => $role->parent_id, 'permission_ids' => $role->permissions()->pluck('permissions.id')->all(), 'denied_permission_ids' => $role->deniedPermissions()->pluck('permissions.id')->all()];
+        $old = ['name' => $role->name, 'slug' => $role->slug, 'description' => $role->description, 'parent_id' => $role->parent_id, 'permission_ids' => $role->permissions()->pluck('permissions.id')->all(), 'permission_scopes' => $role->permissions()->pluck('permission_role.scope', 'permissions.id'), 'denied_permission_ids' => $role->deniedPermissions()->pluck('permissions.id')->all()];
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'slug' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9][a-z0-9._-]*$/'],
@@ -367,6 +370,7 @@ class RoleManagementController extends Controller
                 'description' => $role->description,
                 'parent_id' => $role->parent_id,
                 'permission_ids' => $permissionIds,
+                'permission_scopes' => $permissionScopes,
                 'denied_permission_ids' => $deniedIds,
             ];
             AuditLogger::record($actor, 'role.updated', 'role', $role->id, 'نقش، والد یا مجوزهای آن ویرایش شد.', $old, $new);
