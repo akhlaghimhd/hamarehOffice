@@ -25,7 +25,7 @@ class HandleInertiaRequests extends Middleware
                 'canViewAudit' => $request->user()?->user_type === 'admin' || $request->user()?->hasPermission('audit.view'),
                 'canViewPermissionPool' => $request->user()?->user_type === 'admin' || $request->user()?->hasPermission('permissions.view'),
                 'canViewRoles' => $request->user()?->user_type === 'admin' || $request->user()?->hasPermission('roles.view'),
-                'canViewAgencies' => $request->user()?->user_type === 'admin',
+                'canViewAgencies' => $request->user()?->user_type === 'admin' || $request->user()?->permissionScope('agencies.view') === 'company',
                 'canViewLoginHistory' => $request->user()?->user_type === 'admin' || $request->user()?->hasPermission('login_history.view'),
             ],
             'flash' => [
