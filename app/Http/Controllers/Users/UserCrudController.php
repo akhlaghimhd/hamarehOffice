@@ -101,8 +101,12 @@ class UserCrudController extends Controller
         }
         AuditLogger::record($actor, 'user.created', 'user', $createdUser->id, 'کاربر جدید ایجاد شد.', null, ['name' => $createdUser->name, 'last_name' => $createdUser->last_name, 'email' => $createdUser->email, 'employee_code' => $createdUser->employee_code, 'agency_id' => $createdUser->agency_id, 'role_ids' => $roleIds]);
 
-        $redirect = redirect()->route('users.index')->with('success', 'کاربر ایجاد شد. رمز موقت و فعال‌سازی از طریق ایمیل برای او ارسال شده است.');
-        return $redirect->with('mail_notice', $mailFailed ? 'ارسال یکی از ایمیل‌ها ناموفق بود؛ تنظیمات SMTP و گزارش Laravel را بررسی کنید.' : 'در محیط توسعه، ایمیل‌ها در صندوق آزمایشی Mailpit قابل مشاهده‌اند.');
+        $mailNotice = $mailFailed
+            ? 'ارسال یکی از ایمیل‌ها ناموفق بود؛ تنظیمات SMTP و گزارش Laravel را بررسی کنید.'
+            : (app()->environment('local') ? 'ایمیل‌ها در صندوق آزمایشی Mailpit قابل مشاهده‌اند.' : 'ایمیل فعال‌سازی و پیام خوش‌آمدگویی ارسال شدند.');
+        return redirect()->route('users.index')
+            ->with('success', 'کاربر ایجاد شد؛ وضعیت ارسال ایمیل در پیام زیر آمده است.')
+            ->with('mail_notice', $mailNotice);
     }
 
     public function edit(User $user): InertiaResponse
