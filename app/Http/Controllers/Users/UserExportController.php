@@ -6,8 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\UserIndexRequest;
 use App\Models\User;
 use Illuminate\Http\Response;
-use Illuminate\Support\Str;
-use Inertia\Inertia;
 
 class UserExportController extends Controller
 {
