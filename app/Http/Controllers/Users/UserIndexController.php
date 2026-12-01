@@ -63,7 +63,7 @@ class UserIndexController extends Controller
                 'sort' => $sort,
                 'direction' => $direction,
             ],
-            'canCreate' => $isSystemAdmin || $actor->permissionScope('users.create') !== null,
+            'canCreate' => $isSystemAdmin || in_array($actor->permissionScope('users.create'), ['agency', 'company'], true),
             'canEdit' => $isSystemAdmin || $actor->permissionScopeForAny(['users.edit', 'users.manage_roles']) !== null,
             'canDelete' => $isSystemAdmin || $actor->permissionScope('users.delete') !== null,
             'canManageRoles' => $isSystemAdmin || $actor->permissionScope('users.manage_roles') !== null,
