@@ -61,9 +61,9 @@ const restrictedAgencyPermissionSlugs = new Set([
   'login_history.view',
   'hierarchy.manage',
 ])
-const isAgencyScope = computed(() => form.scope === 'agency' || form.scope === 'agency_template')
+const isAgencyScope = computed(() => form.scope === 'agency')
 const isRestrictedForAgency = (permission: Permission) => isAgencyScope.value && restrictedAgencyPermissionSlugs.has(permission.slug)
-const scopeKey = computed(() => form.scope === 'agency' ? 'agency:' + form.agency_id : form.scope === 'agency_template' ? 'agency-template' : 'company')
+const scopeKey = computed(() => form.scope === 'agency' ? 'agency:' + form.agency_id : 'company')
 const restrictedPermissionIds = computed(() => props.restrictedPermissionIds)
 const eligibleParents = computed(() => props.roles.filter(role =>
   role.scope_key === scopeKey.value
@@ -168,7 +168,7 @@ const submit = () => {
   if (props.role) form.put('/roles/' + props.role.id, options)
   else form.post('/roles', options)
 }
-const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : role.scope === 'agency_template' ? 'قالب نمایندگی' : (props.agencies.find(a => a.id === role.agency_id)?.name || 'نمایندگی')
+const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : (props.agencies.find(a => a.id === role.agency_id)?.name || 'نمایندگی')
 </script>
 
 <template>
@@ -206,13 +206,12 @@ const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : role.
               <select v-if="isCreate && isSystemAdmin" id="role-scope" v-model="form.scope" class="app-field w-full">
                 <option value="company">شرکت</option>
                 <option value="agency">نمایندگی مشخص</option>
-                <option value="agency_template">قالب نمایندگی (فقط برای کپی)</option>
               </select>
               <div v-else class="app-field flex w-full items-center bg-slate-50 text-slate-700">
-                {{ form.scope === 'company' ? 'شرکت' : form.scope === 'agency_template' ? 'قالب نمایندگی (فقط برای کپی)' : 'نمایندگی مشخص' }}
+                {{ form.scope === 'company' ? 'شرکت' : 'نمایندگی مشخص' }}
               </div>
               <p class="mt-1 text-[11px] leading-5 text-slate-500">
-                {{ form.scope === 'company' ? 'برای کاربران شرکت اصلی.' : form.scope === 'agency_template' ? 'قابل انتساب به کاربر نیست؛ فقط از روی آن نقش نمایندگی ساخته می‌شود.' : 'فقط برای کاربران همان نمایندگی.' }}
+                {{ form.scope === 'company' ? 'برای کاربران شرکت اصلی.' : 'فقط برای کاربران همان نمایندگی.' }}
               </p>
             </div>
 
@@ -241,7 +240,7 @@ const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : role.
               <p v-if="form.errors.agency_id" class="mt-1 text-xs text-rose-600">{{ form.errors.agency_id }}</p>
             </div>
             <div v-if="isAgencyScope" class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-800">
-              مجوزهای سراسری و حساس سامانه برای نقش نمایندگی و قالب آن قابل انتخاب نیستند؛ این محدودیت در سرور نیز اعمال می‌شود.
+              مجوزهای سراسری و حساس سامانه برای نقش نمایندگی قابل انتخاب نیستند؛ این محدودیت در سرور نیز اعمال می‌شود.
             </div>
 
             <div class="md:col-span-2">
