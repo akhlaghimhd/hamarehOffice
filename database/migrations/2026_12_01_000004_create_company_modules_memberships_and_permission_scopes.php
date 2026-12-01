@@ -34,6 +34,9 @@ return new class extends Migration
             $table->foreign('company_id')->references('id')->on('companies')->restrictOnDelete();
         });
         DB::table('agencies')->whereNull('company_id')->update(['company_id' => $companyId]);
+        Schema::table('agencies', function (Blueprint $table) {
+            $table->uuid('company_id')->nullable(false)->change();
+        });
 
         Schema::create('platform_modules', function (Blueprint $table) {
             $table->uuid('id')->primary();
