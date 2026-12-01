@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Validation\ValidationException;
@@ -53,6 +54,12 @@ class UserCrudController extends Controller
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.create'), Response::HTTP_FORBIDDEN);
         abort_unless($actor->user_type === 'admin' || $actor->agency_id !== null || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN, 'برای ایجاد کاربر در این محدوده، امکان تخصیص نقش لازم است.');
         $data = $request->validated();
+        $avatarFile = $request->file('avatar');
+        $avatarPreset = $data['avatar_preset'] ?? 'orbit';
+        unset($data['avatar'], $data['avatar_preset']);
+        if ($avatarFile) $data['avatar_path'] = $avatarFile->store('avatars', 'public');
+        elseif ($avatarPreset === 'none') $data['avatar_path'] = null;
+        elseif ($avatarPreset) $data['avatar_path'] = 'preset:'.$avatarPreset;
         $employeeCodePrefix = strtoupper($data['employee_code_prefix']);
         try { $employeeCodeNumber = Crypt::decryptString($data['employee_code_token']); } catch (DecryptException) { throw ValidationException::withMessages(['employee_code_prefix' => 'کد پرسنلی معتبر نیست؛ صفحه را تازه‌سازی کنید.']); }
         abort_unless(preg_match('/^\\d{5}$/', $employeeCodeNumber), Response::HTTP_UNPROCESSABLE_ENTITY, 'بخش عددی کد پرسنلی معتبر نیست.');
@@ -104,7 +111,7 @@ class UserCrudController extends Controller
             'mode' => 'edit',
             'employeeCodeNumber' => $employeeCodeNumber,
             'employeeCodeToken' => $hasCodeSuffix ? null : Crypt::encryptString($employeeCodeNumber),
-            'user' => $user->only('id', 'public_id', 'agency_id', 'name', 'last_name', 'email', 'employee_code', 'phone', 'status'),
+            'user' => $user->only('id', 'public_id', 'agency_id', 'name', 'last_name', 'email', 'employee_code', 'phone', 'status', 'avatar_path'),
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'agencies' => $actor->user_type === 'admin' ? Agency::orderBy('name')->get(['id', 'name', 'code', 'status']) : [],
             'actorAgencyId' => $actor->agency_id,
@@ -123,10 +130,19 @@ class UserCrudController extends Controller
         abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
 
+        $oldAvatarPath = $user->avatar_path;
         $oldValues = $user->only('name', 'last_name', 'email', 'employee_code', 'phone', 'status');
         $oldValues['agency_id'] = $user->agency_id;
         $oldValues['role_ids'] = $user->roles()->pluck('roles.id')->all();
         $data = $request->validated();
+        $avatarFile = $request->file('avatar');
+        $avatarPreset = $data['avatar_preset'] ?? '';
+        unset($data['avatar'], $data['avatar_preset']);
+        if ($actor->user_type === 'admin' || $actor->hasPermission('users.edit')) {
+            if ($avatarFile) $data['avatar_path'] = $avatarFile->store('avatars', 'public');
+            elseif ($avatarPreset === 'none') $data['avatar_path'] = null;
+            elseif ($avatarPreset) $data['avatar_path'] = 'preset:'.$avatarPreset;
+        }
         $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : null;
         $targetAgencyId = $actor->user_type === 'admin' ? ($data['agency_id'] ?? $user->agency_id) : $actor->agency_id;
         unset($data['role_ids'], $data['permission_ids'], $data['employee_code'], $data['user_type'], $data['manager_id'], $data['employee_code_prefix'], $data['employee_code_token']);
@@ -155,6 +171,9 @@ class UserCrudController extends Controller
             if ($roleIds !== null) $user->roles()->sync($roleIds);
         });
         $updatedUser = $user->fresh();
+        if ($oldAvatarPath && $oldAvatarPath !== $updatedUser->avatar_path && ! str_starts_with($oldAvatarPath, 'preset:')) {
+            Storage::disk('public')->delete($oldAvatarPath);
+        }
         $newValues = $updatedUser->only('name', 'last_name', 'email', 'employee_code', 'phone', 'status');
         $newValues['agency_id'] = $updatedUser->agency_id;
         $newValues['role_ids'] = $updatedUser->roles()->pluck('roles.id')->all();
