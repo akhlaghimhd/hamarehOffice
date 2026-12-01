@@ -17,7 +17,7 @@ const presets: Record<string, { emoji: string; gradient: string }> = {
 }
 const presetKey = computed(() => props.avatarPath?.startsWith('preset:') ? props.avatarPath.slice(7) : '')
 const preset = computed(() => presets[presetKey.value])
-const imageUrl = computed(() => props.avatarPath && !props.avatarPath.startsWith('preset:') ? (props.avatarPath.startsWith('/') ? props.avatarPath : '/storage/' + props.avatarPath) : '')
+const imageUrl = computed(() => props.avatarPath && !props.avatarPath.startsWith('preset:') ? ((props.avatarPath.startsWith('/') || props.avatarPath.startsWith('http') || props.avatarPath.startsWith('blob:') || props.avatarPath.startsWith('data:')) ? props.avatarPath : '/storage/' + props.avatarPath) : '')
 const dimension = computed(() => props.size === 'lg' ? 'size-20 text-3xl' : props.size === 'sm' ? 'size-8 text-sm' : 'size-10 text-lg')
 const initial = computed(() => props.name.trim().charAt(0) || 'هـ')
 </script>
