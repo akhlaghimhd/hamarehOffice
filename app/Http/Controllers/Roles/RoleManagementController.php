@@ -40,7 +40,8 @@ class RoleManagementController extends Controller
                 'users_count' => $role->users_count,
                 'direct_permission_ids' => $role->permissions->pluck('id')->all(),
                 'denied_permission_ids' => $role->deniedPermissions->pluck('id')->all(),
-                'effective_permission_ids' => $role->effectivePermissionIds(),\n                'permission_scopes' => $role->permissions()->pluck('permission_role.scope', 'permissions.id'),
+                'effective_permission_ids' => $role->effectivePermissionIds(),
+                'permission_scopes' => $role->permissions()->pluck('permission_role.scope', 'permissions.id'),
                 'permissions' => $role->permissions,
                 'denied_permissions' => $role->deniedPermissions,
             ]);
@@ -115,7 +116,8 @@ class RoleManagementController extends Controller
             'users_count' => $item->users_count,
             'direct_permission_ids' => $item->permissions()->pluck('permissions.id')->all(),
             'denied_permission_ids' => $item->deniedPermissions()->pluck('permissions.id')->all(),
-            'effective_permission_ids' => $item->effectivePermissionIds(),\n            'permission_scopes' => $item->permissions()->pluck('permission_role.scope', 'permissions.id'),
+            'effective_permission_ids' => $item->effectivePermissionIds(),
+            'permission_scopes' => $item->permissions()->pluck('permission_role.scope', 'permissions.id'),
         ]);
 
         $permissionQuery = Permission::query()->orderBy('module')->orderBy('name');
