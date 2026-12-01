@@ -45,7 +45,7 @@ Route::middleware(['auth', 'account.setup'])->group(function () {
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
         ]);
         $request->user()->forceFill([
-            'password' => Hash::make($request->string('password')->toString()),
+            'password' => Hash::make($request->input('password')),
             'must_change_password' => false,
         ])->save();
         return redirect()->route('dashboard')->with('success', 'رمز عبور شما با موفقیت تنظیم شد.');
