@@ -63,6 +63,97 @@ class RoleManagementController extends Controller
         ]);
     }
 
+    public function createForm(Request $request): InertiaResponse
+    {
+        $actor = $request->user();
+        $isAdmin = $actor->user_type === 'admin';
+        abort_unless($isAdmin || $actor->hasPermission('roles.create'), Response::HTTP_FORBIDDEN);
+
+        return Inertia::render('Roles/Form', $this->formPageProps($request, null));
+    }
+
+    public function editForm(Request $request, Role $role): InertiaResponse
+    {
+        $actor = $request->user();
+        $isAdmin = $actor->user_type === 'admin';
+        $canEdit = $isAdmin || $actor->hasPermission('roles.edit');
+        $canManagePermissions = $isAdmin || $this->canManagePermissions($actor);
+        abort_unless($canEdit || $canManagePermissions, Response::HTTP_FORBIDDEN);
+        $this->assertRoleScope($actor, $role);
+        abort_if($role->is_system && ! $isAdmin && ! $canManagePermissions, Response::HTTP_FORBIDDEN, 'نقش سیستمی فقط توسط مدیر ارشد یا مدیر مجوزها قابل مدیریت است.');
+
+        return Inertia::render('Roles/Form', $this->formPageProps($request, $role));
+    }
+
+    private function formPageProps(Request $request, ?Role $role): array
+    {
+        $actor = $request->user();
+        $isAdmin = $actor->user_type === 'admin';
+        $query = Role::query()->with('parent:id,name')->withCount('users')->orderBy('name');
+        if (! $isAdmin) {
+            if ($actor->agency_id) {
+                $query->where(fn ($scope) => $scope
+                    ->where(fn ($actual) => $actual->where('scope', 'agency')->where('agency_id', $actor->agency_id))
+                    ->orWhere('scope', 'agency_template'));
+            } else {
+                $query->where('scope', 'company')->whereNull('agency_id');
+            }
+        }
+
+        $roles = $query->get()->map(fn (Role $item) => [
+            'id' => $item->id,
+            'name' => $item->name,
+            'slug' => $item->slug,
+            'description' => $item->description,
+            'is_system' => $item->is_system,
+            'scope' => $item->scope,
+            'scope_key' => $item->scope_key,
+            'agency_id' => $item->agency_id,
+            'parent_id' => $item->parent_id,
+            'parent' => $item->parent ? ['id' => $item->parent->id, 'name' => $item->parent->name] : null,
+            'users_count' => $item->users_count,
+            'direct_permission_ids' => $item->permissions()->pluck('permissions.id')->all(),
+            'denied_permission_ids' => $item->deniedPermissions()->pluck('permissions.id')->all(),
+            'effective_permission_ids' => $item->effectivePermissionIds(),
+        ]);
+
+        $permissionQuery = Permission::query()->orderBy('module')->orderBy('name');
+        if (! $isAdmin) $permissionQuery->whereIn('id', $this->allowedPermissionIds($actor));
+
+        $roleData = null;
+        if ($role) {
+            $role->load('parent:id,name');
+            $roleData = [
+                'id' => $role->id,
+                'name' => $role->name,
+                'slug' => $role->slug,
+                'description' => $role->description,
+                'is_system' => $role->is_system,
+                'scope' => $role->scope,
+                'scope_key' => $role->scope_key,
+                'agency_id' => $role->agency_id,
+                'parent_id' => $role->parent_id,
+                'parent' => $role->parent ? ['id' => $role->parent->id, 'name' => $role->parent->name] : null,
+                'users_count' => $role->users()->count(),
+                'direct_permission_ids' => $role->permissions()->pluck('permissions.id')->all(),
+                'denied_permission_ids' => $role->deniedPermissions()->pluck('permissions.id')->all(),
+                'effective_permission_ids' => $role->effectivePermissionIds(),
+            ];
+        }
+
+        return [
+            'role' => $roleData,
+            'roles' => $roles,
+            'permissions' => $permissionQuery->get(['id', 'name', 'slug', 'module', 'description', 'admin_description']),
+            'agencies' => $isAdmin ? Agency::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : [],
+            'canEdit' => $isAdmin || $actor->hasPermission('roles.edit'),
+            'canManagePermissions' => $isAdmin || $this->canManagePermissions($actor),
+            'canEditSystemRoles' => $isAdmin,
+            'isSystemAdmin' => $isAdmin,
+            'actorAgencyId' => $actor->agency_id,
+        ];
+    }
+
     public function store(Request $request)
     {
         $actor = $request->user();
