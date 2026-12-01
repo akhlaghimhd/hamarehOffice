@@ -40,7 +40,7 @@ class RoleManagementController extends Controller
                 'users_count' => $role->users_count,
                 'direct_permission_ids' => $role->permissions->pluck('id')->all(),
                 'denied_permission_ids' => $role->deniedPermissions->pluck('id')->all(),
-                'effective_permission_ids' => $role->effectivePermissionIds(),
+                'effective_permission_ids' => $role->effectivePermissionIds(),\n                'permission_scopes' => $role->permissions()->pluck('permission_role.scope', 'permissions.id'),
                 'permissions' => $role->permissions,
                 'denied_permissions' => $role->deniedPermissions,
             ]);
@@ -115,7 +115,7 @@ class RoleManagementController extends Controller
             'users_count' => $item->users_count,
             'direct_permission_ids' => $item->permissions()->pluck('permissions.id')->all(),
             'denied_permission_ids' => $item->deniedPermissions()->pluck('permissions.id')->all(),
-            'effective_permission_ids' => $item->effectivePermissionIds(),
+            'effective_permission_ids' => $item->effectivePermissionIds(),\n            'permission_scopes' => $item->permissions()->pluck('permission_role.scope', 'permissions.id'),
         ]);
 
         $permissionQuery = Permission::query()->orderBy('module')->orderBy('name');
@@ -212,7 +212,7 @@ class RoleManagementController extends Controller
             ]);
 
             if ($isAdmin || $this->canManagePermissions($actor)) {
-                $created->permissions()->sync($permissionIds);
+                $created->permissions()->sync($this->permissionSyncData($permissionIds, $scope));
                 $created->deniedPermissions()->sync($deniedIds);
             }
 
@@ -276,7 +276,7 @@ class RoleManagementController extends Controller
         ];
 
         DB::transaction(function () use ($role, $actor, $permissionIds, $deniedIds, $old) {
-            $role->permissions()->sync($permissionIds);
+            $role->permissions()->sync($this->permissionSyncData($permissionIds, $role->scope));
             $role->deniedPermissions()->sync($deniedIds);
 
             AuditLogger::record($actor, 'role.permissions_updated', 'role', $role->id, 'مجوزهای نقش به‌روزرسانی شد.', $old, [
@@ -385,6 +385,19 @@ class RoleManagementController extends Controller
         $role->delete();
         AuditLogger::record($actor, 'role.deleted', 'role', $role->id, 'نقش حذف شد.', $old, null);
         return back()->with('success', 'نقش با موفقیت حذف شد.');
+    }
+
+    private function permissionSyncData(array $permissionIds, string $roleScope): array
+    {
+        $scope = match ($roleScope) {
+            'company' => 'company',
+            'agency' => 'agency',
+            default => 'self',
+        };
+
+        return collect($permissionIds)->unique()->mapWithKeys(
+            fn (string $permissionId) => [$permissionId => ['scope' => $scope]]
+        )->all();
     }
 
     private function canManagePermissions($actor): bool
