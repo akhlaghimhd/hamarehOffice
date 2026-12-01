@@ -23,7 +23,28 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.store');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'account.setup'])->group(function () {
+    Route::get('/email/verify', fn (Request $request) => Inertia::render('Auth/VerifyEmail', ['status' => $request->session()->get('status')]))->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
+        $request->fulfill();
+        return redirect()->route('dashboard')->with('success', 'ایمیل حساب شما تأیید شد.');
+    })->middleware('signed')->name('verification.verify');
+    Route::post('/email/verification-notification', function (Request $request) {
+        $request->user()->sendEmailVerificationNotification();
+        return back()->with('status', 'لینک فعال‌سازی دوباره ارسال شد.');
+    })->middleware('throttle:6,1')->name('verification.send');
+
+    Route::get('/force-password', fn () => Inertia::render('Auth/ForcePassword'))->name('password.force');
+    Route::post('/force-password', function (Request $request) {
+        $request->validate([
+            'password' => ['required', 'confirmed', PasswordRule::defaults()],
+        ]);
+        $request->user()->forceFill([
+            'password' => Hash::make($request->string('password')->toString()),
+            'must_change_password' => false,
+        ])->save();
+        return redirect()->route('dashboard')->with('success', 'رمز عبور شما با موفقیت تنظیم شد.');
+    })->name('password.force.update');
     Route::get('/', fn () => redirect()->route('dashboard'));
     Route::get('/dashboard', function () {
         $actor = request()->user();
