@@ -130,7 +130,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
         $scopes = [];
         // Legacy direct grants are temporarily constrained to the user's own organization.
         if ($this->permissions()->where('permissions.id', $permissionId)->exists()) {
-            $scopes[] = $this->agency_id ? PermissionScope::AGENCY : PermissionScope::COMPANY;
+            $scopes[] = PermissionScope::SELF;
         }
 
         foreach ($this->roles()->get() as $role) {
