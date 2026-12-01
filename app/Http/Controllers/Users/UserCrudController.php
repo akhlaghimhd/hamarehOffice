@@ -49,7 +49,7 @@ class UserCrudController extends Controller
     public function store(UserStoreRequest $request)
     {
         $actor = $request->user();
-        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.create'), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->permissionScope('users.create') !== null, Response::HTTP_FORBIDDEN);
         abort_unless($actor->user_type === 'admin' || $actor->agency_id !== null || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN, 'برای ایجاد کاربر در این محدوده، امکان تخصیص نقش لازم است.');
         $data = $request->validated();
         $employeeCodePrefix = strtoupper($data['employee_code_prefix']);
@@ -126,7 +126,7 @@ class UserCrudController extends Controller
     public function update(UserUpdateRequest $request, User $user)
     {
         $actor = $request->user();
-        abort_unless($actor->user_type === 'admin' || $actor->hasPermission('users.edit') || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN);
+        abort_unless($actor->user_type === 'admin' || $actor->canManageUserWithPermission('users.edit', $user) || $actor->canManageUserWithPermission('users.manage_roles', $user), Response::HTTP_FORBIDDEN);
         $this->assertInScope($actor, $user);
 
         $oldValues = $user->only('name', 'last_name', 'email', 'employee_code', 'phone', 'status');
@@ -137,7 +137,7 @@ class UserCrudController extends Controller
         $targetAgencyId = $actor->user_type === 'admin' ? ($data['agency_id'] ?? $user->agency_id) : ($actor->agency_id !== null ? $actor->agency_id : ($this->canAssignAgency($actor) ? ($data['agency_id'] ?? $user->agency_id) : $user->agency_id));
         unset($data['role_ids'], $data['permission_ids'], $data['employee_code'], $data['user_type'], $data['manager_id'], $data['employee_code_prefix'], $data['employee_code_token']);
         if ($actor->user_type === 'admin' || $this->canAssignAgency($actor)) $data['agency_id'] = $targetAgencyId; else unset($data['agency_id']);
-        if ($actor->user_type === 'admin' || $actor->hasPermission('users.edit')) {
+        if ($actor->user_type === 'admin' || $actor->canManageUserWithPermission('users.edit', $user)) {
             $prefix = strtoupper((string) $request->validated('employee_code_prefix', explode('-', (string) $user->employee_code, 2)[0]));
             $suffix = explode('-', (string) $user->employee_code, 2)[1] ?? '';
             if ($suffix === '') {
@@ -151,7 +151,7 @@ class UserCrudController extends Controller
         $this->validateTargetAgencyScope($actor, $targetAgencyId);
         $this->validateRoleScope($actor, $roleIds ?? [], $targetAgencyId);
         if (! $this->canActivate($actor) || ! $actor->canManageUserWithPermission('users.activate', $user)) unset($data['status']);
-        if ($actor->user_type !== 'admin' && ! $actor->hasPermission('users.edit')) {
+        if ($actor->user_type !== 'admin' && ! $actor->canManageUserWithPermission('users.edit', $user)) {
             $data = [];
         }
         if (! $this->canResetPassword($actor) || ! $actor->canManageUserWithPermission('users.reset_password', $user) || empty($data['password'])) unset($data['password']);
