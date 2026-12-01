@@ -244,22 +244,42 @@ const permissionCount = computed(() => effectivePermissionIds.value.length)
             <button type="button" class="app-button-secondary h-8 px-2 text-xs" @click="expandedRoles = new Set()">بستن همه</button>
           </div>
         </div>
-        <div class="max-h-[70vh] overflow-y-auto p-2">
-          <div v-if="treeRows.length" class="space-y-1">
-            <div v-for="{ role, depth, hasChildren } in treeRows" :key="role.id" class="flex items-center gap-1 rounded-lg border px-1.5" :class="selectedRoleId === role.id ? 'border-violet-200 bg-violet-50' : 'border-transparent hover:bg-slate-50'">
-              <button type="button" class="flex size-7 shrink-0 items-center justify-center rounded text-slate-400" :style="{ marginRight: (depth * 14) + 'px' }" :disabled="!hasChildren" @click="toggleRoleExpanded(role.id)">
-                <ChevronDown v-if="hasChildren" class="size-4" :class="{ '-rotate-90': !expandedRoles.has(role.id) }" />
-                <span v-else class="size-1.5 rounded-full bg-slate-300" />
+        <div class="max-h-[70vh] overflow-y-auto bg-slate-50/60 p-3">
+          <div v-if="treeRows.length" class="space-y-1.5">
+            <div v-for="{ role, depth, hasChildren } in treeRows" :key="role.id"
+              class="group relative flex min-w-0 items-center gap-1.5 rounded-xl border px-2 py-1.5 transition-colors"
+              :class="selectedRoleId === role.id ? 'border-violet-200 bg-white shadow-sm ring-1 ring-violet-100' : 'border-transparent bg-white/70 hover:border-slate-200 hover:bg-white'">
+              <span v-if="depth > 0" class="pointer-events-none absolute bottom-1/2 right-3 h-[calc(100%+0.5rem)] w-px bg-slate-200" :style="{ right: (12 + (depth - 1) * 16) + 'px' }"></span>
+              <span v-if="depth > 0" class="pointer-events-none absolute right-3 top-1/2 h-px w-3 bg-slate-200" :style="{ right: (12 + (depth - 1) * 16) + 'px' }"></span>
+              <div class="flex shrink-0 items-center" :style="{ paddingRight: (depth * 16) + 'px' }">
+                <button type="button" class="flex size-7 items-center justify-center rounded-lg transition-colors"
+                  :class="hasChildren ? 'text-slate-500 hover:bg-violet-50 hover:text-violet-700' : 'text-slate-300'"
+                  :disabled="!hasChildren" :aria-label="hasChildren ? (expandedRoles.has(role.id) ? 'بستن زیرنقش‌ها' : 'باز کردن زیرنقش‌ها') : 'نقش بدون زیرنقش'"
+                  @click="toggleRoleExpanded(role.id)">
+                  <ChevronDown v-if="hasChildren" class="size-4 transition-transform" :class="{ '-rotate-90': !expandedRoles.has(role.id) }" />
+                  <span v-else class="size-1.5 rounded-full bg-current" />
+                </button>
+              </div>
+              <button type="button" class="min-w-0 flex-1 rounded-lg py-1.5 text-right" @click="selectedRoleId = role.id; roleForm.permission_ids = [...role.direct_permission_ids]; roleForm.denied_permission_ids = [...role.denied_permission_ids]; roleForm.parent_id = role.parent_id ?? ''; roleForm.scope = role.scope; roleForm.agency_id = role.agency_id ?? ''">
+                <span class="flex min-w-0 items-center gap-1.5">
+                  <span class="truncate text-xs font-semibold" :class="selectedRoleId === role.id ? 'text-violet-900' : 'text-slate-800'">{{ role.name }}</span>
+                  <span v-if="role.is_system" class="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500">سیستمی</span>
+                </span>
+                <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-500">
+                  <span>{{ scopeLabel(role) }}</span>
+                  <span class="text-slate-300">•</span>
+                  <span>{{ role.effective_permission_ids.length.toLocaleString('fa-IR') }} مجوز</span>
+                  <span class="text-slate-300">•</span>
+                  <span>{{ role.users_count.toLocaleString('fa-IR') }} کاربر</span>
+                </span>
               </button>
-              <button type="button" class="min-w-0 flex-1 py-2 text-right" @click="selectedRoleId = role.id; roleForm.permission_ids = [...role.direct_permission_ids]; roleForm.denied_permission_ids = [...role.denied_permission_ids]; roleForm.parent_id = role.parent_id ?? ''; roleForm.scope = role.scope; roleForm.agency_id = role.agency_id ?? ''">
-                <span class="block truncate text-xs font-bold text-slate-800">{{ role.name }}</span>
-                <span class="mt-0.5 block text-[10px] text-slate-500">{{ role.effective_permission_ids.length.toLocaleString('fa-IR') }} مجوز · {{ role.users_count.toLocaleString('fa-IR') }} کاربر</span>
-              </button>
-              <button v-if="canEdit && (!role.is_system || canEditSystemRoles) && role.scope !== 'agency_template'" type="button" class="flex size-7 items-center justify-center rounded text-slate-400 hover:text-violet-700" title="ویرایش" @click="openEdit(role)"><Pencil class="size-3.5" /></button>
-              <button v-if="canDelete && !role.is_system && role.scope !== 'agency_template' && !hasChildren" type="button" class="flex size-7 items-center justify-center rounded text-slate-400 hover:text-rose-600" title="حذف" @click="removeRole(role)"><Trash2 class="size-3.5" /></button>
+              <div class="flex shrink-0 items-center gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
+                <button v-if="canEdit && (!role.is_system || canEditSystemRoles) && role.scope !== 'agency_template'" type="button" class="flex size-7 items-center justify-center rounded-lg text-slate-400 hover:bg-violet-50 hover:text-violet-700" title="ویرایش نقش" @click="openEdit(role)"><Pencil class="size-3.5" /></button>
+                <button v-if="canDelete && !role.is_system && role.scope !== 'agency_template' && !hasChildren" type="button" class="flex size-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="حذف نقش" @click="removeRole(role)"><Trash2 class="size-3.5" /></button>
+              </div>
             </div>
           </div>
-          <div v-else class="py-8 text-center text-xs text-slate-500">نقشی پیدا نشد.</div>
+          <div v-else class="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center text-xs text-slate-500">نقشی پیدا نشد.</div>
         </div>
       </aside>
 
