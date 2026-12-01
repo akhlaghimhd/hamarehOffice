@@ -8,6 +8,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -49,6 +50,7 @@ class RoleManagementController extends Controller
 
         return Inertia::render('Roles/Index', [
             'roles' => $roles,
+            'savedRoleId' => fn () => session('saved_role_id'),
             'permissions' => $permissionQuery->get(['id', 'name', 'slug', 'module', 'description', 'admin_description']),
             'agencies' => $isAdmin ? Agency::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : [],
             'canCreate' => $isAdmin || $actor->hasPermission('roles.create'),
@@ -104,18 +106,40 @@ class RoleManagementController extends Controller
         if (! $isAdmin && $this->canManagePermissions($actor)) $this->validatePermissionScope($actor, array_merge($permissionIds, $deniedIds));
         if ($parent) $this->validateDeniedIdsAgainstParent($parent, $deniedIds);
 
-        $role = Role::create([
-            'name' => $data['name'], 'slug' => $data['slug'], 'description' => $data['description'] ?? null,
-            'scope' => $scope, 'scope_key' => $scopeKey, 'agency_id' => $agencyId,
-            'parent_id' => $parent?->id, 'is_system' => false,
-        ]);
-        if ($isAdmin || $this->canManagePermissions($actor)) {
-            $role->permissions()->sync($permissionIds);
-            $role->deniedPermissions()->sync($deniedIds);
-        }
-        AuditLogger::record($actor, 'role.created', 'role', $role->id, 'نقش جدید ایجاد شد.', null, ['name' => $role->name, 'slug' => $role->slug, 'scope_key' => $scopeKey, 'parent_id' => $role->parent_id, 'permission_ids' => $permissionIds, 'denied_permission_ids' => $deniedIds]);
+        $role = DB::transaction(function () use ($actor, $isAdmin, $data, $scope, $scopeKey, $agencyId, $parent, $permissionIds, $deniedIds) {
+            $created = Role::create([
+                'name' => $data['name'],
+                'slug' => $data['slug'],
+                'description' => $data['description'] ?? null,
+                'scope' => $scope,
+                'scope_key' => $scopeKey,
+                'agency_id' => $agencyId,
+                'parent_id' => $parent?->id,
+                'is_system' => false,
+            ]);
 
-        return back()->with('success', 'نقش جدید با موفقیت ایجاد شد.');
+            if ($isAdmin || $this->canManagePermissions($actor)) {
+                $created->permissions()->sync($permissionIds);
+                $created->deniedPermissions()->sync($deniedIds);
+            }
+
+            AuditLogger::record($actor, 'role.created', 'role', $created->id, 'نقش جدید ایجاد شد.', null, [
+                'name' => $created->name,
+                'slug' => $created->slug,
+                'scope_key' => $scopeKey,
+                'parent_id' => $created->parent_id,
+                'permission_ids' => $permissionIds,
+                'denied_permission_ids' => $deniedIds,
+            ]);
+
+            return $created->fresh();
+        });
+
+        abort_unless($role && Role::query()->whereKey($role->id)->exists(), Response::HTTP_INTERNAL_SERVER_ERROR, 'نقش ایجاد شد اما در بررسی نهایی پایگاه داده پیدا نشد.');
+
+        return redirect()->route('roles.index')
+            ->with('success', 'نقش «'.$role->name.'» ذخیره و تأیید شد.')
+            ->with('saved_role_id', $role->id);
     }
 
     public function updatePermissions(Request $request, Role $role)
@@ -198,7 +222,7 @@ class RoleManagementController extends Controller
         $new = ['name' => $role->name, 'slug' => $role->slug, 'description' => $role->description, 'parent_id' => $role->parent_id, 'permission_ids' => $permissionIds, 'denied_permission_ids' => $deniedIds];
         AuditLogger::record($actor, 'role.updated', 'role', $role->id, 'نقش، والد یا مجوزهای آن ویرایش شد.', $old, $new);
 
-        return back()->with('success', 'تغییرات نقش با موفقیت ذخیره شد.');
+        return redirect()->route('roles.index')->with('success', 'تغییرات نقش «'.$role->name.'» ذخیره شد.')->with('saved_role_id', $role->id);
     }
 
     public function destroy(Request $request, Role $role)
