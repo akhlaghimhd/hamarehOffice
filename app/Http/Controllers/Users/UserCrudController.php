@@ -61,7 +61,8 @@ class UserCrudController extends Controller
         $targetAgencyId = $this->canAssignAgency($actor) ? ($data['agency_id'] ?? null) : $actor->agency_id;
         unset($data['role_ids'], $data['permission_ids'], $data['employee_code_prefix'], $data['employee_code_token'], $data['password'], $data['password_confirmation']);
         $data['employee_code'] = $employeeCode;
-        $this->validateTargetAgencyScope($actor, $targetAgencyId);\n        $this->validateRoleScope($actor, $roleIds, $targetAgencyId);
+        $this->validateTargetAgencyScope($actor, $targetAgencyId);
+        $this->validateRoleScope($actor, $roleIds, $targetAgencyId);
 
         $data['agency_id'] = $targetAgencyId;
         $data['manager_id'] = null; // reporting/authority comes from role assignments, not a manually selected person
@@ -147,7 +148,8 @@ class UserCrudController extends Controller
             if (User::withTrashed()->where('employee_code', $newCode)->where('id', '!=', $user->id)->exists()) throw ValidationException::withMessages(['employee_code_prefix' => 'این کد پرسنلی قبلاً ثبت شده است.']);
             $data['employee_code'] = $newCode;
         }
-        $this->validateTargetAgencyScope($actor, $targetAgencyId);\n        $this->validateRoleScope($actor, $roleIds ?? [], $targetAgencyId);
+        $this->validateTargetAgencyScope($actor, $targetAgencyId);
+        $this->validateRoleScope($actor, $roleIds ?? [], $targetAgencyId);
         if (! $this->canActivate($actor) || ! $actor->canManageUserWithPermission('users.activate', $user)) unset($data['status']);
         if ($actor->user_type !== 'admin' && ! $actor->hasPermission('users.edit')) {
             $data = [];
