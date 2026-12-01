@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
+import UserAvatar from '@/Components/UserAvatar.vue'
 import { ArrowRight, Eye, EyeOff, Save, UserRound, ShieldCheck, KeyRound, BadgeCheck } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 
-type UserData = { id: string; public_id: string; agency_id: string | null; name: string; last_name: string | null; email: string; employee_code: string | null; phone: string | null; status: string }
+type UserData = { id: string; public_id: string; avatar_path: string | null; agency_id: string | null; name: string; last_name: string | null; email: string; employee_code: string | null; phone: string | null; status: string }
 type RoleOption = { id: string; name: string; slug: string; scope: string; scope_key: string; agency_id: string | null; effective_permission_ids: string[] }
 type AgencyOption = { id: string; name: string; code: string }
 const props = defineProps<{
@@ -15,6 +16,20 @@ const props = defineProps<{
 }>()
 const isEdit = props.mode === 'edit'
 const showPassword = ref(false)
+const initialAvatarPreset = props.user?.avatar_path?.startsWith('preset:') ? props.user.avatar_path.slice(7) : (props.user?.avatar_path ? '' : 'orbit')
+const avatarOptions = [
+  { id: 'orbit', label: 'فضایی', emoji: '🪐' }, { id: 'fox', label: 'روباه', emoji: '🦊' },
+  { id: 'spark', label: 'درخشان', emoji: '✨' }, { id: 'bot', label: 'ربات', emoji: '🤖' },
+  { id: 'cat', label: 'گربه', emoji: '🐱' }, { id: 'plant', label: 'سبز', emoji: '🌱' },
+  { id: 'rocket', label: 'موشک', emoji: '🚀' }, { id: 'wave', label: 'موج', emoji: '🌊' },
+  { id: 'moon', label: 'ماه', emoji: '🌙' }, { id: 'rainbow', label: 'رنگین‌کمان', emoji: '🌈' },
+  { id: 'heart', label: 'قلب', emoji: '💖' }, { id: 'mushroom', label: 'قارچ', emoji: '🍄' },
+]
+const chooseAvatarPreset = (id: string) => { form.avatar_preset = id; form.avatar = null }
+const chooseAvatarFile = (event: Event) => {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (file) { form.avatar = file; form.avatar_preset = '' }
+}
 const currentEmployeeCode = props.user?.employee_code ?? ''
 const codeParts = currentEmployeeCode.includes('-') ? currentEmployeeCode.split('-', 2) : ['HY', '']
 const form = useForm({
@@ -27,6 +42,8 @@ const form = useForm({
   employee_code_token: props.employeeCodeToken ?? '',
   status: props.user?.status ?? 'active',
   role_ids: props.selectedRoleIds ?? [],
+  avatar: null as File | null,
+  avatar_preset: initialAvatarPreset,
   password: '',
   password_confirmation: '',
 })
@@ -65,6 +82,29 @@ const submit = () => isEdit
         <div><label for="employee_code_prefix" class="mb-1.5 block text-xs font-semibold text-slate-600">کد پرسنلی</label><div class="flex items-center gap-2" dir="ltr"><input id="employee_code_prefix" v-model="form.employee_code_prefix" maxlength="8" class="app-field w-24 shrink-0 text-left uppercase" :disabled="!canEditUser" autocomplete="off" /><span class="text-sm font-bold text-slate-400">-</span><div class="relative min-w-0 flex-1"><input :value="employeeCodeNumber" readonly class="app-field w-full bg-slate-100/80 pr-10 text-left text-slate-500" dir="ltr" /><BadgeCheck class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-violet-500" /></div></div><p v-if="form.errors.employee_code_prefix" class="mt-1 text-xs text-rose-600">{{ form.errors.employee_code_prefix }}</p><input v-if="form.employee_code_token" v-model="form.employee_code_token" type="hidden" /></div>
         <div><label for="phone" class="mb-1.5 block text-xs font-semibold text-slate-600">شماره موبایل</label><input id="phone" v-model="form.phone" type="tel" dir="ltr" class="app-field w-full text-left" :disabled="!canEditUser" autocomplete="tel" /><p v-if="form.errors.phone" class="mt-1 text-xs text-rose-600">{{ form.errors.phone }}</p></div>
         <div><label for="status" class="mb-1.5 block text-xs font-semibold text-slate-600">وضعیت حساب</label><select id="status" v-model="form.status" class="app-field w-full" :disabled="!canEditUser || !canActivate"><option value="active">فعال</option><option value="inactive">غیرفعال</option></select><p v-if="!canActivate" class="mt-1 text-[11px] text-slate-400">برای تغییر وضعیت، مجوز فعال/غیرفعال‌سازی لازم است.</p><p v-if="form.errors.status" class="mt-1 text-xs text-rose-600">{{ form.errors.status }}</p></div>
+      </div>
+
+      <div class="border-t border-slate-100 px-4 py-4 sm:px-5">
+        <div class="flex items-center gap-3">
+          <UserAvatar :avatar-path="form.avatar ? null : (form.avatar_preset ? 'preset:' + form.avatar_preset : user?.avatar_path)" :name="[form.name, form.last_name].filter(Boolean).join(' ')" size="lg" />
+          <div class="min-w-0 flex-1">
+            <h3 class="text-sm font-bold text-slate-800">آواتار کاربر</h3>
+            <p class="mt-1 text-xs leading-5 text-slate-500">یک آواتار داخلی انتخاب کنید یا تصویر خودتان را بارگذاری کنید (حداکثر ۲ مگابایت).</p>
+            <label class="app-button-secondary mt-2 inline-flex h-9 cursor-pointer px-3 text-xs">
+              بارگذاری تصویر
+              <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="!canEditUser" @change="chooseAvatarFile" />
+            </label>
+            <p v-if="form.errors.avatar" class="mt-1 text-xs text-rose-600">{{ form.errors.avatar }}</p>
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-12">
+          <button v-for="avatar in avatarOptions" :key="avatar.id" type="button" :disabled="!canEditUser" :title="avatar.label" class="flex flex-col items-center gap-1 rounded-xl border p-2 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-50 disabled:opacity-50" :class="form.avatar_preset === avatar.id ? 'border-violet-400 bg-violet-50 ring-2 ring-violet-200' : 'border-slate-100 bg-white'" @click="chooseAvatarPreset(avatar.id)">
+            <span class="text-xl">{{ avatar.emoji }}</span><span class="text-[9px] text-slate-500">{{ avatar.label }}</span>
+          </button>
+          <button type="button" :disabled="!canEditUser" class="flex flex-col items-center gap-1 rounded-xl border p-2 transition hover:border-slate-300 disabled:opacity-50" :class="form.avatar_preset === 'none' ? 'border-violet-400 bg-violet-50 ring-2 ring-violet-200' : 'border-slate-100 bg-white'" @click="chooseAvatarPreset('none')">
+            <span class="text-xl">👤</span><span class="text-[9px] text-slate-500">بدون آواتار</span>
+          </button>
+        </div>
       </div>
 
       <div v-if="!isEdit" class="mx-4 mb-4 flex items-start gap-3 rounded-xl border border-violet-100 bg-violet-50/70 p-3.5 sm:mx-5">
