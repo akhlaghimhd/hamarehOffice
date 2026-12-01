@@ -17,7 +17,27 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
+
+Route::post('/email/verification-notification', function (Request $request) {
+    $user = $request->user();
+    if (! $user) {
+        $data = $request->validate(['email' => ['required', 'email', 'max:255']]);
+        $email = mb_strtolower(trim($data['email']));
+        $user = User::query()->where('email', $email)->whereNull('email_verified_at')->first();
+    }
+
+    if ($user && ! $user->hasVerifiedEmail()) {
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\\Throwable $exception) {
+            Log::warning('Activation email resend failed.', ['exception' => $exception->getMessage()]);
+        }
+    }
+
+    return back()->with('status', 'اگر این ایمیل حساب تأییدنشده‌ای داشته باشد، لینک فعال‌سازی جدید ارسال می‌شود. صندوق ایمیل را بررسی کنید.');
+})->middleware('throttle:3,1')->name('verification.send');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -37,11 +57,6 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, string $id, 
 
 Route::middleware(['auth', 'account.setup'])->group(function () {
     Route::get('/email/verify', fn (Request $request) => Inertia::render('Auth/VerifyEmail', ['status' => $request->session()->get('status')]))->name('verification.notice');
-    Route::post('/email/verification-notification', function (Request $request) {
-        $request->user()->sendEmailVerificationNotification();
-        return back()->with('status', 'لینک فعال‌سازی دوباره ارسال شد.');
-    })->middleware('throttle:6,1')->name('verification.send');
-
     Route::get('/force-password', fn () => Inertia::render('Auth/ForcePassword'))->name('password.force');
     Route::post('/force-password', function (Request $request) {
         $request->validate([
