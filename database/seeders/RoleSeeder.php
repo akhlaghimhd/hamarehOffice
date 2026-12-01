@@ -2,7 +2,8 @@
 
 namespace Database\Seeders;
 
-use App\Models\Agency;\nuse App\Models\Permission;
+use App\Models\Agency;
+use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Database\Seeder;
 
