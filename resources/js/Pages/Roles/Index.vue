@@ -148,18 +148,31 @@ const filteredRoles = computed(() => {
   }
   return props.roles.filter(role => included.has(role.id))
 })
+const normalizeRoleText = (value: string): string => value
+  .toLocaleLowerCase()
+  .replace(/[ي]/g, 'ی')
+  .replace(/[ك]/g, 'ک')
+  .replace(/[\u064B-\u065F\u0670]/g, '')
+  .replace(/[._-]+/g, ' ')
+  .trim()
+const categoryFromText = (value: string): string | null => {
+  const text = normalizeRoleText(value)
+  if (/(marketing|بازاریاب|بازار یابی|تبلیغات|محتوا)/.test(text)) return 'marketing'
+  if (/(sales|فروش|مشتری|کارشناس فروش)/.test(text)) return 'sales'
+  if (/(accountant|finance|مالی|حسابدار|حسابداری)/.test(text)) return 'finance'
+  if (/(production|تولید|کارخانه)/.test(text)) return 'production'
+  if (/(warehouse|انبار|انباردار|موجودی)/.test(text)) return 'warehouse'
+  if (/(procurement|purchase|خرید|تدارکات)/.test(text)) return 'procurement'
+  if (/(quality|کیفیت|بازرس)/.test(text)) return 'quality'
+  if (/(unit manager|مدیر واحد|سرپرست واحد|مدیر سازمان)/.test(text)) return 'organization'
+  if (/(employee|کارمند|کارشناس عمومی|نیروی پایه)/.test(text)) return 'base'
+  return null
+}
 const roleCategory = (role: Role): string => {
   if (role.scope === 'agency_template' || role.scope === 'agency') return 'agency'
-  if (role.slug.includes('sales')) return 'sales'
-  if (role.slug.includes('marketing')) return 'marketing'
-  if (role.slug.includes('accountant') || role.slug.includes('finance')) return 'finance'
-  if (role.slug.includes('production')) return 'production'
-  if (role.slug.includes('warehouse')) return 'warehouse'
-  if (role.slug.includes('procurement')) return 'procurement'
-  if (role.slug.includes('quality')) return 'quality'
-  if (role.slug.includes('unit_manager')) return 'organization'
-  if (role.slug.includes('employee')) return 'base'
-  return 'other'
+  return categoryFromText(role.name + ' ' + role.slug)
+    ?? (role.parent ? categoryFromText(role.parent.name) : null)
+    ?? 'other'
 }
 const roleCategoryNames: Record<string, string> = {
   base: 'نقش‌های پایه', organization: 'مدیریت سازمانی', sales: 'فروش',
@@ -206,17 +219,24 @@ const toggleModule = (items: Permission[], checked: boolean) => items.forEach(it
 const savePermissions = () => {
   if (!selectedRole.value || !canManagePermissions || savingPermissions.value) return
   const role = selectedRole.value
+  savePermissionError.value = ''
   savingPermissions.value = true
   router.put('/roles/' + role.id + '/permissions', {
     permission_ids: roleForm.permission_ids,
     denied_permission_ids: roleForm.denied_permission_ids,
   }, {
     preserveScroll: true,
+    onError: errors => {
+      savePermissionError.value = Object.values(errors).join(' ')
+        || 'ذخیره مجوزها انجام نشد. دسترسی و خطای سرور را بررسی کنید.'
+    },
+    onSuccess: () => { savePermissionError.value = '' },
     onFinish: () => { savingPermissions.value = false },
   })
 }
 const permissionCount = computed(() => effectivePermissionIds.value.length)
 const savingPermissions = ref(false)
+const savePermissionError = ref('')
 </script>
 
 <template>
@@ -326,7 +346,10 @@ const savingPermissions = ref(false)
             </div>
           </div>
           <div v-if="canManagePermissions" class="flex items-center justify-between border-t border-slate-100 bg-white px-4 py-3">
-            <p class="text-[10px] text-slate-500">برای ثبت تغییرات، ذخیره را بزنید.</p>
+            <div class="min-w-0">
+              <p class="text-[10px] text-slate-500">برای ثبت تغییرات، ذخیره را بزنید.</p>
+              <p v-if="savePermissionError" class="mt-1 text-xs text-rose-600">{{ savePermissionError }}</p>
+            </div>
             <button type="button" class="app-button-primary" :disabled="savingPermissions" @click="savePermissions"><Save class="size-4" /> {{ savingPermissions ? 'در حال ذخیره…' : 'ذخیره مجوزها' }}</button>
           </div>
         </div>
@@ -341,6 +364,9 @@ const savingPermissions = ref(false)
           <button type="button" class="flex size-8 items-center justify-center rounded-lg hover:bg-slate-100" @click="closeDialog"><X class="size-4" /></button>
         </div>
         <div class="space-y-3 overflow-y-auto p-4 sm:p-5">
+          <div v-if="Object.values(roleForm.errors).length" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-6 text-rose-700">
+            <p v-for="(error, key) in roleForm.errors" :key="key">{{ error }}</p>
+          </div>
           <div><label for="role-name" class="mb-1 block text-xs font-semibold text-slate-600">نام نقش <span class="text-rose-500">*</span></label><input id="role-name" v-model="roleForm.name" class="app-field w-full" placeholder="مثلاً مدیر فروش" /><p v-if="roleForm.errors.name" class="mt-1 text-xs text-rose-600">{{ roleForm.errors.name }}</p></div>
           <div><label for="role-slug" class="mb-1 block text-xs font-semibold text-slate-600">شناسه فنی <span class="text-rose-500">*</span></label><input id="role-slug" v-model="roleForm.slug" dir="ltr" class="app-field w-full text-left" placeholder="sales.manager" /><p v-if="roleForm.errors.slug" class="mt-1 text-xs text-rose-600">{{ roleForm.errors.slug }}</p></div>
           <div v-if="isSystemAdmin && !editingId"><label class="mb-1 block text-xs font-semibold text-slate-600">محدوده</label><select v-model="roleForm.scope" class="app-field w-full"><option value="company">شرکت</option><option value="agency">نمایندگی</option><option value="agency_template">قالب نمایندگی</option></select></div>
