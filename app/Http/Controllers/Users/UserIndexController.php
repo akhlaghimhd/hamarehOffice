@@ -21,7 +21,7 @@ class UserIndexController extends Controller
         abort_unless($isSystemAdmin || $canViewAll || $canViewOwn, Response::HTTP_FORBIDDEN);
 
         $query = User::query()
-            ->select(['id', 'agency_id', 'name', 'last_name', 'employee_code', 'email', 'phone', 'user_type', 'status', 'created_at'])
+            ->select(['id', 'public_id', 'agency_id', 'name', 'last_name', 'employee_code', 'email', 'phone', 'user_type', 'status', 'created_at'])
             ->with('roles:id,name,slug');
 
         if (! $isSystemAdmin) {
