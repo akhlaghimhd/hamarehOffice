@@ -166,8 +166,18 @@ const moduleState = (items: Permission[]) => {
 }
 const toggleModule = (items: Permission[], checked: boolean) => items.forEach(item => togglePermission(item.id, checked))
 const savePermissions = () => {
-  if (!selectedRole.value) return
-  router.put('/roles/' + selectedRole.value.id, { permission_ids: roleForm.permission_ids, denied_permission_ids: roleForm.denied_permission_ids }, { preserveScroll: true })
+  if (!selectedRole.value || !canManagePermissions) return
+  const role = selectedRole.value
+  router.put('/roles/' + role.id, {
+    name: role.name,
+    slug: role.slug,
+    description: role.description ?? '',
+    scope: role.scope,
+    agency_id: role.agency_id ?? '',
+    parent_id: roleForm.parent_id || role.parent_id || '',
+    permission_ids: roleForm.permission_ids,
+    denied_permission_ids: roleForm.denied_permission_ids,
+  }, { preserveScroll: true })
 }
 const permissionCount = computed(() => effectivePermissionIds.value.length)
 </script>
@@ -205,7 +215,7 @@ const permissionCount = computed(() => effectivePermissionIds.value.length)
                 <ChevronDown v-if="hasChildren" class="size-4" :class="{ '-rotate-90': !expandedRoles.has(role.id) }" />
                 <span v-else class="size-1.5 rounded-full bg-slate-300" />
               </button>
-              <button type="button" class="min-w-0 flex-1 py-2 text-right" @click="selectedRoleId = role.id; roleForm.permission_ids = [...role.direct_permission_ids]; roleForm.denied_permission_ids = [...role.denied_permission_ids]; roleForm.parent_id = role.parent_id ?? ''">
+              <button type="button" class="min-w-0 flex-1 py-2 text-right" @click="selectedRoleId = role.id; roleForm.permission_ids = [...role.direct_permission_ids]; roleForm.denied_permission_ids = [...role.denied_permission_ids]; roleForm.parent_id = role.parent_id ?? ''; roleForm.scope = role.scope; roleForm.agency_id = role.agency_id ?? ''">
                 <span class="block truncate text-xs font-bold text-slate-800">{{ role.name }}</span>
                 <span class="mt-0.5 block text-[10px] text-slate-500">{{ role.effective_permission_ids.length.toLocaleString('fa-IR') }} مجوز · {{ role.users_count.toLocaleString('fa-IR') }} کاربر</span>
               </button>
