@@ -11,9 +11,9 @@ use App\Http\Controllers\Permissions\PermissionPoolController;
 use App\Http\Controllers\Users\UserCrudController;
 use App\Http\Controllers\Users\UserIndexController;
 use App\Http\Controllers\Users\UserExportController;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
-use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Support\Facades\DB;
@@ -28,12 +28,15 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.store');
 });
 
+Route::get('/email/verify/{id}/{hash}', function (Request $request, string $id, string $hash) {
+    $user = User::query()->findOrFail($id);
+    abort_unless(hash_equals(sha1($user->getEmailForVerification()), $hash), 403, 'لینک فعال‌سازی معتبر نیست.');
+    if (! $user->hasVerifiedEmail()) $user->markEmailAsVerified();
+    return redirect()->route('login')->with('status', 'ایمیل حساب شما تأیید شد. اکنون با ایمیل و رمز موقت وارد شوید و رمز شخصی خود را تنظیم کنید.');
+})->middleware('signed')->name('verification.verify');
+
 Route::middleware(['auth', 'account.setup'])->group(function () {
     Route::get('/email/verify', fn (Request $request) => Inertia::render('Auth/VerifyEmail', ['status' => $request->session()->get('status')]))->name('verification.notice');
-    Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
-        $request->fulfill();
-        return redirect()->route('dashboard')->with('success', 'ایمیل حساب شما تأیید شد.');
-    })->middleware('signed')->name('verification.verify');
     Route::post('/email/verification-notification', function (Request $request) {
         $request->user()->sendEmailVerificationNotification();
         return back()->with('status', 'لینک فعال‌سازی دوباره ارسال شد.');
