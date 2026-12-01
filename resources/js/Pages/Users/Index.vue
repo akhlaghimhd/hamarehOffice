@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3'
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import TeamIllustration from '@/Components/Illustrations/TeamIllustration.vue'
 import UserAvatar from '@/Components/UserAvatar.vue'
-import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, ShieldCheck, Plus, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-vue-next'
+import { UsersRound, Search, SlidersHorizontal, RotateCcw, ChevronLeft, ShieldCheck, Plus, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown, FileSpreadsheet, FileText } from 'lucide-vue-next'
 
 type UserRow = {
   id: string; public_id: string; avatar_path: string | null; name: string; last_name: string | null; employee_code: string | null
@@ -76,6 +76,16 @@ const sortBy = (key: SortKey) => {
     per_page: perPage.value, sort: key, direction, page: 1,
   }, { preserveState: true, preserveScroll: true, replace: true })
 }
+const exportQuery = computed(() => {
+  const params = new URLSearchParams()
+  if (search.value.trim()) params.set('search', search.value.trim())
+  if (status.value) params.set('status', status.value)
+  if (scope.value) params.set('scope', scope.value)
+  params.set('sort', props.filters.sort)
+  params.set('direction', props.filters.direction)
+  const query = params.toString()
+  return query ? '?' + query : ''
+})
 const sortIcon = (key: SortKey) => props.filters.sort !== key ? ArrowUpDown : props.filters.direction === 'asc' ? ArrowUp : ArrowDown
 const removeUser = (user: UserRow) => {
   if (!window.confirm(`کاربر «${fullName(user)}» حذف نرم شود؟`)) return
@@ -109,7 +119,7 @@ const pageLabel = (label: string) => {
           <span class="text-xs text-slate-500">کل کاربران</span>
           <strong class="text-sm tabular-nums text-slate-900">{{ users.total.toLocaleString('fa-IR') }}</strong>
         </div>
-        <Link v-if="canCreate" href="/users/create" class="app-button-primary whitespace-nowrap"><Plus class="size-4" /> ایجاد کاربر</Link>
+        <div class="flex flex-wrap gap-2"><Link :href="`/users/export/excel${exportQuery}`" class="app-button-secondary h-10 px-3 text-xs"><FileSpreadsheet class="size-4 text-emerald-600" /> اکسل</Link><Link :href="`/users/export/pdf${exportQuery}`" class="app-button-secondary h-10 px-3 text-xs"><FileText class="size-4 text-rose-600" /> PDF</Link><Link v-if="canCreate" href="/users/create" class="app-button-primary h-10 whitespace-nowrap px-3 text-xs"><Plus class="size-4" /> ایجاد کاربر</Link></div>
       </div>
     </div>
 
