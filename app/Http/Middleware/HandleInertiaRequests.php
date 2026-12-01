@@ -31,6 +31,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
                 'success' => fn () => $request->session()->get('success'),
+                'mail_notice' => fn () => $request->session()->get('mail_notice'),
             ],
         ];
     }
