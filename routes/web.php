@@ -31,7 +31,7 @@ Route::post('/email/verification-notification', function (Request $request) {
     if ($user && ! $user->hasVerifiedEmail()) {
         try {
             $user->sendEmailVerificationNotification();
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             Log::warning('Activation email resend failed.', ['exception' => $exception->getMessage()]);
         }
     }
