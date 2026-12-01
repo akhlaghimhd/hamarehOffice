@@ -66,22 +66,22 @@ class RoleSeeder extends Seeder
             ['scope' => 'company', 'key' => 'company', 'slug' => 'company.quality_inspector', 'name' => 'کارشناس کنترل کیفیت', 'description' => 'ثبت نتایج کنترل کیفیت و مدیریت قرنطینه', 'parent' => 'company.employee', 'permissions' => [
                 'quality.inspect', 'quality.manage_quarantine', 'production.view', 'products.view',
             ]],
-            ['scope' => 'agency_definition', 'key' => 'agency-template', 'slug' => 'agency.employee', 'name' => 'کارمند نمایندگی', 'description' => 'دسترسی پایه کارکنان نمایندگی؛ برای هر نمایندگی از این الگو کپی شود', 'parent' => null, 'permissions' => [
+            ['scope' => 'agency_definition', 'key' => 'agency-definition', 'slug' => 'agency.employee', 'name' => 'کارمند نمایندگی', 'description' => 'دسترسی پایه کارکنان نمایندگی؛ برای هر نمایندگی مستقیماً ایجاد می‌شود', 'parent' => null, 'permissions' => [
                 'dashboard.view', 'profile.edit', 'profile.change_password', 'notifications.view', 'tasks.view',
                 'customers.view', 'opportunities.view', 'activities.view',
             ]],
-            ['scope' => 'agency_template', 'key' => 'agency-template', 'slug' => 'agency.manager', 'name' => 'مدیر نمایندگی', 'description' => 'مدیریت کاربران و عملیات همان نمایندگی، بدون دسترسی به سایر نمایندگی‌ها', 'parent' => 'agency.employee', 'permissions' => [
+            ['scope' => 'agency_definition', 'key' => 'agency-definition', 'slug' => 'agency.manager', 'name' => 'مدیر نمایندگی', 'description' => 'مدیریت کاربران و عملیات همان نمایندگی، بدون دسترسی به سایر نمایندگی‌ها', 'parent' => 'agency.employee', 'permissions' => [
                 'agencies.manage_own_users', 'users.view', 'users.create', 'users.edit', 'users.manage_roles', 'users.activate', 'customers.create',
                 'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage', 'activities.create',
                 'quotations.view', 'quotations.create', 'quotations.edit', 'quotations.convert',
                 'orders.view', 'orders.create', 'orders.edit', 'marketing.reports',
             ]],
-            ['scope' => 'agency_template', 'key' => 'agency-template', 'slug' => 'agency.sales_manager', 'name' => 'مدیر فروش نمایندگی', 'description' => 'مدیریت فروش در محدوده همان نمایندگی', 'parent' => 'agency.employee', 'permissions' => [
+            ['scope' => 'agency_definition', 'key' => 'agency-definition', 'slug' => 'agency.sales_manager', 'name' => 'مدیر فروش نمایندگی', 'description' => 'مدیریت فروش در محدوده همان نمایندگی', 'parent' => 'agency.employee', 'permissions' => [
                 'customers.create', 'customers.edit', 'quotations.view', 'quotations.create', 'quotations.edit',
                 'quotations.convert', 'orders.view', 'orders.create', 'orders.edit', 'opportunities.create',
                 'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage', 'activities.create',
             ]],
-            ['scope' => 'agency_template', 'key' => 'agency-template', 'slug' => 'agency.marketing_manager', 'name' => 'مدیر بازاریابی نمایندگی', 'description' => 'مدیریت بازاریابی و فرصت‌های همان نمایندگی', 'parent' => 'agency.employee', 'permissions' => [
+            ['scope' => 'agency_definition', 'key' => 'agency-definition', 'slug' => 'agency.marketing_manager', 'name' => 'مدیر بازاریابی نمایندگی', 'description' => 'مدیریت بازاریابی و فرصت‌های همان نمایندگی', 'parent' => 'agency.employee', 'permissions' => [
                 'marketing.reports', 'opportunities.create', 'opportunities.edit', 'opportunities.assign',
                 'opportunities.change_stage', 'opportunities.convert', 'activities.create',
             ]],
@@ -108,7 +108,7 @@ class RoleSeeder extends Seeder
 
         foreach (Agency::query()->orderBy('id')->get() as $agency) {
             $agencyRoles = [];
-            foreach ($agencyTemplates as $agencyDefinition) {
+            foreach ($agencyRoleDefinitions as $agencyDefinition) {
                 $definition = $template;
                 $definition['scope'] = 'agency';
                 $definition['key'] = Role::scopeKey('agency', $agency->id);
