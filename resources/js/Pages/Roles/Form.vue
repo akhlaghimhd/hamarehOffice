@@ -64,7 +64,12 @@ const restrictedAgencyPermissionSlugs = new Set([
 const isAgencyScope = computed(() => form.scope === 'agency' || form.scope === 'agency_template')
 const isRestrictedForAgency = (permission: Permission) => isAgencyScope.value && restrictedAgencyPermissionSlugs.has(permission.slug)
 const scopeKey = computed(() => form.scope === 'agency' ? 'agency:' + form.agency_id : form.scope === 'agency_template' ? 'agency-template' : 'company')
-const eligibleParents = computed(() => props.roles.filter(role => role.scope_key === scopeKey.value && role.id !== props.role?.id))
+const restrictedPermissionIds = computed(() => props.permissions.filter(permission => restrictedAgencyPermissionSlugs.has(permission.slug)).map(permission => permission.id))
+const eligibleParents = computed(() => props.roles.filter(role =>
+  role.scope_key === scopeKey.value
+  && role.id !== props.role?.id
+  && (!isAgencyScope.value || !role.effective_permission_ids.some(id => restrictedPermissionIds.value.includes(id)))
+))
 const parentRole = computed(() => eligibleParents.value.find(role => role.id === form.parent_id) ?? null)
 const filteredParents = computed(() => {
   const q = parentSearch.value.trim().toLocaleLowerCase()
