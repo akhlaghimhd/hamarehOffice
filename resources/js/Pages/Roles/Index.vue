@@ -181,7 +181,7 @@ const removeRole = (role: Role) => {
                 <td class="px-4 py-3.5">
                   <div class="flex items-center justify-end gap-1.5">
                     <Link v-if="(canEdit && (!role.is_system || canEditSystemRoles)) || canManagePermissions" :href="'/roles/' + role.id + '/edit'" class="app-button-secondary h-8 px-3 text-xs"><Pencil class="size-3.5" /> {{ canEdit ? 'ویرایش' : 'مجوزها' }}</Link>
-                    <button v-if="canDelete && !role.is_system && role.scope !== 'agency_template'" type="button" class="flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="حذف نقش" @click="removeRole(role)"><Trash2 class="size-4" /></button>
+                    <button v-if="canDelete && !role.is_system" type="button" class="flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="حذف نقش" @click="removeRole(role)"><Trash2 class="size-4" /></button>
                   </div>
                 </td>
               </tr>
