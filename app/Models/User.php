@@ -191,7 +191,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
                 : $query->where(function (Builder $companyQuery) {
                     $companyQuery->whereHas('activeMembership', fn (Builder $membership) => $membership->where('company_id', $this->companyId()))
                         ->orWhere(function (Builder $legacy) {
-                            $legacy->whereNull('users.agency_id');
+                            $legacy->whereNull('users.agency_id')->whereDoesntHave('activeMembership');
                         });
                 }),
             default => $query->whereRaw('1 = 0'),
