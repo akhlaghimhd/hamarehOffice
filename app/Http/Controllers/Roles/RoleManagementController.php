@@ -226,7 +226,16 @@ class RoleManagementController extends Controller
             return $created->fresh();
         });
 
-        abort_unless($role && Role::query()->whereKey($role->id)->exists(), Response::HTTP_INTERNAL_SERVER_ERROR, 'نقش ایجاد شد اما در بررسی نهایی پایگاه داده پیدا نشد.');
+        $persisted = $role ? Role::query()->whereKey($role->id)->first() : null;
+        abort_unless(
+            $persisted
+                && $persisted->name === $data['name']
+                && $persisted->slug === $data['slug']
+                && $persisted->scope_key === $scopeKey
+                && $persisted->parent_id === ($parent?->id),
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            'نقش در پایگاه داده ذخیره شد اما بررسی نهایی اطلاعات آن موفق نبود.'
+        );
 
         return redirect()->route('roles.index')
             ->with('success', 'نقش «'.$role->name.'» ذخیره و تأیید شد.')
@@ -345,7 +354,12 @@ class RoleManagementController extends Controller
         });
 
         abort_unless(
-            Role::query()->whereKey($role->id)->where('name', $data['name'])->where('slug', $data['slug'])->exists(),
+            Role::query()->whereKey($role->id)
+                ->where('name', $data['name'])
+                ->where('slug', $data['slug'])
+                ->where('parent_id', $parent?->id)
+                ->where('scope_key', $role->scope_key)
+                ->exists(),
             Response::HTTP_INTERNAL_SERVER_ERROR,
             'تغییرات نقش در پایگاه داده تأیید نشد.'
         );
