@@ -15,6 +15,9 @@ class RoleSeeder extends Seeder
      */
     public function run(): void
     {
+        // Templates are no longer persisted; retire legacy template records without deleting data.
+        Role::query()->where('scope', 'agency_template')->delete();
+
         $permissionIds = Permission::query()->pluck('id', 'slug');
 
         $definitions = [
