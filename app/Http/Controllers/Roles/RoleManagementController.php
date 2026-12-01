@@ -10,6 +10,7 @@ use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -183,7 +184,11 @@ class RoleManagementController extends Controller
     {
         $query = Role::withTrashed()->where('scope_key', $scopeKey)->where('slug', $slug);
         if ($ignoreId) $query->where('id', '!=', $ignoreId);
-        if ($query->exists()) {\n            throw ValidationException::withMessages([\n                'slug' => 'این شناسه در همین محدوده نقش‌ها قبلاً استفاده شده است. یک شناسهٔ دیگر وارد کنید.',\n            ]);\n        }
+        if ($query->exists()) {
+            throw ValidationException::withMessages([
+                'slug' => 'این شناسه در همین محدوده نقش‌ها قبلاً استفاده شده است. یک شناسهٔ دیگر وارد کنید.',
+            ]);
+        }
     }
 
     private function assertRoleScope($actor, Role $role): void
