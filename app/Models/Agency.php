@@ -22,7 +22,7 @@ class Agency extends Model
 
     public function modules(): BelongsToMany
     {
-        return $this->belongsToMany(PlatformModule::class, 'agency_modules')
+        return $this->belongsToMany(PlatformModule::class, 'agency_modules', 'agency_id', 'module_id')
             ->withPivot('is_enabled')->withTimestamps();
     }
 
