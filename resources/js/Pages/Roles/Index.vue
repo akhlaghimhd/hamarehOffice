@@ -115,12 +115,25 @@ const removeRole = (role: Role) => {
   if (role.is_system || role.scope === 'agency_template') return
   if (window.confirm('نقش «' + role.name + '» حذف شود؟')) router.delete('/roles/' + role.id, { preserveScroll: true })
 }
-const filteredRoles = computed(() => props.roles.filter(role => {
+const filteredRoles = computed(() => {
   const q = roleSearch.value.trim().toLocaleLowerCase()
-  const matchesSearch = !q || role.name.toLocaleLowerCase().includes(q) || role.slug.toLocaleLowerCase().includes(q)
-  const matchesScope = scopeFilter.value === 'all' || role.scope === scopeFilter.value
-  return matchesSearch && matchesScope
-}))
+  const inScope = props.roles.filter(role => scopeFilter.value === 'all' || role.scope === scopeFilter.value)
+  const matches = inScope.filter(role => !q || role.name.toLocaleLowerCase().includes(q) || role.slug.toLocaleLowerCase().includes(q))
+  const included = new Set(matches.map(role => role.id))
+  // Keep the full parent path visible when searching for a nested role.
+  for (const role of matches) {
+    let parentId = role.parent_id
+    const seen = new Set<string>()
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId)
+      const parent = props.roles.find(item => item.id === parentId)
+      if (!parent || (scopeFilter.value !== 'all' && parent.scope !== scopeFilter.value)) break
+      included.add(parent.id)
+      parentId = parent.parent_id
+    }
+  }
+  return inScope.filter(role => included.has(role.id))
+})
 const treeRows = computed<TreeRow[]>(() => {
   const visibleIds = new Set(filteredRoles.value.map(role => role.id))
   const children = new Map<string, Role[]>()
@@ -138,7 +151,7 @@ const treeRows = computed<TreeRow[]>(() => {
     if (visited.has(role.id)) return
     visited.add(role.id)
     const roleChildren = children.get(role.id) ?? []
-    rows.push({ role, depth, hasChildren: roleChildren.length > 0 })
+    rows.push({ role, depth, hasChildren: props.roles.some(item => item.parent_id === role.id) })
     if (expandedRoles.value.has(role.id)) roleChildren.forEach(child => walk(child, depth + 1))
   }
   roots.forEach(role => walk(role, 0))
