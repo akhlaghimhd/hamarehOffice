@@ -17,7 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);
-        $middleware->alias([\n            'account.setup' => \App\Http\Middleware\RequireAccountSetup::class,\n            'platform.module' => \App\Http\Middleware\EnsurePlatformModuleEnabled::class,\n        ]);
+        $middleware->alias([
+            'account.setup' => \App\Http\Middleware\RequireAccountSetup::class,
+            'platform.module' => \App\Http\Middleware\EnsurePlatformModuleEnabled::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
