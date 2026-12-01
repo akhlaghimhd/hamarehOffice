@@ -26,10 +26,13 @@ class RoleManagementController extends Controller
 
         $query = Role::query()->with(['permissions:id,name,slug,module', 'deniedPermissions:id,name,slug,module', 'parent:id,name,scope,agency_id']);
         if (! $isAdmin) {
-            if ($actor->agency_id) {
-                $query->where(fn ($scope) => $scope->where(fn ($actual) => $actual->where('scope', 'agency')->where('agency_id', $actor->agency_id)));
+            if ($actor->agency_id !== null) {
+                $query->where('scope', 'agency')->where('agency_id', $actor->agency_id);
             } else {
-                $query->where('scope', 'company')->whereNull('agency_id');
+                $agencyIds = Agency::query()->where('company_id', $actor->companyId())->pluck('id');
+                $query->where(fn ($scope) => $scope
+                    ->where(fn ($company) => $company->where('scope', 'company')->whereNull('agency_id'))
+                    ->orWhere(fn ($agency) => $agency->where('scope', 'agency')->whereIn('agency_id', $agencyIds)));
             }
         }
         $roles = $query->withCount('users')->orderBy('scope')->orderBy('name')->get()
@@ -95,12 +98,13 @@ class RoleManagementController extends Controller
         $isAdmin = $actor->user_type === 'admin';
         $query = Role::query()->with('parent:id,name')->withCount('users')->orderBy('name');
         if (! $isAdmin) {
-            if ($actor->agency_id) {
-                $query->where(fn ($scope) => $scope
-                    ->where(fn ($actual) => $actual->where('scope', 'agency')->where('agency_id', $actor->agency_id))
-                );
+            if ($actor->agency_id !== null) {
+                $query->where('scope', 'agency')->where('agency_id', $actor->agency_id);
             } else {
-                $query->where('scope', 'company')->whereNull('agency_id');
+                $agencyIds = Agency::query()->where('company_id', $actor->companyId())->pluck('id');
+                $query->where(fn ($scope) => $scope
+                    ->where(fn ($company) => $company->where('scope', 'company')->whereNull('agency_id'))
+                    ->orWhere(fn ($agency) => $agency->where('scope', 'agency')->whereIn('agency_id', $agencyIds)));
             }
         }
 
