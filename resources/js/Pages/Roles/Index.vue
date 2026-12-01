@@ -34,6 +34,7 @@ const effectivePermissionIds = computed(() => {
 })
 const isPermissionChecked = (id: string) => effectivePermissionIds.value.includes(id)
 const isPermissionInherited = (id: string) => parentRole.value?.effective_permission_ids.includes(id) ?? false
+const isPermissionDenied = (id: string) => roleForm.denied_permission_ids.includes(id)
 const togglePermission = (id: string, checked: boolean) => {
   const inherited = isPermissionInherited(id)
   roleForm.permission_ids = roleForm.permission_ids.filter(x => x !== id)
