@@ -23,7 +23,7 @@ class UserUpdateRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'phone' => ['nullable', 'string', 'max:30'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'avatar_preset' => ['nullable', Rule::in(['orbit', 'fox', 'spark', 'bot', 'cat', 'plant', 'rocket', 'wave', 'moon', 'rainbow', 'heart', 'mushroom'])],
+            'avatar_preset' => ['nullable', Rule::in(['orbit', 'fox', 'spark', 'bot', 'cat', 'plant', 'rocket', 'wave', 'moon', 'rainbow', 'heart', 'mushroom', 'none'])],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'agency_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('agencies', 'id')],
             'role_ids' => ['sometimes', 'array'],
