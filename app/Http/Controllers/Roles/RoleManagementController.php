@@ -26,7 +26,7 @@ class RoleManagementController extends Controller
         $query = Role::query()->with(['permissions:id,name,slug,module', 'deniedPermissions:id,name,slug,module', 'parent:id,name,scope,agency_id']);
         if (! $isAdmin) {
             if ($actor->agency_id) {
-                $query->where(fn ($scope) => $scope->where(fn ($actual) => $actual->where('scope', 'agency')->where('agency_id', $actor->agency_id))->orWhere('scope', 'agency_template'));
+                $query->where(fn ($scope) => $scope->where(fn ($actual) => $actual->where('scope', 'agency')->where('agency_id', $actor->agency_id)));
             } else {
                 $query->where('scope', 'company')->whereNull('agency_id');
             }
@@ -167,7 +167,7 @@ class RoleManagementController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'slug' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9][a-z0-9._-]*$/'],
             'description' => ['nullable', 'string', 'max:500'],
-            'scope' => ['sometimes', Rule::in($isAdmin ? ['company', 'agency', 'agency_template'] : [$actor->agency_id ? 'agency' : 'company'])],
+            'scope' => ['sometimes', Rule::in($isAdmin ? ['company', 'agency'] : [$actor->agency_id ? 'agency' : 'company'])],
             'agency_id' => ['nullable', 'uuid', Rule::exists('agencies', 'id')->where('status', 'active')],
             'parent_id' => ['nullable', 'uuid', 'exists:roles,id'],
             'clone_from_id' => ['nullable', 'uuid', 'exists:roles,id'],
@@ -434,7 +434,7 @@ class RoleManagementController extends Controller
     private function assertCloneSourceScope($actor, ?Role $source, string $scope, ?string $agencyId, string $scopeKey): void
     {
         if (! $source) return;
-        $allowed = $source->scope_key === $scopeKey || ($scope === 'agency' && $source->scope === 'agency_template');
+        $allowed = $source->scope_key === $scopeKey;
         abort_unless($allowed, Response::HTTP_UNPROCESSABLE_ENTITY, 'کپی نقش فقط از همان محدوده یا الگوی نمایندگی مجاز است.');
     }
 
@@ -483,7 +483,7 @@ class RoleManagementController extends Controller
 
     private function assertScopePermissionPolicy(string $scope, array $permissionIds): void
     {
-        if (! in_array($scope, ['agency', 'agency_template'], true) || ! $permissionIds) {
+        if ($scope !== 'agency' || ! $permissionIds) {
             return;
         }
 
