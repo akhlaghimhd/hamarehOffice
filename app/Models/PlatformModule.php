@@ -19,7 +19,7 @@ class PlatformModule extends Model
 
     public function agencies(): BelongsToMany
     {
-        return $this->belongsToMany(Agency::class, 'agency_modules')
+        return $this->belongsToMany(Agency::class, 'agency_modules', 'module_id', 'agency_id')
             ->withPivot('is_enabled')->withTimestamps();
     }
 }
