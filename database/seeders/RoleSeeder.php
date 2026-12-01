@@ -109,7 +109,7 @@ class RoleSeeder extends Seeder
         foreach (Agency::query()->orderBy('id')->get() as $agency) {
             $agencyRoles = [];
             foreach ($agencyRoleDefinitions as $agencyDefinition) {
-                $definition = $template;
+                $definition = $agencyDefinition;
                 $definition['scope'] = 'agency';
                 $definition['key'] = Role::scopeKey('agency', $agency->id);
                 $definition['agency_id'] = $agency->id;
