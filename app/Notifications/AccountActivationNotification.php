@@ -28,6 +28,7 @@ class AccountActivationNotification extends Notification
         $url = route('account.activate', ['token' => $token]);
 
         return (new MailMessage)
+            ->from(config('mail.from.address'), 'هماره‌یار')
             ->subject('فعال‌سازی حساب هماره‌یار')
             ->view('emails.account-activation', [
                 'activationUrl' => $url,
