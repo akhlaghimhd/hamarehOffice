@@ -49,6 +49,20 @@ const moduleLabels: Record<string, string> = {
   profile: 'پروفایل', notifications: 'اعلان‌ها',
 }
 const moduleOrder = Object.keys(moduleLabels)
+const restrictedAgencyPermissionSlugs = new Set([
+  'permissions.manage',
+  'users.view_all',
+  'users.manage_permissions',
+  'agencies.view',
+  'agencies.create',
+  'agencies.edit',
+  'agencies.delete',
+  'audit.view',
+  'login_history.view',
+  'hierarchy.manage',
+])
+const isAgencyScope = computed(() => form.scope === 'agency' || form.scope === 'agency_template')
+const isRestrictedForAgency = (permission: Permission) => isAgencyScope.value && restrictedAgencyPermissionSlugs.has(permission.slug)
 const scopeKey = computed(() => form.scope === 'agency' ? 'agency:' + form.agency_id : form.scope === 'agency_template' ? 'agency-template' : 'company')
 const eligibleParents = computed(() => props.roles.filter(role => role.scope_key === scopeKey.value && role.id !== props.role?.id))
 const parentRole = computed(() => eligibleParents.value.find(role => role.id === form.parent_id) ?? null)
@@ -73,6 +87,7 @@ const groupedPermissions = computed(() => {
   const q = permissionSearch.value.trim().toLocaleLowerCase()
   const groups: Record<string, Permission[]> = {}
   for (const permission of props.permissions) {
+    if (isRestrictedForAgency(permission)) continue
     if (q && ![permission.name, permission.slug, permission.description ?? ''].some(value => value.toLocaleLowerCase().includes(q))) continue
     ;(groups[permission.module] ??= []).push(permission)
   }
@@ -166,7 +181,7 @@ const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : role.
       </header>
 
       <form class="space-y-5" @submit.prevent="submit">
-        <section class="app-surface space-y-4 p-5">
+        <section class="app-surface relative z-20 space-y-4 overflow-visible p-5">
           <div class="flex items-center gap-2 border-b border-slate-100 pb-3"><h2 class="font-bold text-slate-900">اطلاعات نقش</h2></div>
           <div class="grid gap-4 md:grid-cols-2">
             <div>
@@ -180,37 +195,50 @@ const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : role.
               <p v-if="form.errors.slug" class="mt-1 text-xs text-rose-600">{{ form.errors.slug }}</p>
               <p class="mt-1 text-[11px] text-slate-400">برای تشخیص و استفاده فنی؛ حروف انگلیسی کوچک و نقطه.</p>
             </div>
-            <div v-if="isCreate && isSystemAdmin">
+
+            <div>
               <label for="role-scope" class="mb-1.5 block text-sm font-semibold text-slate-700">محدوده نقش</label>
-              <select id="role-scope" v-model="form.scope" class="app-field w-full">
-                <option value="company">شرکت</option><option value="agency">نمایندگی</option><option value="agency_template">قالب نمایندگی</option>
+              <select v-if="isCreate && isSystemAdmin" id="role-scope" v-model="form.scope" class="app-field w-full">
+                <option value="company">شرکت</option>
+                <option value="agency">نمایندگی مشخص</option>
+                <option value="agency_template">قالب نمایندگی (فقط برای کپی)</option>
               </select>
+              <div v-else class="app-field flex w-full items-center bg-slate-50 text-slate-700">
+                {{ form.scope === 'company' ? 'شرکت' : form.scope === 'agency_template' ? 'قالب نمایندگی (فقط برای کپی)' : 'نمایندگی مشخص' }}
+              </div>
+              <p class="mt-1 text-[11px] leading-5 text-slate-500">
+                {{ form.scope === 'company' ? 'برای کاربران شرکت اصلی.' : form.scope === 'agency_template' ? 'قابل انتساب به کاربر نیست؛ فقط از روی آن نقش نمایندگی ساخته می‌شود.' : 'فقط برای کاربران همان نمایندگی.' }}
+              </p>
             </div>
-            <div v-if="form.scope === 'agency' && isSystemAdmin">
-              <label for="role-agency" class="mb-1.5 block text-sm font-semibold text-slate-700">نمایندگی</label>
-              <select id="role-agency" v-model="form.agency_id" class="app-field w-full"><option value="">انتخاب نمایندگی</option><option v-for="agency in agencies" :key="agency.id" :value="agency.id">{{ agency.name }} ({{ agency.code }})</option></select>
-              <p v-if="form.errors.agency_id" class="mt-1 text-xs text-rose-600">{{ form.errors.agency_id }}</p>
-            </div>
-            <div class="md:col-span-2">
+
+            <div class="relative z-30">
               <label class="mb-1.5 block text-sm font-semibold text-slate-700">نقش والد (اختیاری)</label>
-              <div class="relative">
-                <button type="button" class="app-field flex w-full items-center justify-between gap-3 text-right" :disabled="!canEditDetails" @click="parentOpen = !parentOpen">
-                  <span class="truncate">{{ parentRole?.name ?? 'بدون والد' }}<span v-if="parentRole" class="mr-2 text-xs text-slate-400">· {{ scopeLabel(parentRole) }}</span></span><ChevronDown class="size-4 shrink-0 text-slate-400" />
-                </button>
-                <div v-if="parentOpen" class="absolute z-30 mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
-                  <div class="relative"><Search class="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input v-model="parentSearch" class="app-field w-full pr-9" placeholder="جست‌وجوی نقش والد…" /></div>
-                  <div class="mt-1 max-h-56 overflow-y-auto">
-                    <button type="button" class="w-full rounded-lg px-3 py-2 text-right text-sm hover:bg-slate-50" @click="chooseParent(null)">بدون والد</button>
-                    <button v-for="candidate in filteredParents" :key="candidate.id" type="button" class="w-full rounded-lg px-3 py-2 text-right hover:bg-violet-50" @click="chooseParent(candidate)">
-                      <span class="block text-sm font-medium text-slate-800">{{ candidate.name }}</span><span class="mt-0.5 block text-xs text-slate-500">{{ scopeLabel(candidate) }}</span>
-                    </button>
-                    <p v-if="!filteredParents.length" class="px-3 py-4 text-center text-xs text-slate-500">نقش والد سازگار پیدا نشد.</p>
-                  </div>
+              <button type="button" class="app-field flex w-full items-center justify-between gap-3 text-right" :disabled="!canEditDetails" @click="parentOpen = !parentOpen">
+                <span class="truncate">{{ parentRole?.name ?? 'بدون والد' }}<span v-if="parentRole" class="mr-2 text-xs text-slate-400">· {{ scopeLabel(parentRole) }}</span></span><ChevronDown class="size-4 shrink-0 text-slate-400" />
+              </button>
+              <div v-if="parentOpen" class="absolute right-0 top-full z-[100] mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 shadow-2xl">
+                <div class="relative"><Search class="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input v-model="parentSearch" class="app-field w-full pr-9" placeholder="جست‌وجوی نقش والد…" /></div>
+                <div class="mt-1 max-h-56 overflow-y-auto">
+                  <button type="button" class="w-full rounded-lg px-3 py-2 text-right text-sm hover:bg-slate-50" @click="chooseParent(null)">بدون والد</button>
+                  <button v-for="candidate in filteredParents" :key="candidate.id" type="button" class="w-full rounded-lg px-3 py-2 text-right hover:bg-violet-50" @click="chooseParent(candidate)">
+                    <span class="block text-sm font-medium text-slate-800">{{ candidate.name }}</span><span class="mt-0.5 block text-xs text-slate-500">{{ scopeLabel(candidate) }}</span>
+                  </button>
+                  <p v-if="!filteredParents.length" class="px-3 py-4 text-center text-xs text-slate-500">نقش والد سازگار پیدا نشد.</p>
                 </div>
               </div>
               <p v-if="form.errors.parent_id" class="mt-1 text-xs text-rose-600">{{ form.errors.parent_id }}</p>
               <p v-if="parentRole" class="mt-1.5 text-xs text-violet-700">مجوزهای این نقش از «{{ parentRole.name }}» نیز به ارث می‌رسند.</p>
             </div>
+
+            <div v-if="form.scope === 'agency' && isSystemAdmin">
+              <label for="role-agency" class="mb-1.5 block text-sm font-semibold text-slate-700">نمایندگی</label>
+              <select id="role-agency" v-model="form.agency_id" class="app-field w-full"><option value="">انتخاب نمایندگی</option><option v-for="agency in agencies" :key="agency.id" :value="agency.id">{{ agency.name }} ({{ agency.code }})</option></select>
+              <p v-if="form.errors.agency_id" class="mt-1 text-xs text-rose-600">{{ form.errors.agency_id }}</p>
+            </div>
+            <div v-if="isAgencyScope" class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-800">
+              مجوزهای سراسری و حساس سامانه برای نقش نمایندگی و قالب آن قابل انتخاب نیستند؛ این محدودیت در سرور نیز اعمال می‌شود.
+            </div>
+
             <div class="md:col-span-2">
               <label for="role-description" class="mb-1.5 block text-sm font-semibold text-slate-700">توضیح (اختیاری)</label>
               <textarea id="role-description" v-model="form.description" rows="2" class="app-field h-auto w-full py-3" :disabled="!canEditDetails" placeholder="مسئولیت‌های این نقش را کوتاه توضیح دهید." />
@@ -219,7 +247,7 @@ const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : role.
           </div>
         </section>
 
-        <section v-if="canManagePermissions" class="app-surface overflow-hidden">
+        <section v-if="canManagePermissions" class="app-surface relative z-0 overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
             <div><h2 class="flex items-center gap-2 font-bold text-slate-900"><KeyRound class="size-4 text-violet-600" /> مجوزهای نقش</h2><p class="mt-1 text-xs text-slate-500">مجوز مستقیم و ارث‌رسیده در شمارش مجوزهای فعال لحاظ می‌شوند.</p></div>
             <span class="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700">{{ effectiveIds.length.toLocaleString('fa-IR') }} مجوز فعال</span>
