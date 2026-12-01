@@ -30,6 +30,8 @@ const expandedModules = ref<Set<string>>(new Set())
 const showAdvancedRoleFields = ref(false)
 const editingId = ref<string | null>(null)
 const showRoleDialog = ref(false)
+const parentPickerOpen = ref(false)
+const parentSearch = ref('')
 const initialScope = props.actorAgencyId ? 'agency' : 'company'
 const roleForm = useForm({ name: '', slug: '', description: '', scope: initialRole?.scope ?? initialScope, agency_id: initialRole?.agency_id ?? (props.actorAgencyId ?? ''), parent_id: initialRole?.parent_id ?? '', clone_from_id: '', permission_ids: [...(initialRole?.direct_permission_ids ?? [])], denied_permission_ids: [...(initialRole?.denied_permission_ids ?? [])] })
 
@@ -37,6 +39,11 @@ const selectedRole = computed(() => props.roles.find(role => role.id === selecte
 const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : role.scope === 'agency_template' ? 'قالب نمایندگی' : (props.agencies.find(a => a.id === role.agency_id)?.name || 'نمایندگی')
 const scopeKeyForForm = computed(() => roleForm.scope === 'agency' ? 'agency:' + roleForm.agency_id : roleForm.scope === 'agency_template' ? 'agency-template' : 'company')
 const eligibleParents = computed(() => props.roles.filter(r => r.scope_key === scopeKeyForForm.value && r.id !== editingId.value))
+const selectedParent = computed(() => eligibleParents.value.find(role => role.id === roleForm.parent_id) ?? null)
+const filteredParentOptions = computed(() => {
+  const query = parentSearch.value.trim().toLocaleLowerCase()
+  return eligibleParents.value.filter(role => !query || [role.name, role.slug].some(value => value.toLocaleLowerCase().includes(query))).slice(0, 40)
+})
 const parentRole = computed(() => props.roles.find(r => r.id === roleForm.parent_id) ?? null)
 const effectivePermissionIds = computed(() => {
   const parentIds = parentRole.value?.effective_permission_ids ?? []
@@ -76,6 +83,8 @@ const openCreate = () => {
   resetForm()
   restoreSelectedRolePermissions()
   showAdvancedRoleFields.value = false
+  parentSearch.value = ''
+  parentPickerOpen.value = false
   showRoleDialog.value = true
   nextTick(() => document.getElementById('role-name')?.focus())
 }
@@ -86,6 +95,8 @@ const openEdit = (role: Role) => {
   editingId.value = role.id
   roleForm.clearErrors()
   showAdvancedRoleFields.value = true
+  parentSearch.value = role.parent?.name ?? ''
+  parentPickerOpen.value = false
   roleForm.name = role.name
   roleForm.slug = role.slug
   roleForm.description = role.description ?? ''
@@ -169,6 +180,7 @@ const submitRole = () => {
 }
 const closeDialog = () => {
   showRoleDialog.value = false
+  parentPickerOpen.value = false
   editingId.value = null
   roleForm.transform(data => data)
   restoreSelectedRolePermissions()
@@ -359,7 +371,26 @@ const savePermissionError = ref('')
           <button type="button" class="text-xs font-semibold text-violet-700 hover:text-violet-900" @click="showAdvancedRoleFields = !showAdvancedRoleFields">{{ showAdvancedRoleFields ? 'بستن تنظیمات پیشرفته' : 'تنظیمات پیشرفته (شناسه و توضیح)' }}</button>
           <div v-if="isSystemAdmin && !editingId"><label class="mb-1 block text-xs font-semibold text-slate-600">محدوده</label><select v-model="roleForm.scope" class="app-field w-full"><option value="company">شرکت</option><option value="agency">نمایندگی</option><option value="agency_template">قالب نمایندگی</option></select></div>
           <div v-if="roleForm.scope === 'agency' && isSystemAdmin"><label class="mb-1 block text-xs font-semibold text-slate-600">نمایندگی</label><select v-model="roleForm.agency_id" class="app-field w-full"><option value="">انتخاب نمایندگی</option><option v-for="agency in agencies" :key="agency.id" :value="agency.id">{{ agency.name }} ({{ agency.code }})</option></select><p v-if="roleForm.errors.agency_id" class="mt-1 text-xs text-rose-600">{{ roleForm.errors.agency_id }}</p></div>
-          <div><label class="mb-1 block text-xs font-semibold text-slate-600">نقش والد (اختیاری)</label><select v-model="roleForm.parent_id" class="app-field w-full"><option value="">بدون والد</option><option v-for="role in eligibleParents" :key="role.id" :value="role.id">{{ role.name }} — {{ scopeLabel(role) }} · {{ role.slug }}</option></select></div>
+          <div class="relative">
+            <label class="mb-1 block text-xs font-semibold text-slate-600">والد نقش <span class="font-normal text-slate-400">(اختیاری)</span></label>
+            <button type="button" class="app-field flex w-full items-center justify-between gap-2 text-right" @click="parentPickerOpen = !parentPickerOpen">
+              <span class="truncate">{{ selectedParent ? selectedParent.name : 'بدون والد' }}</span>
+              <ChevronDown class="size-4 shrink-0 text-slate-400" :class="{ 'rotate-180': parentPickerOpen }" />
+            </button>
+            <div v-if="parentPickerOpen" class="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+              <div class="border-b border-slate-100 p-2">
+                <input v-model="parentSearch" class="app-field w-full" placeholder="جست‌وجوی نقش والد…" />
+              </div>
+              <div class="max-h-56 overflow-y-auto p-1">
+                <button type="button" class="w-full rounded-lg px-3 py-2 text-right text-xs hover:bg-slate-50" :class="{ 'bg-violet-50 font-semibold text-violet-800': !roleForm.parent_id }" @click="roleForm.parent_id = ''; parentPickerOpen = false; parentSearch = ''">بدون والد</button>
+                <button v-for="role in filteredParentOptions" :key="role.id" type="button" class="w-full rounded-lg px-3 py-2 text-right hover:bg-violet-50" :class="{ 'bg-violet-50': roleForm.parent_id === role.id }" @click="roleForm.parent_id = role.id; parentPickerOpen = false; parentSearch = role.name">
+                  <span class="block truncate text-xs font-semibold text-slate-800">{{ role.name }}</span>
+                  <span class="mt-0.5 block truncate text-[10px] text-slate-500">{{ scopeLabel(role) }} · {{ role.slug }}</span>
+                </button>
+                <p v-if="!filteredParentOptions.length" class="px-3 py-5 text-center text-xs text-slate-500">نقشی پیدا نشد.</p>
+              </div>
+            </div>
+          </div>
           <div v-if="!editingId"><label class="mb-1 block text-xs font-semibold text-slate-600">کپی دسترسی از نقش (اختیاری)</label><select v-model="roleForm.clone_from_id" class="app-field w-full"><option value="">بدون کپی</option><option v-for="role in props.roles.filter(r => r.id !== editingId)" :key="role.id" :value="role.id">{{ role.name }} · {{ role.slug }}</option></select></div>
           <div><label for="role-description" class="mb-1 block text-xs font-semibold text-slate-600">توضیح کوتاه (اختیاری)</label><textarea id="role-description" v-model="roleForm.description" rows="2" class="app-field h-auto w-full py-2.5" placeholder="مسئولیت این نقش…" /></div>
         </div>
