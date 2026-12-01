@@ -262,15 +262,27 @@ class RoleManagementController extends Controller
             'permission_ids' => $role->permissions()->pluck('permissions.id')->all(),
             'denied_permission_ids' => $role->deniedPermissions()->pluck('permissions.id')->all(),
         ];
-        $role->permissions()->sync($permissionIds);
-        $role->deniedPermissions()->sync($deniedIds);
 
-        AuditLogger::record($actor, 'role.permissions_updated', 'role', $role->id, 'مجوزهای نقش به‌روزرسانی شد.', $old, [
-            'permission_ids' => $permissionIds,
-            'denied_permission_ids' => $deniedIds,
-        ]);
+        DB::transaction(function () use ($role, $actor, $permissionIds, $deniedIds, $old) {
+            $role->permissions()->sync($permissionIds);
+            $role->deniedPermissions()->sync($deniedIds);
 
-        return back()->with('success', 'مجوزهای نقش با موفقیت ذخیره شد.');
+            AuditLogger::record($actor, 'role.permissions_updated', 'role', $role->id, 'مجوزهای نقش به‌روزرسانی شد.', $old, [
+                'permission_ids' => $permissionIds,
+                'denied_permission_ids' => $deniedIds,
+            ]);
+        });
+
+        $savedPermissions = $role->permissions()->pluck('permissions.id')->all();
+        $savedDenied = $role->deniedPermissions()->pluck('permissions.id')->all();
+        sort($permissionIds);
+        sort($deniedIds);
+        sort($savedPermissions);
+        sort($savedDenied);
+        abort_unless($savedPermissions === $permissionIds && $savedDenied === $deniedIds, Response::HTTP_INTERNAL_SERVER_ERROR, 'مجوزها در پایگاه داده ذخیره و تأیید نشدند.');
+
+        return redirect()->route('roles.edit.form', ['role' => $role->id])
+            ->with('success', 'مجوزهای نقش ذخیره و تأیید شد.');
     }
 
     public function update(Request $request, Role $role)
