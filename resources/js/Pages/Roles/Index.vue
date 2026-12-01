@@ -10,14 +10,29 @@ type Role = { id: string; name: string; slug: string; description: string | null
 type TreeRow = { role: Role; depth: number; hasChildren: boolean }
 
 const props = defineProps<{ roles: Role[]; permissions: Permission[]; agencies: Agency[]; canCreate: boolean; canEdit: boolean; canDelete: boolean; canManagePermissions: boolean; canEditSystemRoles: boolean; isSystemAdmin: boolean; actorAgencyId: string | null }>()
-const moduleNames: Record<string, string> = { users: 'کاربران', roles: 'نقش‌ها', permissions: 'مجوزها', tasks: 'تسک‌ها', agencies: 'نمایندگی‌ها', units: 'واحدها', hierarchy: 'سلسله‌مراتب', dashboard: 'داشبورد', profile: 'پروفایل', audit: 'ممیزی', login_history: 'تاریخچه ورود', products: 'محصولات', customers: 'مشتریان', quotations: 'پیش‌فاکتورها', orders: 'سفارشات', invoices: 'فاکتورها', inventory: 'موجودی', warehouses: 'انبارها', finance: 'مالی', marketing: 'بازاریابی', opportunities: 'فرصت‌ها', activities: 'فعالیت‌ها', documents: 'اسناد', notifications: 'اعلان‌ها' }
+const moduleNames: Record<string, string> = { access: 'کاربران و دسترسی‌ها', agencies: 'نمایندگی‌ها و ساختار سازمانی', tasks: 'تسک‌ها و گردش‌کار', products: 'کاتالوگ محصولات', sales: 'فروش و سفارشات', marketing: 'بازاریابی و ارتباط با مشتری', operations: 'تولید، خرید، انبار و کیفیت', finance: 'مالی', documents: 'مدیریت اسناد', system: 'امکانات عمومی سامانه' }
+
+const permissionGroup = (permission: Permission): string => {
+  const prefix = permission.slug.split('.')[0]
+  if (['users', 'roles', 'permissions', 'audit', 'login_history', 'units', 'hierarchy'].includes(prefix)) return 'access'
+  if (prefix === 'agencies') return 'agencies'
+  if (prefix === 'tasks') return 'tasks'
+  if (prefix === 'products') return 'products'
+  if (['customers', 'quotations', 'orders', 'invoices'].includes(prefix)) return 'sales'
+  if (['opportunities', 'activities', 'marketing'].includes(prefix)) return 'marketing'
+  if (['inventory', 'warehouses', 'production', 'procurement', 'quality'].includes(prefix)) return 'operations'
+  if (prefix === 'finance') return 'finance'
+  if (prefix === 'documents') return 'documents'
+  if (['dashboard', 'profile', 'notifications'].includes(prefix)) return 'system'
+  return permission.module
+}
 
 const initialRole = props.roles.find(role => role.scope === 'company') ?? props.roles[0] ?? null
 const selectedRoleId = ref<string | null>(initialRole?.id ?? null)
 const roleSearch = ref('')
 const permissionSearch = ref('')
 const expandedRoles = ref<Set<string>>(new Set(props.roles.map(role => role.id)))
-const expandedModules = ref<Set<string>>(new Set(props.permissions.map(permission => permission.module)))
+const expandedModules = ref<Set<string>>(new Set(props.permissions.map(permissionGroup)))
 const editingId = ref<string | null>(null)
 const showRoleDialog = ref(false)
 const initialScope = props.actorAgencyId ? 'agency' : 'company'
@@ -172,7 +187,7 @@ const groupedPermissions = computed(() => {
   const groups: Record<string, Permission[]> = {}
   for (const permission of props.permissions) {
     if (q && ![permission.name, permission.slug, permission.description ?? ''].some(value => value.toLocaleLowerCase().includes(q))) continue
-    ;(groups[permission.module] ??= []).push(permission)
+    ;(groups[permissionGroup(permission)] ??= []).push(permission)
   }
   return Object.entries(groups).sort(([a], [b]) => (moduleNames[a] ?? a).localeCompare(moduleNames[b] ?? b, 'fa'))
 })
