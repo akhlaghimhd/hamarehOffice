@@ -17,13 +17,13 @@ type SortKey = 'name' | 'email' | 'employee_code' | 'user_type' | 'status' | 'cr
 const props = defineProps<{
   users: { data: UserRow[]; current_page: number; last_page: number; total: number; links: PageLink[] }
   filters: { search: string; status: string; scope: string; per_page: number; sort: SortKey; direction: 'asc' | 'desc' }
-  canCreate: boolean; canEdit: boolean; canDelete: boolean; canManageRoles: boolean
+  canCreate: boolean; canEdit: boolean; canDelete: boolean; canManageRoles: boolean; canFilterScope: boolean
 }>()
 
 const search = ref(props.filters.search ?? '')
 const status = ref(props.filters.status ?? '')
 const scope = ref(props.filters.scope ?? '')
-const perPage = ref(props.filters.per_page ?? 15)
+const perPage = ref(props.filters.per_page ?? 10)
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let suppressFilterWatch = false
 
@@ -54,7 +54,7 @@ watch(() => [props.filters.search, props.filters.status, props.filters.scope, pr
   search.value = nextSearch ?? ''
   status.value = nextStatus ?? ''
   scope.value = nextScope ?? ''
-  perPage.value = nextPerPage ?? 15
+  perPage.value = nextPerPage ?? 10
 })
 onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer) })
 
