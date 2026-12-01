@@ -57,7 +57,7 @@ class UserCrudController extends Controller
         if (User::withTrashed()->where('employee_code', $employeeCode)->exists()) throw ValidationException::withMessages(['employee_code_prefix' => 'این کد پرسنلی قبلاً ثبت شده است.']);
         $roleIds = $this->canManageRoles($actor) ? ($data['role_ids'] ?? []) : [];
         $targetAgencyId = $actor->user_type === 'admin' ? ($data['agency_id'] ?? null) : $actor->agency_id;
-        unset($data['role_ids'], $data['permission_ids'], $data['employee_code_prefix'], $data['employee_code_token']);
+        unset($data['role_ids'], $data['permission_ids'], $data['employee_code_prefix'], $data['employee_code_token'], $data['password'], $data['password_confirmation']);
         $data['employee_code'] = $employeeCode;
         $this->validateRoleScope($actor, $roleIds, $targetAgencyId);
 
@@ -65,17 +65,25 @@ class UserCrudController extends Controller
         $data['manager_id'] = null; // reporting/authority comes from role assignments, not a manually selected person
         $data['user_type'] = 'employee'; // retained for compatibility; actual authorization is role-based
         $data['employee_code'] = $employeeCode;
-        $data['password'] = Hash::make($data['password']);
+        $data['password'] = Hash::make(Str::random(48));
+        $data['email_verified_at'] = null;
         $data['status'] = $this->canActivate($actor) ? $data['status'] : 'active';
 
         $createdUser = DB::transaction(function () use ($data, $roleIds, $actor) {
             $user = User::create($data);
+            $user->forceFill(['must_change_password' => true])->save();
             if ($this->canManageRoles($actor)) $user->roles()->sync($roleIds);
             return $user;
         });
+        try {
+            $createdUser->sendEmailVerificationNotification();
+            $createdUser->notify(new WelcomeUserNotification($createdUser->email));
+        } catch (\\Throwable $exception) {
+            Log::warning('User welcome/verification email could not be sent.', ['user_id' => $createdUser->id, 'exception' => $exception->getMessage()]);
+        }
         AuditLogger::record($actor, 'user.created', 'user', $createdUser->id, 'کاربر جدید ایجاد شد.', null, ['name' => $createdUser->name, 'last_name' => $createdUser->last_name, 'email' => $createdUser->email, 'employee_code' => $createdUser->employee_code, 'agency_id' => $createdUser->agency_id, 'role_ids' => $roleIds]);
 
-        return redirect()->route('users.index')->with('success', 'کاربر جدید با موفقیت ایجاد شد.');
+        return redirect()->route('users.index')->with('success', 'کاربر ایجاد شد؛ پیام خوش‌آمدگویی و فعال‌سازی برای او ارسال می‌شود.')->with('mail_notice', 'برای ارسال واقعی ایمیل، تنظیمات SMTP محیط باید فعال باشد.');
     }
 
     public function edit(User $user): InertiaResponse
