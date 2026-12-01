@@ -2,7 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import { computed, ref, watch } from 'vue'
-import { Plus, Search, Pencil, Trash2, ShieldCheck, Users, KeyRound, GitBranch, Building2, Network, Copy } from 'lucide-vue-next'
+import { Plus, Search, Pencil, Trash2, ShieldCheck, Users, KeyRound, GitBranch, Building2, Network } from 'lucide-vue-next'
 
 type Role = {
   id: string; name: string; slug: string; description: string | null; is_system: boolean
