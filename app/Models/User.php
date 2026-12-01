@@ -9,6 +9,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Contracts\Auth\MustVerifyEmail as MustVerifyEmailContract;
 use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Support\Str;
+use App\Notifications\AccountActivationNotification;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -31,6 +32,11 @@ class User extends Authenticatable implements MustVerifyEmailContract
                 $user->public_id = Str::random(16);
             }
         });
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new AccountActivationNotification());
     }
 
     public function getRouteKeyName(): string
