@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Agency;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Support\PermissionScope;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,7 @@ class RoleManagementController extends Controller
                 'denied_permission_ids' => $role->deniedPermissions->pluck('id')->all(),
                 'effective_permission_ids' => $role->effectivePermissionIds(),
                 'permission_scopes' => $role->permissions()->pluck('permission_role.scope', 'permissions.id'),
+                'effective_permission_scopes' => $role->effectivePermissionScopes(),
                 'permissions' => $role->permissions,
                 'denied_permissions' => $role->deniedPermissions,
             ]);
@@ -118,6 +120,7 @@ class RoleManagementController extends Controller
             'denied_permission_ids' => $item->deniedPermissions()->pluck('permissions.id')->all(),
             'effective_permission_ids' => $item->effectivePermissionIds(),
             'permission_scopes' => $item->permissions()->pluck('permission_role.scope', 'permissions.id'),
+            'effective_permission_scopes' => $item->effectivePermissionScopes(),
         ]);
 
         $permissionQuery = Permission::query()->orderBy('module')->orderBy('name');
