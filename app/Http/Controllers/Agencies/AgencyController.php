@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Agency;
 use App\Models\Company;
 use App\Models\PlatformModule;
+use App\Models\User;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -19,27 +20,33 @@ class AgencyController extends Controller
 {
     public function index(Request $request): InertiaResponse
     {
-        abort_unless($request->user()->user_type === 'admin', Response::HTTP_FORBIDDEN);
+        $actor = $request->user();
+        $isAdmin = $actor->user_type === 'admin';
+        abort_unless($isAdmin || $this->hasCompanyPermission($actor, 'agencies.view'), Response::HTTP_FORBIDDEN);
 
         $modules = PlatformModule::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'slug', 'name', 'description', 'dependencies']);
-        $agencies = Agency::query()->withCount(['roles'])->with('modules:id,slug')
-            ->orderBy('name')->get()
-            ->map(fn (Agency $agency) => [
-                'id' => $agency->id,
-                'name' => $agency->name,
-                'code' => $agency->code,
-                'status' => $agency->status,
-                'roles_count' => $agency->roles_count,
-                'users_count' => \App\Models\User::query()->where('agency_id', $agency->id)->count(),
-                'module_ids' => $agency->modules->where('pivot.is_enabled', true)->pluck('id')->values()->all(),
-            ]);
+        $query = Agency::query()->withCount(['roles'])->with('modules:id,slug')->orderBy('name');
+        if (! $isAdmin) $query->where('company_id', $actor->companyId());
+
+        $agencies = $query->get()->map(fn (Agency $agency) => [
+            'id' => $agency->id,
+            'name' => $agency->name,
+            'code' => $agency->code,
+            'status' => $agency->status,
+            'roles_count' => $agency->roles_count,
+            'users_count' => User::query()->where('agency_id', $agency->id)->count(),
+            'module_ids' => $agency->modules->where('pivot.is_enabled', true)->pluck('id')->values()->all(),
+        ]);
 
         return Inertia::render('Agencies/Index', ['agencies' => $agencies, 'modules' => $modules]);
     }
 
     public function store(Request $request)
     {
-        abort_unless($request->user()->user_type === 'admin', Response::HTTP_FORBIDDEN);
+        $actor = $request->user();
+        $isAdmin = $actor->user_type === 'admin';
+        abort_unless($isAdmin || $this->hasCompanyPermission($actor, 'agencies.create'), Response::HTTP_FORBIDDEN);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'code' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('agencies', 'code')],
@@ -47,23 +54,31 @@ class AgencyController extends Controller
             'module_ids.*' => ['uuid', 'distinct', Rule::exists('platform_modules', 'id')->where('is_active', true)],
         ], ['name.required' => 'نام نمایندگی را وارد کنید.', 'code.unique' => 'این کد نمایندگی قبلاً ثبت شده است.']);
 
-        $company = Company::query()->where('code', 'HAMAREH')->firstOrFail();
+        $companyId = $isAdmin
+            ? Company::query()->where('code', 'HAMAREH')->value('id')
+            : $actor->companyId();
+        abort_unless($companyId, Response::HTTP_UNPROCESSABLE_ENTITY, 'شرکت مالک نمایندگی مشخص نیست.');
+
         $moduleIds = $data['module_ids'] ?? [];
         $this->validateModuleDependencies($moduleIds);
 
-        $agency = DB::transaction(function () use ($data, $company, $moduleIds) {
-            $agency = Agency::create(['company_id' => $company->id, 'name' => $data['name'], 'code' => $data['code'], 'status' => 'active']);
+        $agency = DB::transaction(function () use ($data, $companyId, $moduleIds) {
+            $agency = Agency::create(['company_id' => $companyId, 'name' => $data['name'], 'code' => $data['code'], 'status' => 'active']);
             $agency->modules()->sync(array_fill_keys($moduleIds, ['is_enabled' => true]));
             return $agency;
         });
 
-        AuditLogger::record($request->user(), 'agency.created', 'agency', $agency->id, 'نمایندگی جدید ایجاد شد.', null, ['name' => $agency->name, 'code' => $agency->code, 'module_ids' => $moduleIds]);
+        AuditLogger::record($actor, 'agency.created', 'agency', $agency->id, 'نمایندگی جدید ایجاد شد.', null, ['name' => $agency->name, 'code' => $agency->code, 'module_ids' => $moduleIds]);
         return back()->with('success', 'نمایندگی با موفقیت ایجاد شد.');
     }
 
     public function update(Request $request, Agency $agency)
     {
-        abort_unless($request->user()->user_type === 'admin', Response::HTTP_FORBIDDEN);
+        $actor = $request->user();
+        $isAdmin = $actor->user_type === 'admin';
+        abort_unless($isAdmin || ($this->hasCompanyPermission($actor, 'agencies.edit') || $this->hasCompanyPermission($actor, 'agencies.manage'))
+            && (string) $actor->companyId() === (string) $agency->company_id, Response::HTTP_FORBIDDEN);
+
         $old = $agency->only('name', 'code', 'status');
         $old['module_ids'] = $agency->modules()->wherePivot('is_enabled', true)->pluck('platform_modules.id')->all();
 
@@ -76,6 +91,7 @@ class AgencyController extends Controller
         ]);
 
         $moduleIds = $data['module_ids'];
+        abort_unless($isAdmin || $this->hasCompanyPermission($actor, 'agencies.settings') || $this->hasCompanyPermission($actor, 'agencies.manage'), Response::HTTP_FORBIDDEN, 'برای تغییر ماژول‌های نمایندگی مجوز تنظیمات لازم است.');
         $this->validateModuleDependencies($moduleIds);
         unset($data['module_ids']);
 
@@ -86,8 +102,13 @@ class AgencyController extends Controller
 
         $new = $agency->fresh()->only('name', 'code', 'status');
         $new['module_ids'] = $moduleIds;
-        AuditLogger::record($request->user(), 'agency.updated', 'agency', $agency->id, 'اطلاعات و ماژول‌های نمایندگی ویرایش شد.', $old, $new);
+        AuditLogger::record($actor, 'agency.updated', 'agency', $agency->id, 'اطلاعات و ماژول‌های نمایندگی ویرایش شد.', $old, $new);
         return back()->with('success', 'تغییرات نمایندگی ذخیره شد.');
+    }
+
+    private function hasCompanyPermission(User $actor, string $permission): bool
+    {
+        return $actor->agency_id === null && $actor->permissionScope($permission) === 'company';
     }
 
     private function validateModuleDependencies(array $moduleIds): void
