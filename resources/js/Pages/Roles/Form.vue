@@ -18,7 +18,7 @@ const props = defineProps<{
   isSystemAdmin: boolean; actorAgencyId: string | null
 }>()
 const isCreate = !props.role
-const canEditDetails = props.canEdit && (!props.role?.is_system || props.canEditSystemRoles)
+const canEditDetails = isCreate || (props.canEdit && (!props.role?.is_system || props.canEditSystemRoles))
 const initialScope = props.role?.scope ?? (props.actorAgencyId ? 'agency' : 'company')
 const form = useForm({
   name: props.role?.name ?? '',
