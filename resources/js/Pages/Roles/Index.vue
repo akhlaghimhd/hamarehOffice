@@ -126,9 +126,16 @@ const autoSlug = (value: string): string => {
     .join('').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 120)
 }
 const slugWasManuallyEdited = ref(false)
-watch(() => roleForm.slug, () => { slugWasManuallyEdited.value = true })
+const updatingSlugFromName = ref(false)
+watch(() => roleForm.slug, () => {
+  if (!updatingSlugFromName.value) slugWasManuallyEdited.value = true
+}, { flush: 'sync' })
 watch(() => roleForm.name, name => {
-  if (!editingId.value && !slugWasManuallyEdited.value) roleForm.slug = autoSlug(name)
+  if (!editingId.value && !slugWasManuallyEdited.value) {
+    updatingSlugFromName.value = true
+    roleForm.slug = autoSlug(name)
+    updatingSlugFromName.value = false
+  }
 })
 const submitRole = () => {
   roleForm.clearErrors()
