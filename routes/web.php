@@ -67,6 +67,8 @@ Route::middleware('auth')->group(function () {
     Route::put('/permissions/{permission}/note', [PermissionPoolController::class, 'updateNote'])->name('permissions.note');
 
     Route::get('/roles', [RoleManagementController::class, 'index'])->name('roles.index');
+    Route::get('/roles/create', [RoleManagementController::class, 'createForm'])->name('roles.create');
+    Route::get('/roles/{role}/edit', [RoleManagementController::class, 'editForm'])->name('roles.edit.form');
     Route::post('/roles', [RoleManagementController::class, 'store'])->name('roles.store');
     Route::put('/roles/{role}/permissions', [RoleManagementController::class, 'updatePermissions'])->name('roles.permissions.update');
     Route::put('/roles/{role}', [RoleManagementController::class, 'update'])->name('roles.update');
