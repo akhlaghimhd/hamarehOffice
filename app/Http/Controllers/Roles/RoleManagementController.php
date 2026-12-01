@@ -465,8 +465,16 @@ class RoleManagementController extends Controller
     private function assertRoleScope($actor, Role $role): void
     {
         if ($actor->user_type === 'admin') return;
-        $expectedScope = $actor->agency_id ? 'agency' : 'company';
-        abort_unless($role->scope === $expectedScope && $role->agency_id === $actor->agency_id, Response::HTTP_NOT_FOUND);
+        if ($actor->agency_id !== null) {
+            abort_unless($role->scope === 'agency' && (string) $role->agency_id === (string) $actor->agency_id, Response::HTTP_NOT_FOUND);
+            return;
+        }
+
+        $companyId = $actor->companyId();
+        $inCompany = $role->scope === 'company' && $role->agency_id === null;
+        $inOwnedAgency = $role->scope === 'agency' && $role->agency_id !== null
+            && Agency::query()->whereKey($role->agency_id)->where('company_id', $companyId)->exists();
+        abort_unless($inCompany || $inOwnedAgency, Response::HTTP_NOT_FOUND);
     }
 
     private function assertParentScope(?Role $parent, string $scope, ?string $agencyId, string $scopeKey): void
