@@ -2,22 +2,21 @@
 
 namespace App\Models;
 
+use App\Notifications\AccountActivationNotification;
+use App\Support\PermissionScope;
+use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
+use Illuminate\Contracts\Auth\MustVerifyEmail as MustVerifyEmailContract;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Contracts\Auth\MustVerifyEmail as MustVerifyEmailContract;
-use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
-use Illuminate\Support\Str;
-use App\Notifications\AccountActivationNotification;
-use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use App\Models\Agency;
-use App\Models\Company;
-use App\Models\Membership;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable implements MustVerifyEmailContract
 {
@@ -33,9 +32,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
     protected static function booted(): void
     {
         static::creating(function (self $user) {
-            if (! $user->public_id) {
-                $user->public_id = Str::random(16);
-            }
+            if (! $user->public_id) $user->public_id = Str::random(16);
         });
         static::created(fn (self $user) => $user->syncPrimaryMembership());
         static::updated(function (self $user) {
@@ -45,14 +42,14 @@ class User extends Authenticatable implements MustVerifyEmailContract
 
     private function syncPrimaryMembership(): void
     {
-        $company = Company::query()->where('code', 'HAMAREH')->first();
-        if (! $company) return;
+        $defaultCompany = Company::query()->where('code', 'HAMAREH')->first();
+        if (! $defaultCompany) return;
 
         $agency = $this->agency_id ? Agency::query()->find($this->agency_id) : null;
-        $companyId = $agency?->company_id ?? $company->id;
+        $companyId = $agency?->company_id ?? $defaultCompany->id;
         $current = Membership::query()->where('user_id', $this->id)->where('status', 'active')->where('is_primary', true)->first();
 
-        if ($current && $current->company_id === $companyId && $current->agency_id === $agency?->id) return;
+        if ($current && (string) $current->company_id === (string) $companyId && (string) $current->agency_id === (string) ($agency?->id)) return;
         if ($current) $current->forceFill(['status' => 'inactive', 'ended_at' => now()])->save();
 
         Membership::query()->create([
@@ -89,7 +86,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
         return $this->belongsTo(self::class, 'manager_id');
     }
 
-    public function subordinates()
+    public function subordinates(): HasMany
     {
         return $this->hasMany(self::class, 'manager_id');
     }
@@ -121,5 +118,97 @@ class User extends Authenticatable implements MustVerifyEmailContract
         if (! $permissionId) return false;
 
         return $this->roles()->get()->contains(fn (Role $role) => in_array($permissionId, $role->effectivePermissionIds(), true));
+    }
+
+    public function permissionScope(string $permission): ?string
+    {
+        if ($this->user_type === 'admin') return PermissionScope::SYSTEM;
+
+        $permissionId = Permission::query()->where('slug', $permission)->value('id');
+        if (! $permissionId) return null;
+
+        $scopes = [];
+        // Legacy direct grants are temporarily constrained to the user's own organization.
+        if ($this->permissions()->where('permissions.id', $permissionId)->exists()) {
+            $scopes[] = $this->agency_id ? PermissionScope::AGENCY : PermissionScope::COMPANY;
+        }
+
+        foreach ($this->roles()->get() as $role) {
+            $scope = $role->effectivePermissionScope($permissionId);
+            if ($scope) $scopes[] = $scope;
+        }
+
+        if (! $scopes) return null;
+        $widest = collect($scopes)->sortBy(fn (string $scope) => PermissionScope::rank($scope))->last();
+
+        // Organization membership is an absolute ceiling, regardless of role grants.
+        $ceiling = $this->agency_id ? PermissionScope::AGENCY : PermissionScope::COMPANY;
+        return PermissionScope::rank($widest) <= PermissionScope::rank($ceiling) ? $widest : $ceiling;
+    }
+
+    public function permissionScopeForAny(array $permissions): ?string
+    {
+        $scopes = collect($permissions)->map(fn (string $permission) => $this->permissionScope($permission))->filter()->values();
+        return $scopes->sortBy(fn (string $scope) => PermissionScope::rank($scope))->last();
+    }
+
+    public function canManageUserWithPermission(string $permission, User $target): bool
+    {
+        if ($this->user_type === 'admin') return true;
+        $scope = $this->permissionScope($permission);
+        return $scope !== null && $this->userIsWithinScope($target, $scope);
+    }
+
+    public function userIsWithinScope(User $target, string $scope): bool
+    {
+        if ($this->user_type === 'admin') return true;
+
+        return match ($scope) {
+            PermissionScope::SELF => (string) $target->id === (string) $this->id,
+            PermissionScope::UNIT => $this->unitMembershipId() !== null
+                && (string) $target->activeMembership?->organizational_unit_id === (string) $this->unitMembershipId(),
+            PermissionScope::AGENCY => $this->agency_id !== null
+                ? (string) $target->agency_id === (string) $this->agency_id
+                : (string) $target->id === (string) $this->id,
+            PermissionScope::COMPANY => $this->agency_id === null
+                && (string) $this->companyId() === (string) $target->companyId(),
+            default => false,
+        };
+    }
+
+    public function applyUserScope(Builder $query, string $scope): Builder
+    {
+        if ($this->user_type === 'admin' || $scope === PermissionScope::SYSTEM) return $query;
+
+        return match ($scope) {
+            PermissionScope::SELF => $query->where('users.id', $this->id),
+            PermissionScope::UNIT => $query->whereHas('activeMembership', fn (Builder $membership) => $membership->where('organizational_unit_id', $this->unitMembershipId())),
+            PermissionScope::AGENCY => $this->agency_id !== null
+                ? $query->where('users.agency_id', $this->agency_id)
+                : $query->where('users.id', $this->id),
+            PermissionScope::COMPANY => $this->agency_id !== null
+                ? $query->where('users.agency_id', $this->agency_id)
+                : $query->where(function (Builder $companyQuery) {
+                    $companyQuery->whereHas('activeMembership', fn (Builder $membership) => $membership->where('company_id', $this->companyId()))
+                        ->orWhere(function (Builder $legacy) {
+                            $legacy->whereNull('users.agency_id');
+                        });
+                }),
+            default => $query->whereRaw('1 = 0'),
+        };
+    }
+
+    private function unitMembershipId(): ?string
+    {
+        return $this->activeMembership?->organizational_unit_id;
+    }
+
+    private function companyId(): ?string
+    {
+        $membershipCompany = $this->activeMembership?->company_id;
+        if ($membershipCompany) return $membershipCompany;
+
+        if ($this->agency_id) return Agency::query()->whereKey($this->agency_id)->value('company_id');
+        return Company::query()->where('code', 'HAMAREH')->value('id');
     }
 }
