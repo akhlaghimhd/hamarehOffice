@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Agency;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\User;
 use App\Support\PermissionScope;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class RoleManagementController extends Controller
     {
         $actor = $request->user();
         $isAdmin = $actor->user_type === 'admin';
-        abort_unless($isAdmin || $actor->hasPermission('roles.view'), Response::HTTP_FORBIDDEN);
+        abort_unless($isAdmin || $this->hasOrganizationScope($actor, 'roles.view'), Response::HTTP_FORBIDDEN);
 
         $query = Role::query()->with(['permissions:id,name,slug,module', 'deniedPermissions:id,name,slug,module', 'parent:id,name,scope,agency_id']);
         if (! $isAdmin) {
@@ -60,9 +61,9 @@ class RoleManagementController extends Controller
             'permissions' => $permissionQuery->get(['id', 'name', 'slug', 'module', 'description', 'admin_description']),
             'restrictedPermissionIds' => Permission::query()->whereIn('slug', $this->restrictedAgencyPermissionSlugs())->pluck('id')->all(),
             'agencies' => $isAdmin ? Agency::query()->orderBy('name')->get(['id', 'name', 'code']) : ($actor->agency_id ? Agency::query()->whereKey($actor->agency_id)->get(['id', 'name', 'code']) : Agency::query()->where('company_id', $actor->companyId())->orderBy('name')->get(['id', 'name', 'code'])),
-            'canCreate' => $isAdmin || $actor->hasPermission('roles.create'),
-            'canEdit' => $isAdmin || $actor->hasPermission('roles.edit'),
-            'canDelete' => $isAdmin || $actor->hasPermission('roles.delete'),
+            'canCreate' => $isAdmin || $this->hasOrganizationScope($actor, 'roles.create'),
+            'canEdit' => $isAdmin || $this->hasOrganizationScope($actor, 'roles.edit'),
+            'canDelete' => $isAdmin || $this->hasOrganizationScope($actor, 'roles.delete'),
             'canManagePermissions' => $isAdmin || $actor->hasPermission('permissions.manage'),
             'canEditSystemRoles' => $isAdmin,
             'isSystemAdmin' => $isAdmin,
@@ -85,7 +86,7 @@ class RoleManagementController extends Controller
     {
         $actor = $request->user();
         $isAdmin = $actor->user_type === 'admin';
-        $canEdit = $isAdmin || $actor->hasPermission('roles.edit');
+        $canEdit = $isAdmin || $this->hasOrganizationScope($actor, 'roles.edit');
         $canManagePermissions = $isAdmin || $this->canManagePermissions($actor);
         abort_unless($canEdit || $canManagePermissions, Response::HTTP_FORBIDDEN);
         $this->assertRoleScope($actor, $role);
@@ -160,7 +161,7 @@ class RoleManagementController extends Controller
             'roles' => $roles,
             'permissions' => $permissionQuery->get(['id', 'name', 'slug', 'module', 'description', 'admin_description']),
             'agencies' => $isAdmin ? Agency::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : ($actor->agency_id ? Agency::query()->whereKey($actor->agency_id)->get(['id', 'name', 'code']) : Agency::query()->where('company_id', $actor->companyId())->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code'])),
-            'canEdit' => $isAdmin || $actor->hasPermission('roles.edit'),
+            'canEdit' => $isAdmin || $this->hasOrganizationScope($actor, 'roles.edit'),
             'canManagePermissions' => $isAdmin || $this->canManagePermissions($actor),
             'canEditSystemRoles' => $isAdmin,
             'isSystemAdmin' => $isAdmin,
@@ -328,7 +329,7 @@ class RoleManagementController extends Controller
     {
         $actor = $request->user();
         $isAdmin = $actor->user_type === 'admin';
-        abort_unless($isAdmin || $actor->hasPermission('roles.edit'), Response::HTTP_FORBIDDEN);
+        abort_unless($isAdmin || $this->hasOrganizationScope($actor, 'roles.edit'), Response::HTTP_FORBIDDEN);
         $this->assertRoleScope($actor, $role);
         abort_if($role->is_system && ! $isAdmin, Response::HTTP_FORBIDDEN, 'نقش سیستمی فقط توسط مدیر ارشد قابل تغییر است.');
 
@@ -409,7 +410,7 @@ class RoleManagementController extends Controller
     {
         $actor = $request->user();
         $isAdmin = $actor->user_type === 'admin';
-        abort_unless($isAdmin || $actor->hasPermission('roles.delete'), Response::HTTP_FORBIDDEN);
+        abort_unless($isAdmin || $this->hasOrganizationScope($actor, 'roles.delete'), Response::HTTP_FORBIDDEN);
         $this->assertRoleScope($actor, $role);
         abort_if($role->is_system, Response::HTTP_FORBIDDEN, 'حذف نقش سیستمی مجاز نیست.');
         abort_if($role->children()->exists(), Response::HTTP_CONFLICT, 'ابتدا نقش‌های زیرمجموعه را به والد دیگری منتقل کنید یا حذف کنید.');
@@ -450,9 +451,18 @@ class RoleManagementController extends Controller
         }
     }
 
+    private function hasOrganizationScope(User $actor, string $permission): bool
+    {
+        if ($actor->user_type === 'admin') return true;
+        $scope = $actor->permissionScope($permission);
+        return $actor->agency_id !== null
+            ? $scope === 'agency'
+            : $scope === 'company';
+    }
+
     private function canManagePermissions($actor): bool
     {
-        return $actor->user_type === 'admin' || $actor->hasPermission('permissions.manage');
+        return $actor->user_type === 'admin' || $this->hasOrganizationScope($actor, 'permissions.manage');
     }
 
     private function validateUniqueSlug(string $scopeKey, string $slug, ?string $ignoreId = null): void
