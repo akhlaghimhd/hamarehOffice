@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3'
-import { ref } from 'vue'
+import { Head, useForm, usePage } from '@inertiajs/vue3'
+import { computed, ref } from 'vue'
 import logo from '../../../images/branding/logo-horizontal.png'
+const page = usePage()
+const flashStatus = computed(() => (page.props.flash as { status?: string } | undefined)?.status)
 const form = useForm({ email: '', password: '', remember: false })
 const showPassword = ref(false)
 const submit = () => form.post('/login')
@@ -26,6 +28,7 @@ const submit = () => form.post('/login')
           <div class="mb-6">
             <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">ورود به هماره‌یار</h1>
             <p class="mt-2 text-sm leading-6 text-slate-500">برای ادامه، اطلاعات حساب کاربری خود را وارد کنید.</p>
+            <p v-if="flashStatus" role="status" class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs leading-6 text-emerald-800">{{ flashStatus }}</p>
           </div>
           <form class="space-y-4" novalidate @submit.prevent="submit">
             <div>
