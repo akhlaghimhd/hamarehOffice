@@ -176,6 +176,8 @@ class RoleManagementController extends Controller
             'clone_from_id' => ['nullable', 'uuid', 'exists:roles,id'],
             'permission_ids' => ['sometimes', 'array'],
             'permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
+            'permission_scopes' => ['sometimes', 'array'],
+            'permission_scopes.*' => [Rule::in(PermissionScope::ALL)],
             'denied_permission_ids' => ['sometimes', 'array'],
             'denied_permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
         ], [
@@ -259,6 +261,8 @@ class RoleManagementController extends Controller
         $data = $request->validate([
             'permission_ids' => ['present', 'array'],
             'permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
+            'permission_scopes' => ['sometimes', 'array'],
+            'permission_scopes.*' => [Rule::in(PermissionScope::ALL)],
             'denied_permission_ids' => ['present', 'array'],
             'denied_permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
         ], [
@@ -318,6 +322,8 @@ class RoleManagementController extends Controller
             'parent_id' => ['nullable', 'uuid', 'exists:roles,id'],
             'permission_ids' => ['sometimes', 'array'],
             'permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
+            'permission_scopes' => ['sometimes', 'array'],
+            'permission_scopes.*' => [Rule::in(PermissionScope::ALL)],
             'denied_permission_ids' => ['sometimes', 'array'],
             'denied_permission_ids.*' => ['uuid', 'distinct', 'exists:permissions,id'],
         ]);
