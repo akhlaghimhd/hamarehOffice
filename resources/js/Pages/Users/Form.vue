@@ -67,6 +67,11 @@ const submit = () => isEdit
         <div><label for="status" class="mb-1.5 block text-xs font-semibold text-slate-600">وضعیت حساب</label><select id="status" v-model="form.status" class="app-field w-full" :disabled="!canEditUser || !canActivate"><option value="active">فعال</option><option value="inactive">غیرفعال</option></select><p v-if="!canActivate" class="mt-1 text-[11px] text-slate-400">برای تغییر وضعیت، مجوز فعال/غیرفعال‌سازی لازم است.</p><p v-if="form.errors.status" class="mt-1 text-xs text-rose-600">{{ form.errors.status }}</p></div>
       </div>
 
+      <div v-if="!isEdit" class="mx-4 mb-4 flex items-start gap-3 rounded-xl border border-violet-100 bg-violet-50/70 p-3.5 sm:mx-5">
+        <BadgeCheck class="mt-0.5 size-4 shrink-0 text-violet-700" />
+        <p class="text-xs leading-6 text-violet-900">رمز عبور توسط مدیر تعیین نمی‌شود. پس از ایجاد حساب، کاربر لینک فعال‌سازی را از ایمیل دریافت می‌کند و در نخستین ورود، رمز شخصی خود را تعیین خواهد کرد.</p>
+      </div>
+
       <div class="border-t border-slate-100">
         <div class="flex items-center gap-2 px-4 py-3.5 sm:px-5"><KeyRound class="size-4 text-violet-600" /><h2 class="text-sm font-bold text-slate-800">نقش‌های کاربر</h2><span class="mr-auto rounded-full bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700">چند انتخابی</span></div>
         <div class="px-4 pb-4 sm:px-5 sm:pb-5">
@@ -86,7 +91,7 @@ const submit = () => isEdit
         </div>
       </div>
 
-      <div v-if="canEditUser && (!isEdit || canResetPassword)" class="border-t border-slate-100">
+      <div v-if="isEdit && canEditUser && canResetPassword" class="border-t border-slate-100">
         <div class="flex items-center gap-2 px-4 py-3.5 sm:px-5"><KeyRound class="size-4 text-violet-600" /><h2 class="text-sm font-bold text-slate-800">رمز عبور</h2></div>
         <div class="grid gap-4 px-4 pb-5 sm:grid-cols-2 sm:px-5">
           <div><div class="mb-1.5 flex items-center justify-between"><label for="password" class="text-xs font-semibold text-slate-600">رمز عبور {{ isEdit ? '(اختیاری برای تغییر)' : '*' }}</label><button type="button" class="inline-flex items-center gap-1 text-xs text-violet-700" @click="showPassword = !showPassword"><component :is="showPassword ? EyeOff : Eye" class="size-3.5" /> {{ showPassword ? 'پنهان' : 'نمایش' }}</button></div><input id="password" v-model="form.password" :type="showPassword ? 'text' : 'password'" dir="ltr" class="app-field w-full text-left" autocomplete="new-password" /><p class="mt-1 text-[11px] text-slate-400">حداقل ۸ کاراکتر</p><p v-if="form.errors.password" class="mt-1 text-xs text-rose-600">{{ form.errors.password }}</p></div>
