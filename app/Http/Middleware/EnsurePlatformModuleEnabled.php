@@ -32,7 +32,7 @@ class EnsurePlatformModuleEnabled
             ->where('status', 'active')
             ->whereHas('modules', fn ($query) => $query
                 ->where('platform_modules.id', $platformModule->id)
-                ->wherePivot('is_enabled', true))
+                ->where('agency_modules.is_enabled', true))
             ->exists();
 
         abort_unless($enabled, Response::HTTP_FORBIDDEN, 'شرکت مالک، دسترسی این ماژول را برای نمایندگی شما فعال نکرده است.');
