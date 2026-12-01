@@ -16,7 +16,7 @@ type Role = {
 const props = defineProps<{
   role: Role | null; roles: Role[]; permissions: Permission[]; agencies: Agency[]; restrictedPermissionIds: string[]
   canEdit: boolean; canManagePermissions: boolean; canEditSystemRoles: boolean
-  isSystemAdmin: boolean; actorAgencyId: string | null
+  isSystemAdmin: boolean; canChooseAgencyScope: boolean; actorAgencyId: string | null
 }>()
 const isCreate = !props.role
 const canEditDetails = isCreate || (props.canEdit && (!props.role?.is_system || props.canEditSystemRoles))
@@ -225,7 +225,7 @@ const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : (prop
 
             <div>
               <label for="role-scope" class="mb-1.5 block text-sm font-semibold text-slate-700">محدوده نقش</label>
-              <select v-if="isCreate && isSystemAdmin" id="role-scope" v-model="form.scope" class="app-field w-full">
+              <select v-if="isCreate && (isSystemAdmin || canChooseAgencyScope)" id="role-scope" v-model="form.scope" class="app-field w-full">
                 <option value="company">شرکت</option>
                 <option value="agency">نمایندگی مشخص</option>
               </select>
@@ -256,7 +256,7 @@ const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : (prop
               <p v-if="parentRole" class="mt-1.5 text-xs text-violet-700">مجوزهای این نقش از «{{ parentRole.name }}» نیز به ارث می‌رسند.</p>
             </div>
 
-            <div v-if="form.scope === 'agency' && isSystemAdmin">
+            <div v-if="form.scope === 'agency' && canChooseAgencyScope">
               <label for="role-agency" class="mb-1.5 block text-sm font-semibold text-slate-700">نمایندگی</label>
               <select id="role-agency" v-model="form.agency_id" class="app-field w-full"><option value="">انتخاب نمایندگی</option><option v-for="agency in agencies" :key="agency.id" :value="agency.id">{{ agency.name }} ({{ agency.code }})</option></select>
               <p v-if="form.errors.agency_id" class="mt-1 text-xs text-rose-600">{{ form.errors.agency_id }}</p>
