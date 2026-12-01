@@ -203,7 +203,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
         return $this->activeMembership?->organizational_unit_id;
     }
 
-    private function companyId(): ?string
+    public function companyId(): ?string
     {
         $membershipCompany = $this->activeMembership?->company_id;
         if ($membershipCompany) return $membershipCompany;
