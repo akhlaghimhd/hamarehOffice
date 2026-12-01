@@ -10,8 +10,8 @@ use Illuminate\Database\Seeder;
 class RoleSeeder extends Seeder
 {
     /**
-     * Seed baseline company roles and reusable agency role templates.
-     * Re-running synchronizes system role metadata and direct permissions.
+     * Seed company roles, reusable agency templates, and agency-scoped copies.
+     * Re-running reconciles system role metadata, hierarchy, and direct permissions.
      */
     public function run(): void
     {
