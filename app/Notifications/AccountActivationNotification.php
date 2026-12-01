@@ -32,6 +32,10 @@ class AccountActivationNotification extends Notification
             ->view('emails.account-activation', [
                 'activationUrl' => $url,
                 'recipientName' => $notifiable->name ?? 'همکار عزیز',
+            ])
+            ->text('emails.account-activation-text', [
+                'activationUrl' => $url,
+                'recipientName' => $notifiable->name ?? 'همکار عزیز',
             ]);
     }
 }
