@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3'
+import { Head, useForm, router } from '@inertiajs/vue3'
 const props = defineProps<{ status?: string | null }>()
 const form = useForm({})
 const resend = () => form.post('/email/verification-notification')
+const logout = () => router.post('/logout')
 </script>
 
 <template>
@@ -16,10 +17,7 @@ const resend = () => form.post('/email/verification-notification')
       <form class="mt-6" @submit.prevent="resend">
         <button class="app-button-primary w-full" type="submit" :disabled="form.processing">{{ form.processing ? 'در حال ارسال…' : 'ارسال دوباره لینک فعال‌سازی' }}</button>
       </form>
-      <form method="post" action="/logout" class="mt-3">
-        <input type="hidden" name="_token" :value="(document.querySelector('meta[name=csrf-token]') as HTMLMetaElement)?.content" />
-        <button class="app-button-secondary w-full" type="submit">خروج از حساب</button>
-      </form>
+      <button class="app-button-secondary mt-3 w-full" type="button" @click="logout">خروج از حساب</button>
     </section>
   </main>
 </template>
