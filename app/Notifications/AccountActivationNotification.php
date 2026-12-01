@@ -5,7 +5,8 @@ namespace App\Notifications;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 class AccountActivationNotification extends Notification
 {
@@ -18,18 +19,19 @@ class AccountActivationNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $url = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addMinutes((int) config('auth.verification.expire', 60)),
-            ['id' => $notifiable->getKey(), 'hash' => sha1($notifiable->getEmailForVerification())]
+        $token = Str::random(32);
+        Cache::put(
+            'account_activation:'.hash('sha256', $token),
+            $notifiable->getKey(),
+            now()->addMinutes((int) config('auth.verification.expire', 60))
         );
+        $url = route('account.activate', ['token' => $token]);
 
         return (new MailMessage)
             ->subject('فعال‌سازی حساب هماره‌یار')
-            ->greeting('سلام '.($notifiable->name ?? 'همکار عزیز').'،')
-            ->line('برای فعال‌سازی حساب و تعیین رمز عبور شخصی، روی دکمه زیر بزنید.')
-            ->action('فعال‌سازی حساب و تعیین رمز', $url)
-            ->line('پس از باز کردن لینک، ایمیل شما نمایش داده می‌شود و می‌توانید رمز عبور خود را همان‌جا تعیین کنید. این لینک به‌مدت محدود معتبر است.')
-            ->salutation('با احترام، تیم هماره‌یار');
+            ->view('emails.account-activation', [
+                'activationUrl' => $url,
+                'recipientName' => $notifiable->name ?? 'همکار عزیز',
+            ]);
     }
 }
