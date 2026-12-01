@@ -78,10 +78,18 @@ const restoreSelectedRolePermissions = () => {
 }
 const openCreate = () => {
   editingId.value = null
-  slugWasManuallyEdited.value = false
   roleForm.transform(data => data)
   resetForm()
-  restoreSelectedRolePermissions()
+  roleForm.name = ''
+  roleForm.slug = ''
+  roleForm.description = ''
+  roleForm.scope = initialScope
+  roleForm.agency_id = props.actorAgencyId ?? ''
+  roleForm.parent_id = ''
+  roleForm.clone_from_id = ''
+  roleForm.permission_ids = []
+  roleForm.denied_permission_ids = []
+  slugWasManuallyEdited.value = false
   showAdvancedRoleFields.value = false
   parentSearch.value = ''
   parentPickerOpen.value = false
@@ -142,7 +150,7 @@ const autoSlug = (value: string): string => {
 const slugWasManuallyEdited = ref(false)
 const updatingSlugFromName = ref(false)
 watch(() => roleForm.slug, () => {
-  if (!updatingSlugFromName.value) slugWasManuallyEdited.value = true
+  if (!updatingSlugFromName.value && roleForm.slug.trim()) slugWasManuallyEdited.value = true
 }, { flush: 'sync' })
 watch(() => roleForm.name, name => {
   if (!editingId.value && !slugWasManuallyEdited.value) {
