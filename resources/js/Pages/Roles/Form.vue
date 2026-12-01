@@ -95,6 +95,8 @@ const groupState = (items: Permission[]) => {
   return { active, all: active === items.length && items.length > 0 }
 }
 const toggleGroup = (items: Permission[], checked: boolean) => items.forEach(item => togglePermission(item.id, checked))
+const onPermissionChange = (id: string, event: Event) => togglePermission(id, (event.target as HTMLInputElement).checked)
+const onGroupChange = (items: Permission[], event: Event) => toggleGroup(items, (event.target as HTMLInputElement).checked)
 const autoSlug = (value: string) => {
   const map: Record<string, string> = {
     'ا':'a','آ':'a','أ':'a','إ':'e','ب':'b','پ':'p','ت':'t','ث':'s','ج':'j','چ':'ch',
@@ -236,12 +238,12 @@ const scopeLabel = (role: Role) => role.scope === 'company' ? 'شرکت' : role.
                   <span class="rounded-full bg-white px-2 py-0.5 text-[10px] text-slate-500">{{ groupState(items).active.toLocaleString('fa-IR') }} / {{ items.length.toLocaleString('fa-IR') }}</span>
                 </span>
                 <span class="shrink-0" @click.stop>
-                  <label class="inline-flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" class="size-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500" :checked="groupState(items).all" :disabled="!canManagePermissions" @change="toggleGroup(items, ($event.target as HTMLInputElement).checked)" /> همه</label>
+                  <label class="inline-flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" class="size-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500" :checked="groupState(items).all" :disabled="!canManagePermissions" @change="onGroupChange(items, $event)" /> همه</label>
                 </span>
               </button>
               <div v-if="expanded(module)" class="divide-y divide-slate-100">
                 <label v-for="permission in items" :key="permission.id" class="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-slate-50">
-                  <input type="checkbox" class="mt-0.5 size-4 shrink-0 rounded border-slate-300 text-violet-600 focus:ring-violet-500" :checked="isChecked(permission.id)" @change="togglePermission(permission.id, ($event.target as HTMLInputElement).checked)" />
+                  <input type="checkbox" class="mt-0.5 size-4 shrink-0 rounded border-slate-300 text-violet-600 focus:ring-violet-500" :checked="isChecked(permission.id)" @change="onPermissionChange(permission.id, $event)" />
                   <span class="min-w-0 flex-1">
                     <span class="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-800">{{ permission.name }}<span v-if="isInherited(permission.id)" class="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">ارث‌رسیده</span><span v-else-if="form.permission_ids.includes(permission.id)" class="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700">مستقیم</span></span>
                     <span class="mt-0.5 block text-xs text-slate-400" dir="ltr">{{ permission.slug }}</span>
