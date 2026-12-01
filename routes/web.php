@@ -68,6 +68,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/roles', [RoleManagementController::class, 'index'])->name('roles.index');
     Route::post('/roles', [RoleManagementController::class, 'store'])->name('roles.store');
+    Route::put('/roles/{role}/permissions', [RoleManagementController::class, 'updatePermissions'])->name('roles.permissions.update');
     Route::put('/roles/{role}', [RoleManagementController::class, 'update'])->name('roles.update');
     Route::delete('/roles/{role}', [RoleManagementController::class, 'destroy'])->name('roles.destroy');
 
