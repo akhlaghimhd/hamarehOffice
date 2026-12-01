@@ -16,12 +16,13 @@ type SortKey = 'name' | 'email' | 'employee_code' | 'user_type' | 'status' | 'cr
 
 const props = defineProps<{
   users: { data: UserRow[]; current_page: number; last_page: number; total: number; links: PageLink[] }
-  filters: { search: string; status: string; per_page: number; sort: SortKey; direction: 'asc' | 'desc' }
+  filters: { search: string; status: string; scope: string; per_page: number; sort: SortKey; direction: 'asc' | 'desc' }
   canCreate: boolean; canEdit: boolean; canDelete: boolean; canManageRoles: boolean
 }>()
 
 const search = ref(props.filters.search ?? '')
 const status = ref(props.filters.status ?? '')
+const scope = ref(props.filters.scope ?? '')
 const perPage = ref(props.filters.per_page ?? 15)
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let suppressFilterWatch = false
@@ -32,6 +33,7 @@ const visitFiltered = (immediate = false) => {
     router.get('/users', {
       search: search.value.trim() || undefined,
       status: status.value || undefined,
+      scope: scope.value || undefined,
       per_page: perPage.value,
       sort: props.filters.sort,
       direction: props.filters.direction,
@@ -41,16 +43,17 @@ const visitFiltered = (immediate = false) => {
   if (immediate) execute()
   else searchTimer = setTimeout(execute, 350)
 }
-watch([search, status, perPage], ([nextSearch, nextStatus, nextPerPage], [oldSearch, oldStatus, oldPerPage]) => {
+watch([search, status, scope, perPage], ([nextSearch, nextStatus, nextScope, nextPerPage], [oldSearch, oldStatus, oldScope, oldPerPage]) => {
   if (suppressFilterWatch) { suppressFilterWatch = false; return }
-  const otherFilterChanged = nextStatus !== oldStatus || nextPerPage !== oldPerPage
+  const otherFilterChanged = nextStatus !== oldStatus || nextScope !== oldScope || nextPerPage !== oldPerPage
   visitFiltered(otherFilterChanged || nextSearch === oldSearch)
 })
-watch(() => [props.filters.search, props.filters.status, props.filters.per_page] as const, ([nextSearch, nextStatus, nextPerPage]) => {
-  if (nextSearch === search.value && nextStatus === status.value && nextPerPage === perPage.value) return
+watch(() => [props.filters.search, props.filters.status, props.filters.scope, props.filters.per_page] as const, ([nextSearch, nextStatus, nextScope, nextPerPage]) => {
+  if (nextSearch === search.value && nextStatus === status.value && nextScope === scope.value && nextPerPage === perPage.value) return
   suppressFilterWatch = true
   search.value = nextSearch ?? ''
   status.value = nextStatus ?? ''
+  scope.value = nextScope ?? ''
   perPage.value = nextPerPage ?? 15
 })
 onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer) })
@@ -59,15 +62,16 @@ const clearFilters = () => {
   suppressFilterWatch = true
   search.value = ''
   status.value = ''
-  perPage.value = 15
+  scope.value = ''
+  perPage.value = 10
   if (searchTimer) clearTimeout(searchTimer)
-  router.get('/users', { per_page: 15, sort: 'name', direction: 'asc', page: 1 }, { preserveState: true, preserveScroll: true, replace: true })
+  router.get('/users', { per_page: 10, sort: 'name', direction: 'asc', page: 1 }, { preserveState: true, preserveScroll: true, replace: true })
   nextTick(() => { suppressFilterWatch = false })
 }
 const sortBy = (key: SortKey) => {
   const direction = props.filters.sort === key && props.filters.direction === 'asc' ? 'desc' : 'asc'
   router.get('/users', {
-    search: search.value.trim() || undefined, status: status.value || undefined,
+    search: search.value.trim() || undefined, status: status.value || undefined, scope: scope.value || undefined,
     per_page: perPage.value, sort: key, direction, page: 1,
   }, { preserveState: true, preserveScroll: true, replace: true })
 }
@@ -119,7 +123,7 @@ const pageLabel = (label: string) => {
           </div>
           <span class="mr-auto inline-flex items-center gap-1.5 text-[11px] text-slate-400"><span class="size-1.5 rounded-full bg-emerald-500" /> {{ users.total.toLocaleString('fa-IR') }} کاربر</span>
         </div>
-        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_190px_140px_auto] sm:items-end">
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_160px_170px_140px_auto] sm:items-end">
           <div class="min-w-0">
             <label for="user-search" class="mb-1.5 block text-xs font-semibold text-slate-600">جست‌وجوی کاربر</label>
             <div class="relative">
@@ -140,7 +144,7 @@ const pageLabel = (label: string) => {
             <label for="user-per-page" class="mb-1.5 block text-xs font-semibold text-slate-600">تعداد در صفحه</label>
             <div class="relative">
               <select id="user-per-page" v-model.number="perPage" class="app-field w-full appearance-none pl-9 pr-3">
-                <option :value="15">۱۵ مورد</option><option :value="25">۲۵ مورد</option><option :value="50">۵۰ مورد</option><option :value="100">۱۰۰ مورد</option>
+                <option :value="10">۱۰ مورد</option><option :value="25">۲۵ مورد</option><option :value="50">۵۰ مورد</option>
               </select>
               <ChevronLeft class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 -rotate-90 text-slate-400" />
             </div>
