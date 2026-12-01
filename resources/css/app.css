@@ -101,6 +101,7 @@
     background-position: right 0.875rem center;
     background-size: 1rem 1rem;
   }
+  select.app-field + svg { display: none; }
   select.app-field:dir(ltr) {
     background-position: left 0.875rem center;
     padding-inline-start: 0.875rem;
