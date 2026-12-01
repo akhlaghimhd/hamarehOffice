@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\Permission;
+use App\Models\Agency;\nuse App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Database\Seeder;
 
@@ -87,6 +87,24 @@ class RoleSeeder extends Seeder
         foreach ($definitions as $definition) {
             $roles[$definition['slug']] = $this->syncSystemRole($definition, $roles, $permissionIds);
         }
+
+        // Materialize each agency template into a real role in that agency's scope.
+        // Templates remain reusable and are never directly assigned to users.
+        $agencyTemplates = array_values(array_filter(
+            $definitions,
+            fn (array $definition) => $definition['scope'] === 'agency_template'
+        ));
+
+        foreach (Agency::query()->orderBy('id')->get() as $agency) {
+            $agencyRoles = [];
+            foreach ($agencyTemplates as $template) {
+                $definition = $template;
+                $definition['scope'] = 'agency';
+                $definition['key'] = Role::scopeKey('agency', $agency->id);
+                $definition['agency_id'] = $agency->id;
+                $agencyRoles[$definition['slug']] = $this->syncSystemRole($definition, $agencyRoles, $permissionIds);
+            }
+        }
     }
 
     private function syncSystemRole(array $definition, array $roles, $permissionIds): Role
@@ -105,7 +123,7 @@ class RoleSeeder extends Seeder
         $role->fill([
             'scope' => $definition['scope'],
             'scope_key' => $definition['key'],
-            'agency_id' => null,
+            'agency_id' => $definition['agency_id'] ?? null,
             'name' => $definition['name'],
             'description' => $definition['description'],
             'parent_id' => $parent?->id,
