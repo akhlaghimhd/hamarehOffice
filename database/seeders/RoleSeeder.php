@@ -22,7 +22,7 @@ class RoleSeeder extends Seeder
                 'dashboard.view', 'profile.edit', 'profile.change_password', 'notifications.view', 'tasks.view',
             ]],
             ['scope' => 'company', 'key' => 'company', 'slug' => 'company.unit_manager', 'name' => 'سرپرست واحد', 'description' => 'پیگیری کارهای تیم و مدیریت محدود کاربران واحد', 'parent' => 'company.employee', 'permissions' => [
-                'users.view', 'users.edit', 'users.create', 'users.manage_roles', 'units.view', 'units.manage',
+                'users.view', 'users.edit', 'users.create', 'users.manage_roles', 'users.activate', 'units.view', 'units.manage',
                 'tasks.view_team', 'tasks.assign', 'tasks.create', 'tasks.edit', 'tasks.change_status',
             ]],
             ['scope' => 'company', 'key' => 'company', 'slug' => 'company.sales_staff', 'name' => 'کارشناس فروش', 'description' => 'ثبت و پیگیری مشتری، پیش‌فاکتور و سفارش', 'parent' => 'company.employee', 'permissions' => [
@@ -68,7 +68,7 @@ class RoleSeeder extends Seeder
                 'customers.view', 'opportunities.view', 'activities.view',
             ]],
             ['scope' => 'agency_template', 'key' => 'agency-template', 'slug' => 'agency.manager', 'name' => 'مدیر نمایندگی', 'description' => 'مدیریت کاربران و عملیات همان نمایندگی، بدون دسترسی به سایر نمایندگی‌ها', 'parent' => 'agency.employee', 'permissions' => [
-                'agencies.manage_own_users', 'customers.create', 'customers.edit', 'opportunities.create',
+                'agencies.manage_own_users', 'users.view', 'users.create', 'users.edit', 'users.manage_roles', 'users.activate', 'customers.create',
                 'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage', 'activities.create',
                 'quotations.view', 'quotations.create', 'quotations.edit', 'quotations.convert',
                 'orders.view', 'orders.create', 'orders.edit', 'marketing.reports',
