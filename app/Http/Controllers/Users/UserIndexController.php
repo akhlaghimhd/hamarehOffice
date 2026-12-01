@@ -34,6 +34,12 @@ class UserIndexController extends Controller
 
         }
 
+        if ($request->validated('scope') === 'company') {
+            $query->whereNull('agency_id');
+        } elseif ($request->validated('scope') === 'agency') {
+            $query->whereNotNull('agency_id');
+        }
+
         if ($request->filled('status')) {
             $query->where('status', $request->validated('status'));
         }
@@ -54,13 +60,14 @@ class UserIndexController extends Controller
         if ($sort === 'name') {
             $query->orderBy('last_name', $direction);
         }
-        $users = $query->paginate((int) $request->validated('per_page', 15))->withQueryString();
+        $users = $query->paginate((int) $request->validated('per_page', 10))->withQueryString();
 
         return Inertia::render('Users/Index', [
             'users' => $users,
             'filters' => [
                 'search' => $search,
                 'status' => $request->validated('status', ''),
+                'scope' => $request->validated('scope', ''),
                 'per_page' => (int) $request->validated('per_page', 15),
                 'sort' => $sort,
                 'direction' => $direction,
@@ -69,6 +76,7 @@ class UserIndexController extends Controller
             'canEdit' => $isSystemAdmin || $actor->hasPermission('users.edit') || $actor->hasPermission('users.manage_roles') || $actor->hasPermission('users.manage_permissions'),
             'canDelete' => $isSystemAdmin || $actor->hasPermission('users.delete'),
             'canManageRoles' => $isSystemAdmin || $actor->hasPermission('users.manage_roles'),
+            'agencies' => $isSystemAdmin ? Agency::query()->orderBy('name')->get(['id', 'name', 'code']) : [],
         ]);
     }
 }
