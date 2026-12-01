@@ -92,7 +92,7 @@ class UserCrudController extends Controller
             'mode' => 'edit',
             'employeeCodeNumber' => $employeeCodeNumber,
             'employeeCodeToken' => $hasCodeSuffix ? null : Crypt::encryptString($employeeCodeNumber),
-            'user' => $user->only('id', 'agency_id', 'name', 'last_name', 'email', 'employee_code', 'phone', 'status'),
+            'user' => $user->only('id', 'public_id', 'agency_id', 'name', 'last_name', 'email', 'employee_code', 'phone', 'status'),
             'roles' => $canManageRoles ? $this->roleOptions($actor) : [],
             'agencies' => $actor->user_type === 'admin' ? Agency::orderBy('name')->get(['id', 'name', 'code', 'status']) : [],
             'actorAgencyId' => $actor->agency_id,
