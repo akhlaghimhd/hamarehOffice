@@ -157,6 +157,7 @@ const submitRole = () => {
       closeDialog()
     },
     onError: (errors: Record<string, string>) => {
+      if (errors.slug) showAdvancedRoleFields.value = true
       if (!Object.values(errors).length) roleForm.setError('name', 'ذخیره نقش انجام نشد. لطفاً مجوز دسترسی و خطای سرور را بررسی کنید.')
     },
   }
@@ -350,11 +351,16 @@ const savePermissionError = ref('')
             <p v-for="(error, key) in roleForm.errors" :key="key">{{ error }}</p>
           </div>
           <div><label for="role-name" class="mb-1 block text-xs font-semibold text-slate-600">نام نقش <span class="text-rose-500">*</span></label><input id="role-name" v-model="roleForm.name" class="app-field w-full" placeholder="مثلاً مدیر فروش" /><p v-if="roleForm.errors.name" class="mt-1 text-xs text-rose-600">{{ roleForm.errors.name }}</p></div>
-          <div><label for="role-slug" class="mb-1 block text-xs font-semibold text-slate-600">شناسه فنی <span class="text-rose-500">*</span></label><input id="role-slug" v-model="roleForm.slug" dir="ltr" class="app-field w-full text-left" placeholder="sales.manager" /><p v-if="roleForm.errors.slug" class="mt-1 text-xs text-rose-600">{{ roleForm.errors.slug }}</p></div>
+          <p v-if="!showAdvancedRoleFields && !editingId" class="rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-5 text-slate-500">شناسه فنی به‌صورت خودکار از نام نقش ساخته می‌شود.</p>
+          <div v-if="showAdvancedRoleFields" class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+            <div><label for="role-slug" class="mb-1 block text-xs font-semibold text-slate-600">شناسه فنی</label><input id="role-slug" v-model="roleForm.slug" dir="ltr" class="app-field w-full text-left" placeholder="marketing.specialist" /><p v-if="roleForm.errors.slug" class="mt-1 text-xs text-rose-600">{{ roleForm.errors.slug }}</p><p class="mt-1 text-[10px] text-slate-500">باید یکتا و با حروف انگلیسی کوچک باشد.</p></div>
+  
+          </div>
+          <button type="button" class="text-xs font-semibold text-violet-700 hover:text-violet-900" @click="showAdvancedRoleFields = !showAdvancedRoleFields">{{ showAdvancedRoleFields ? 'بستن تنظیمات پیشرفته' : 'تنظیمات پیشرفته (شناسه و توضیح)' }}</button>
           <div v-if="isSystemAdmin && !editingId"><label class="mb-1 block text-xs font-semibold text-slate-600">محدوده</label><select v-model="roleForm.scope" class="app-field w-full"><option value="company">شرکت</option><option value="agency">نمایندگی</option><option value="agency_template">قالب نمایندگی</option></select></div>
           <div v-if="roleForm.scope === 'agency' && isSystemAdmin"><label class="mb-1 block text-xs font-semibold text-slate-600">نمایندگی</label><select v-model="roleForm.agency_id" class="app-field w-full"><option value="">انتخاب نمایندگی</option><option v-for="agency in agencies" :key="agency.id" :value="agency.id">{{ agency.name }} ({{ agency.code }})</option></select><p v-if="roleForm.errors.agency_id" class="mt-1 text-xs text-rose-600">{{ roleForm.errors.agency_id }}</p></div>
-          <div><label class="mb-1 block text-xs font-semibold text-slate-600">نقش والد (اختیاری)</label><select v-model="roleForm.parent_id" class="app-field w-full"><option value="">بدون والد</option><option v-for="role in eligibleParents" :key="role.id" :value="role.id">{{ role.name }} — {{ scopeLabel(role) }}</option></select></div>
-          <div v-if="!editingId"><label class="mb-1 block text-xs font-semibold text-slate-600">کپی دسترسی از نقش (اختیاری)</label><select v-model="roleForm.clone_from_id" class="app-field w-full"><option value="">بدون کپی</option><option v-for="role in props.roles.filter(r => r.id !== editingId)" :key="role.id" :value="role.id">{{ role.name }}</option></select></div>
+          <div><label class="mb-1 block text-xs font-semibold text-slate-600">نقش والد (اختیاری)</label><select v-model="roleForm.parent_id" class="app-field w-full"><option value="">بدون والد</option><option v-for="role in eligibleParents" :key="role.id" :value="role.id">{{ role.name }} — {{ scopeLabel(role) }} · {{ role.slug }}</option></select></div>
+          <div v-if="!editingId"><label class="mb-1 block text-xs font-semibold text-slate-600">کپی دسترسی از نقش (اختیاری)</label><select v-model="roleForm.clone_from_id" class="app-field w-full"><option value="">بدون کپی</option><option v-for="role in props.roles.filter(r => r.id !== editingId)" :key="role.id" :value="role.id">{{ role.name }} · {{ role.slug }}</option></select></div>
           <div><label for="role-description" class="mb-1 block text-xs font-semibold text-slate-600">توضیح کوتاه (اختیاری)</label><textarea id="role-description" v-model="roleForm.description" rows="2" class="app-field h-auto w-full py-2.5" placeholder="مسئولیت این نقش…" /></div>
         </div>
         <div class="flex shrink-0 justify-end gap-2 border-t border-slate-100 px-5 py-3"><button type="button" class="app-button-secondary" @click="closeDialog">انصراف</button><button type="submit" class="app-button-primary" :disabled="roleForm.processing"><Save class="size-4" /> {{ roleForm.processing ? 'در حال ذخیره…' : 'ذخیره نقش' }}</button></div>
