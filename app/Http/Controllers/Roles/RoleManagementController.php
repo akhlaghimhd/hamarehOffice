@@ -202,11 +202,13 @@ class RoleManagementController extends Controller
 
         $permissionIds = $data['permission_ids'] ?? ($source ? $source->permissions()->pluck('permissions.id')->all() : []);
         $deniedIds = $data['denied_permission_ids'] ?? ($source ? $source->deniedPermissions()->pluck('permissions.id')->all() : []);
+        $permissionScopes = $data['permission_scopes'] ?? ($source ? $source->permissions()->pluck('permission_role.scope', 'permissions.id')->all() : []);
+        $this->validatePermissionScopes($actor, $isAdmin, $scope, $permissionIds, $permissionScopes);
         $this->assertScopePermissionPolicy($scope, array_merge($permissionIds, $parent?->effectivePermissionIds() ?? []));
         if (! $isAdmin && $this->canManagePermissions($actor)) $this->validatePermissionScope($actor, array_merge($permissionIds, $deniedIds));
         if ($parent) $this->validateDeniedIdsAgainstParent($parent, $deniedIds);
 
-        $role = DB::transaction(function () use ($actor, $isAdmin, $data, $scope, $scopeKey, $agencyId, $parent, $permissionIds, $deniedIds) {
+        $role = DB::transaction(function () use ($actor, $isAdmin, $data, $scope, $scopeKey, $agencyId, $parent, $permissionIds, $deniedIds, $permissionScopes) {
             $created = Role::create([
                 'name' => $data['name'],
                 'slug' => $data['slug'],
@@ -219,7 +221,7 @@ class RoleManagementController extends Controller
             ]);
 
             if ($isAdmin || $this->canManagePermissions($actor)) {
-                $created->permissions()->sync($this->permissionSyncData($permissionIds, $scope));
+                $created->permissions()->sync($this->permissionSyncData($permissionIds, $scope, $permissionScopes));
                 $created->deniedPermissions()->sync($deniedIds);
             }
 
@@ -272,6 +274,8 @@ class RoleManagementController extends Controller
 
         $permissionIds = $data['permission_ids'];
         $deniedIds = $data['denied_permission_ids'];
+        $permissionScopes = $data['permission_scopes'] ?? $role->permissions()->pluck('permission_role.scope', 'permissions.id')->all();
+        $this->validatePermissionScopes($actor, $isAdmin, $role->scope, $permissionIds, $permissionScopes);
         if (! $isAdmin) $this->validatePermissionScope($actor, array_merge($permissionIds, $deniedIds));
 
         $parent = $role->parent;
@@ -284,8 +288,8 @@ class RoleManagementController extends Controller
             'denied_permission_ids' => $role->deniedPermissions()->pluck('permissions.id')->all(),
         ];
 
-        DB::transaction(function () use ($role, $actor, $permissionIds, $deniedIds, $old) {
-            $role->permissions()->sync($this->permissionSyncData($permissionIds, $role->scope));
+        DB::transaction(function () use ($role, $actor, $permissionIds, $deniedIds, $permissionScopes, $old) {
+            $role->permissions()->sync($this->permissionSyncData($permissionIds, $role->scope, $permissionScopes));
             $role->deniedPermissions()->sync($deniedIds);
 
             AuditLogger::record($actor, 'role.permissions_updated', 'role', $role->id, 'مجوزهای نقش به‌روزرسانی شد.', $old, [
@@ -336,12 +340,14 @@ class RoleManagementController extends Controller
 
         $permissionIds = $data['permission_ids'] ?? $role->permissions()->pluck('permissions.id')->all();
         $deniedIds = $data['denied_permission_ids'] ?? $role->deniedPermissions()->pluck('permissions.id')->all();
+        $permissionScopes = $data['permission_scopes'] ?? $role->permissions()->pluck('permission_role.scope', 'permissions.id')->all();
+        $this->validatePermissionScopes($actor, $isAdmin, $role->scope, $permissionIds, $permissionScopes);
         $this->assertScopePermissionPolicy($role->scope, array_merge($permissionIds, $parent?->effectivePermissionIds() ?? []));
         if (! $isAdmin && $this->canManagePermissions($actor)) $this->validatePermissionScope($actor, array_merge($permissionIds, $deniedIds));
         if ($parent) $this->validateDeniedIdsAgainstParent($parent, $deniedIds);
         else abort_if(count($deniedIds) > 0, Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش بدون والد نمی‌تواند مجوز ارثی را مستثنا کند.');
 
-        $role = DB::transaction(function () use ($role, $data, $parent, $isAdmin, $actor, $permissionIds, $deniedIds, $old) {
+        $role = DB::transaction(function () use ($role, $data, $parent, $isAdmin, $actor, $permissionIds, $deniedIds, $permissionScopes, $old) {
             $role->fill([
                 'name' => $data['name'],
                 'slug' => $data['slug'],
@@ -350,7 +356,7 @@ class RoleManagementController extends Controller
             ])->save();
 
             if ($isAdmin || $this->canManagePermissions($actor)) {
-                $role->permissions()->sync($this->permissionSyncData($permissionIds, $role->scope));
+                $role->permissions()->sync($this->permissionSyncData($permissionIds, $role->scope, $permissionScopes));
                 $role->deniedPermissions()->sync($deniedIds);
             }
 
@@ -398,17 +404,35 @@ class RoleManagementController extends Controller
         return back()->with('success', 'نقش با موفقیت حذف شد.');
     }
 
-    private function permissionSyncData(array $permissionIds, string $roleScope): array
+    private function permissionSyncData(array $permissionIds, string $roleScope, array $permissionScopes = []): array
     {
-        $scope = match ($roleScope) {
-            'company' => 'company',
-            'agency' => 'agency',
-            default => 'self',
-        };
+        $defaultScope = $roleScope === 'company' ? PermissionScope::COMPANY : PermissionScope::AGENCY;
 
         return collect($permissionIds)->unique()->mapWithKeys(
-            fn (string $permissionId) => [$permissionId => ['scope' => $scope]]
+            fn (string $permissionId) => [$permissionId => ['scope' => $permissionScopes[$permissionId] ?? $defaultScope]]
         )->all();
+    }
+
+    private function validatePermissionScopes($actor, bool $isAdmin, string $roleScope, array $permissionIds, array $permissionScopes): void
+    {
+        $extraIds = array_diff(array_keys($permissionScopes), $permissionIds);
+        abort_if($extraIds, Response::HTTP_UNPROCESSABLE_ENTITY, 'برای مجوزی که انتخاب نشده، Scope ارسال شده است.');
+
+        $roleCeiling = PermissionScope::maximumForRole($roleScope);
+        $permissions = Permission::query()->whereIn('id', $permissionIds)->get(['id', 'slug'])->keyBy('id');
+        $defaultScope = $roleScope === 'company' ? PermissionScope::COMPANY : PermissionScope::AGENCY;
+
+        foreach ($permissionIds as $permissionId) {
+            $scope = $permissionScopes[$permissionId] ?? $defaultScope;
+            abort_unless(in_array($scope, PermissionScope::ALL, true), Response::HTTP_UNPROCESSABLE_ENTITY, 'Scope مجوز معتبر نیست.');
+            abort_if(PermissionScope::rank($scope) > PermissionScope::rank($roleCeiling), Response::HTTP_UNPROCESSABLE_ENTITY, 'Scope مجوز از محدوده نقش گسترده‌تر است.');
+
+            if (! $isAdmin) {
+                $permission = $permissions->get($permissionId);
+                $actorScope = $permission ? $actor->permissionScope($permission->slug) : null;
+                abort_unless($actorScope && PermissionScope::rank($scope) <= PermissionScope::rank($actorScope), Response::HTTP_UNPROCESSABLE_ENTITY, 'نمی‌توانید Scope مجوز را گسترده‌تر از دسترسی خود تعیین کنید.');
+            }
+        }
     }
 
     private function canManagePermissions($actor): bool
