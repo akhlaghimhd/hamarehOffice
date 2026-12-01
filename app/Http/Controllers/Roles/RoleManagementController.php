@@ -200,7 +200,7 @@ class RoleManagementController extends Controller
         $agencyId = $scope === 'agency' ? (($isAdmin || $canManageCompany) ? ($data['agency_id'] ?? null) : $actor->agency_id) : null;
         abort_if($scope === 'agency' && ! $agencyId, Response::HTTP_UNPROCESSABLE_ENTITY, 'برای نقش نمایندگی باید نمایندگی مشخص شود.');
         if ($canManageCompany && $scope === 'agency') abort_unless(Agency::query()->whereKey($agencyId)->where('company_id', $actor->companyId())->exists(), Response::HTTP_UNPROCESSABLE_ENTITY, 'نمایندگی انتخاب‌شده متعلق به شرکت شما نیست.');
-        abort_if($scope !== 'agency' && ! empty($data['agency_id']), Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش مرکزی یا الگو نباید به یک نمایندگی متصل باشد.');
+        abort_if($scope !== 'agency' && ! empty($data['agency_id']), Response::HTTP_UNPROCESSABLE_ENTITY, 'نقش شرکت نباید به یک نمایندگی متصل باشد.');
         $scopeKey = Role::scopeKey($scope, $agencyId);
 
         $this->validateUniqueSlug($scopeKey, $data['slug']);
@@ -491,7 +491,7 @@ class RoleManagementController extends Controller
     {
         if (! $source) return;
         $allowed = $source->scope_key === $scopeKey;
-        abort_unless($allowed, Response::HTTP_UNPROCESSABLE_ENTITY, 'کپی نقش فقط از همان محدوده یا الگوی نمایندگی مجاز است.');
+        abort_unless($allowed, Response::HTTP_UNPROCESSABLE_ENTITY, 'کپی نقش فقط از همان محدوده سازمانی مجاز است.');
     }
 
     private function ancestorIds(Role $role): array
