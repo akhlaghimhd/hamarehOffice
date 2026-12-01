@@ -26,7 +26,7 @@ class UserCrudController extends Controller
     public function create(): InertiaResponse
     {
         $actor = request()->user();
-        abort_unless($actor->user_type === 'admin' || $actor->permissionScope('users.create') !== null, Response::HTTP_FORBIDDEN);
+        abort_unless($this->canCreateUsers($actor), Response::HTTP_FORBIDDEN);
         abort_unless($actor->user_type === 'admin' || $actor->agency_id !== null || $this->canManageRoles($actor), Response::HTTP_FORBIDDEN, 'برای ایجاد کاربر در این محدوده، امکان تخصیص نقش لازم است.');
         $canManageRoles = $this->canManageRoles($actor);
         $employeeCodeNumber = $this->newEmployeeCodeNumber();
@@ -183,6 +183,12 @@ class UserCrudController extends Controller
         AuditLogger::record($actor, 'user.deleted', 'user', $user->id, 'کاربر حذف نرم شد.', $oldValues, null);
 
         return redirect()->route('users.index')->with('success', 'کاربر با موفقیت حذف شد.');
+    }
+
+    private function canCreateUsers(User $actor): bool
+    {
+        if ($actor->user_type === 'admin') return true;
+        return in_array($actor->permissionScope('users.create'), ['agency', 'company'], true);
     }
 
     private function canAssignAgency(User $actor): bool
