@@ -52,6 +52,7 @@ class RoleManagementController extends Controller
             'roles' => $roles,
             'savedRoleId' => fn () => session('saved_role_id'),
             'permissions' => $permissionQuery->get(['id', 'name', 'slug', 'module', 'description', 'admin_description']),
+            'restrictedPermissionIds' => Permission::query()->whereIn('slug', $this->restrictedAgencyPermissionSlugs())->pluck('id')->all(),
             'agencies' => $isAdmin ? Agency::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']) : ($actor->agency_id ? Agency::query()->whereKey($actor->agency_id)->get(['id', 'name', 'code']) : []),
             'canCreate' => $isAdmin || $actor->hasPermission('roles.create'),
             'canEdit' => $isAdmin || $actor->hasPermission('roles.edit'),
@@ -449,13 +450,9 @@ class RoleManagementController extends Controller
      * Agency roles and agency templates must never receive system-wide control permissions.
      * This policy is enforced server-side for create, update, permission sync and inheritance.
      */
-    private function assertScopePermissionPolicy(string $scope, array $permissionIds): void
+    private function restrictedAgencyPermissionSlugs(): array
     {
-        if (! in_array($scope, ['agency', 'agency_template'], true) || ! $permissionIds) {
-            return;
-        }
-
-        $restrictedSlugs = [
+        return [
             'permissions.manage',
             'users.view_all',
             'users.manage_permissions',
@@ -467,6 +464,15 @@ class RoleManagementController extends Controller
             'login_history.view',
             'hierarchy.manage',
         ];
+    }
+
+    private function assertScopePermissionPolicy(string $scope, array $permissionIds): void
+    {
+        if (! in_array($scope, ['agency', 'agency_template'], true) || ! $permissionIds) {
+            return;
+        }
+
+        $restrictedSlugs = $this->restrictedAgencyPermissionSlugs();
 
         $restricted = Permission::query()
             ->whereIn('id', array_unique($permissionIds))
