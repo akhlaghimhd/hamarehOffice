@@ -34,6 +34,32 @@ class User extends Authenticatable implements MustVerifyEmailContract
                 $user->public_id = Str::random(16);
             }
         });
+        static::created(fn (self $user) => $user->syncPrimaryMembership());
+        static::updated(function (self $user) {
+            if ($user->wasChanged('agency_id')) $user->syncPrimaryMembership();
+        });
+    }
+
+    private function syncPrimaryMembership(): void
+    {
+        $company = Company::query()->where('code', 'HAMAREH')->first();
+        if (! $company) return;
+
+        $agency = $this->agency_id ? Agency::query()->find($this->agency_id) : null;
+        $companyId = $agency?->company_id ?? $company->id;
+        $current = Membership::query()->where('user_id', $this->id)->where('status', 'active')->where('is_primary', true)->first();
+
+        if ($current && $current->company_id === $companyId && $current->agency_id === $agency?->id) return;
+        if ($current) $current->forceFill(['status' => 'inactive', 'ended_at' => now()])->save();
+
+        Membership::query()->create([
+            'user_id' => $this->id,
+            'company_id' => $companyId,
+            'agency_id' => $agency?->id,
+            'is_primary' => true,
+            'status' => 'active',
+            'started_at' => now(),
+        ]);
     }
 
     public function sendEmailVerificationNotification(): void
