@@ -80,11 +80,11 @@ class RoleSeeder extends Seeder
             ['scope' => 'agency_definition', 'key' => 'agency-definition', 'slug' => 'agency.sales_manager', 'name' => 'مدیر فروش نمایندگی', 'description' => 'مدیریت فروش در محدوده همان نمایندگی', 'parent' => 'agency.employee', 'permissions' => [
                 'customers.create', 'customers.edit', 'quotations.view', 'quotations.create', 'quotations.edit',
                 'quotations.convert', 'orders.view', 'orders.create', 'orders.edit', 'opportunities.create',
-                'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage', 'activities.create',
+                'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage', 'activities.create', 'activities.edit',
             ]],
             ['scope' => 'agency_definition', 'key' => 'agency-definition', 'slug' => 'agency.marketing_manager', 'name' => 'مدیر بازاریابی نمایندگی', 'description' => 'مدیریت بازاریابی و فرصت‌های همان نمایندگی', 'parent' => 'agency.employee', 'permissions' => [
                 'marketing.reports', 'opportunities.create', 'opportunities.edit', 'opportunities.assign',
-                'opportunities.change_stage', 'opportunities.convert', 'activities.create',
+                'opportunities.change_stage', 'opportunities.convert', 'activities.create', 'activities.edit',
             ]],
         ];
 
