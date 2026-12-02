@@ -131,9 +131,30 @@ class AgencyBusinessController extends Controller
             throw ValidationException::withMessages(['direction' => 'جهت این نوع گردش مالی باید '.$expectedDirection.' باشد.']);
         }
 
-        $entry = $agency->financialEntries()->create($data + ['recorded_by' => $actor->id]);
+        $commissionEntry = null;
+        $entry = DB::transaction(function () use ($agency, $data, $actor, &$commissionEntry) {
+            $entry = $agency->financialEntries()->create($data + ['recorded_by' => $actor->id]);
+            if ($entry->entry_type === 'customer_receipt' && $entry->status === 'posted' && $entry->contract_id) {
+                $contract = $agency->contracts()->whereKey($entry->contract_id)->where('status', 'active')->first();
+                $rate = (float) ($contract?->commission_rate ?? 0);
+                if ($contract && in_array($contract->cooperation_model, ['commission_percent', 'hybrid'], true) && $rate > 0) {
+                    $commissionAmount = round(((float) $entry->amount * $rate) / 100, 2);
+                    if ($commissionAmount > 0) {
+                        $commissionEntry = $agency->financialEntries()->create([
+                            'contract_id' => $contract->id, 'recorded_by' => $actor->id,
+                            'entry_type' => 'commission_due', 'direction' => 'credit', 'amount' => $commissionAmount,
+                            'currency' => $entry->currency, 'occurred_at' => $entry->occurred_at,
+                            'reference' => $entry->reference, 'description' => 'پورسانت خودکار بر اساس وصول ثبت‌شده '.$entry->reference,
+                            'status' => 'posted', 'related_type' => 'receipt', 'related_id' => $entry->id,
+                        ]);
+                    }
+                }
+            }
+            return $entry;
+        });
         AuditLogger::record($actor, 'agency.finance.entry.created', 'agency_financial_entry', $entry->id, 'گردش مالی نمایندگی ثبت شد.', null, ['agency_id' => $agency->id, 'entry_type' => $entry->entry_type, 'direction' => $entry->direction, 'amount' => $entry->amount, 'currency' => $entry->currency]);
-        return back()->with('success', 'گردش مالی نمایندگی ثبت شد.');
+        if ($commissionEntry) AuditLogger::record($actor, 'agency.finance.commission.auto_created', 'agency_financial_entry', $commissionEntry->id, 'پورسانت نمایندگی از وصول ثبت‌شده به‌صورت خودکار محاسبه شد.', null, ['agency_id' => $agency->id, 'receipt_entry_id' => $entry->id, 'commission_amount' => $commissionEntry->amount]);
+        return back()->with('success', $commissionEntry ? 'وصول ثبت شد و پورسانت قراردادی به‌صورت خودکار محاسبه شد.' : 'گردش مالی نمایندگی ثبت شد.');
     }
 
     public function reverseFinancialEntry(Request $request, Agency $agency, AgencyFinancialEntry $entry)
