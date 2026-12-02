@@ -125,7 +125,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
         if ($this->user_type === 'admin') return PermissionScope::SYSTEM;
 
         $permissionRecord = Permission::query()->where('slug', $permission)->first();
-        if (! $permissionRecord || ! $this->permissionModuleEnabled($permissionRecord->module)) return null;
+        if (! $permissionRecord || ! $this->permissionModuleEnabled($permissionRecord->module, $permissionRecord->slug)) return null;
         $permissionId = $permissionRecord->id;
 
         $scopes = [];
