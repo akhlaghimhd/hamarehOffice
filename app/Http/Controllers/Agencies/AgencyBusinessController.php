@@ -175,7 +175,7 @@ class AgencyBusinessController extends Controller
             'occurred_at' => ['required', 'date'],
             'status' => ['required', Rule::in(['planned', 'completed', 'cancelled'])],
             'reference' => ['nullable', 'string', 'max:120'],
-            'related_type' => ['nullable', 'string', 'max:100'],
+            'related_type' => ['nullable', Rule::in(['customer', 'opportunity', 'order', 'quotation', 'invoice', 'other'])],
             'related_id' => ['nullable', 'string', 'max:100'],
         ]);
 
