@@ -9,6 +9,7 @@ use App\Models\AgencyFinancialEntry;
 use App\Models\AgencyModuleEntitlement;
 use App\Models\Company;
 use App\Models\PlatformModule;
+use App\Models\Permission;
 use App\Models\User;
 use App\Support\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
@@ -175,6 +176,7 @@ class AgencyController extends Controller
         $moduleLimits = $data['module_limits'] ?? [];
         if ($moduleIds && empty($data['contract'])) throw ValidationException::withMessages(['module_ids' => 'برای اعطای مجوز ماژول، ابتدا قرارداد نمایندگی را ثبت کنید.']);
         $this->validateModuleDependencies($moduleIds);
+        $this->validateModuleCapabilities($moduleIds, $moduleCapabilities);
         $contractData = $data['contract'] ?? null;
         $contractFile = $contractData['contract_file'] ?? null;
         if ($contractData) unset($contractData['contract_file']);
@@ -237,6 +239,7 @@ class AgencyController extends Controller
         $moduleLimits = $data['module_limits'] ?? [];
         abort_unless($isAdmin || $this->hasCompanyPermission($actor, 'agencies.settings') || $this->hasCompanyPermission($actor, 'agencies.manage'), Response::HTTP_FORBIDDEN, 'برای تغییر ماژول‌های نمایندگی مجوز تنظیمات لازم است.');
         $this->validateModuleDependencies($moduleIds);
+        $this->validateModuleCapabilities($moduleIds, $moduleCapabilities);
         $contract = $agency->contracts()->where('status', 'active')->latest('version')->first();
         if ($moduleIds && (! $contract || ($contract->starts_at && $contract->starts_at->isFuture()) || ($contract->ends_at && $contract->ends_at->copy()->endOfDay()->isPast()))) throw ValidationException::withMessages(['module_ids' => 'برای فعال‌سازی ماژول‌ها باید قرارداد فعال و در بازه اعتبار داشته باشید.']);
         if (! empty($data['manager_user_id'])) {
@@ -278,6 +281,32 @@ class AgencyController extends Controller
                 ['agency_id' => $agency->id, 'module_id' => $moduleId],
                 ['contract_id' => $contract?->id, 'is_entitled' => true, 'starts_at' => $contract?->starts_at, 'ends_at' => $contract?->ends_at, 'capabilities' => $capabilities[$moduleId] ?? [], 'limits' => $limits[$moduleId] ?? []]
             );
+        }
+    }
+
+    private function validateModuleCapabilities(array $moduleIds, array $capabilitiesByModule): void
+    {
+        $modules = PlatformModule::query()->whereIn('id', $moduleIds)->get(['id', 'slug'])->keyBy('id');
+        foreach ($moduleIds as $moduleId) {
+            $module = $modules->get($moduleId);
+            if (! $module) continue;
+            foreach (($capabilitiesByModule[$moduleId] ?? []) as $permissionSlug) {
+                $permission = Permission::query()->where('slug', $permissionSlug)->first(['slug', 'module']);
+                if (! $permission) {
+                    throw ValidationException::withMessages(['module_capabilities' => 'قابلیت نامعتبر است: '.$permissionSlug]);
+                }
+                $permissionModule = match ($permission->module) {
+                    'customers', 'quotations', 'orders', 'invoices', 'sales' => 'sales',
+                    'opportunities', 'activities', 'marketing' => 'marketing',
+                    'warehouses', 'inventory' => 'inventory',
+                    'production' => 'production', 'procurement' => 'procurement', 'quality' => 'quality',
+                    'finance' => 'finance', 'products' => 'products', 'documents' => 'documents', 'tasks' => 'tasks',
+                    default => null,
+                };
+                if ($permissionModule !== $module->slug) {
+                    throw ValidationException::withMessages(['module_capabilities' => 'قابلیت '.$permissionSlug.' به ماژول '.$module->name.' تعلق ندارد.']);
+                }
+            }
         }
     }
 
