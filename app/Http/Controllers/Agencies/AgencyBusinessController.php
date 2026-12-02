@@ -99,20 +99,23 @@ class AgencyBusinessController extends Controller
     public function reverseFinancialEntry(Request $request, Agency $agency, AgencyFinancialEntry $entry)
     {
         $actor = $request->user();
-        $this->authorizeCompanyAgency($actor, $agency, 'finance.reports.view');
+        $this->authorizeCompanyAgency($actor, $agency, 'finance.agency_ledger.manage');
         abort_unless((string) $entry->agency_id === (string) $agency->id, Response::HTTP_NOT_FOUND);
-        abort_unless($entry->status === 'posted', Response::HTTP_UNPROCESSABLE_ENTITY, 'فقط گردش ثبت‌شده قابل اصلاح است.');
-        abort_if($agency->financialEntries()->where('reversal_of_id', $entry->id)->exists(), Response::HTTP_UNPROCESSABLE_ENTITY, 'برای این گردش قبلاً سند اصلاحی ثبت شده است.');
-
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
-        $reversal = DB::transaction(function () use ($entry, $actor, $data) {
-            $entry->update(['status' => 'reversed']);
-            return $entry->agency->financialEntries()->create([
-                'contract_id' => $entry->contract_id, 'recorded_by' => $actor->id,
-                'entry_type' => $entry->entry_type, 'direction' => $entry->direction === 'credit' ? 'debit' : 'credit',
-                'amount' => $entry->amount, 'currency' => $entry->currency, 'occurred_at' => now()->toDateString(),
-                'reference' => 'REV-'.$entry->id, 'description' => 'اصلاح گردش '.$entry->reference.'؛ '.$data['reason'],
-                'status' => 'posted', 'reversal_of_id' => $entry->id,
+
+        $reversal = DB::transaction(function () use ($agency, $entry, $actor, $data) {
+            $lockedEntry = AgencyFinancialEntry::query()->lockForUpdate()->findOrFail($entry->id);
+            abort_unless((string) $lockedEntry->agency_id === (string) $agency->id, Response::HTTP_NOT_FOUND);
+            abort_unless($lockedEntry->status === 'posted', Response::HTTP_UNPROCESSABLE_ENTITY, 'فقط گردش ثبت‌شده قابل اصلاح است.');
+            abort_if($agency->financialEntries()->where('reversal_of_id', $lockedEntry->id)->exists(), Response::HTTP_UNPROCESSABLE_ENTITY, 'برای این گردش قبلاً سند اصلاحی ثبت شده است.');
+
+            $lockedEntry->update(['status' => 'reversed']);
+            return $agency->financialEntries()->create([
+                'contract_id' => $lockedEntry->contract_id, 'recorded_by' => $actor->id,
+                'entry_type' => $lockedEntry->entry_type, 'direction' => $lockedEntry->direction === 'credit' ? 'debit' : 'credit',
+                'amount' => $lockedEntry->amount, 'currency' => $lockedEntry->currency, 'occurred_at' => now()->toDateString(),
+                'reference' => 'REV-'.$lockedEntry->id, 'description' => 'اصلاح گردش '.$lockedEntry->reference.'؛ '.$data['reason'],
+                'status' => 'posted', 'reversal_of_id' => $lockedEntry->id,
             ]);
         });
         AuditLogger::record($actor, 'agency.finance.entry.reversed', 'agency_financial_entry', $reversal->id, 'گردش مالی با سند اصلاحی معکوس شد.', ['original_entry_id' => $entry->id], ['reversal_entry_id' => $reversal->id, 'reason' => $data['reason']]);
@@ -125,7 +128,7 @@ class AgencyBusinessController extends Controller
         if ($actor->user_type === 'admin') {
             // System owner may refer on behalf of the company.
         } elseif ($actor->agency_id !== null) {
-            abort_unless((string) $actor->agency_id === (string) $agency->id && ($actor->permissionScope('agencies.referrals.create') === 'agency' || $actor->permissionScope('tasks.create') === 'agency', Response::HTTP_FORBIDDEN);
+            abort_unless((string) $actor->agency_id === (string) $agency->id && ($actor->permissionScope('agencies.referrals.create') === 'agency' || $actor->permissionScope('tasks.create') === 'agency'), Response::HTTP_FORBIDDEN);
         } else {
             $this->authorizeCompanyAgency($actor, $agency, 'agencies.manage');
         }
