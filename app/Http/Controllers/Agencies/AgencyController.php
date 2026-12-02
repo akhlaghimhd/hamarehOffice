@@ -103,7 +103,7 @@ class AgencyController extends Controller
             ];
         });
 
-        $managerOptions = User::query()->where('status', 'active')->whereNull('deleted_at')->orderBy('name')
+        $managerOptions = User::query()->whereIn('agency_id', $ids)->where('status', 'active')->whereNull('deleted_at')->orderBy('name')
             ->get(['id', 'agency_id', 'name', 'last_name', 'email'])->map(fn (User $user) => [
                 'id' => $user->id, 'agency_id' => $user->agency_id, 'name' => trim($user->name.' '.$user->last_name), 'email' => $user->email,
             ]);
