@@ -162,6 +162,31 @@ class AgencyBusinessController extends Controller
         return back()->with('success', 'فعالیت نمایندگی ثبت شد.');
     }
 
+    public function updateActivity(Request $request, Agency $agency, \App\Models\AgencyActivityRecord $activity)
+    {
+        $actor = $request->user();
+        abort_unless((string) $activity->agency_id === (string) $agency->id, Response::HTTP_NOT_FOUND);
+        if ($actor->user_type === 'admin') {
+            // System owner may update an agency activity.
+        } elseif ($actor->agency_id !== null) {
+            abort_unless((string) $actor->agency_id === (string) $agency->id && $actor->permissionScope('activities.edit') === 'agency', Response::HTTP_FORBIDDEN);
+        } else {
+            abort_unless($actor->permissionScope('activities.edit') === 'company' && (string) $actor->companyId() === (string) $agency->company_id, Response::HTTP_FORBIDDEN);
+        }
+
+        $data = $request->validate([
+            'activity_type' => ['required', Rule::in(['call', 'visit', 'meeting', 'lead', 'sale', 'service', 'follow_up', 'other'])],
+            'title' => ['required', 'string', 'max:190'], 'description' => ['nullable', 'string', 'max:10000'],
+            'occurred_at' => ['required', 'date'], 'status' => ['required', Rule::in(['planned', 'completed', 'cancelled'])],
+            'reference' => ['nullable', 'string', 'max:120'], 'related_type' => ['nullable', 'string', 'max:100'],
+            'related_id' => ['nullable', 'string', 'max:100'],
+        ]);
+        $old = $activity->only(['activity_type', 'title', 'description', 'occurred_at', 'status', 'reference']);
+        $activity->update($data);
+        AuditLogger::record($actor, 'agency.activity.updated', 'agency_activity_record', $activity->id, 'فعالیت نمایندگی به‌روزرسانی شد.', $old, $activity->only(['activity_type', 'title', 'description', 'occurred_at', 'status', 'reference']));
+        return back()->with('success', 'فعالیت نمایندگی به‌روزرسانی شد.');
+    }
+
     public function storeReferral(Request $request, Agency $agency)
     {
         $actor = $request->user();
