@@ -198,9 +198,13 @@ const referralResponse = (referral: Referral) => referralResponses[referral.id] 
 const referralAssignedTo = (referral: Referral) => referralAssignments[referral.id] ??= referral.assigned_to ?? ''
 const setReferralResponse = (referral: Referral, event: Event) => { referralResponses[referral.id] = (event.target as HTMLTextAreaElement).value }
 const setReferralAssignment = (referral: Referral, event: Event) => { referralAssignments[referral.id] = (event.target as HTMLSelectElement).value }
-const updateReferral = (agency: Agency, referral: Referral, status: string) => router.put('/agencies/' + agency.id + '/referrals/' + referral.id, props.isAgencyUser
-  ? { status, agency_response: referralResponse(referral) }
-  : { status, company_response: referralResponse(referral), assigned_to: referralAssignedTo(referral) || null, due_at: referral.due_at ?? null }, { preserveScroll: true })
+const updateReferral = (agency: Agency, referral: Referral, status: string) => {
+  const response = referralResponse(referral)
+  if (['completed', 'rejected', 'needs_information'].includes(status) && !response.trim()) { window.alert('برای تکمیل، رد یا درخواست اطلاعات، پاسخ/توضیح را وارد کنید.'); return }
+  return router.put('/agencies/' + agency.id + '/referrals/' + referral.id, props.isAgencyUser
+    ? { status, agency_response: response }
+    : { status, company_response: response, assigned_to: referralAssignedTo(referral) || null, due_at: referral.due_at ?? null }, { preserveScroll: true })
+}
 const reverseEntry = (agency: Agency, entry: FinancialEntry) => {
   const reason = window.prompt('علت ثبت سند اصلاحی را وارد کنید:')
   if (reason?.trim()) router.post('/agencies/' + agency.id + '/financial-entries/' + entry.id + '/reverse', { reason }, { preserveScroll: true })
