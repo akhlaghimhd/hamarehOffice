@@ -43,7 +43,7 @@ const createForm = useForm({
   name: '', code: '', legal_name: '', contact_name: '', phone: '', email: '', address: '', region: '',
   territory_text: '', activity_domains_text: '', module_ids: [] as string[],
   contract: {
-    contract_number: '', cooperation_model: 'commission_percent', status: 'active', starts_at: '', ends_at: '',
+    contract_number: '', cooperation_model: 'commission_percent', status: 'active', starts_at: '', ends_at: '', signed_at: '',
     commission_rate: '', fixed_fee: '', reseller_margin_rate: '', settlement_period_days: 30,
     credit_unlimited: true, credit_limit: '', order_limit_unlimited: true, order_limit_amount: '',
     order_limit_quantity: '', discount_limit_percent: '', territory_exclusive: false,
@@ -194,7 +194,7 @@ const statusLabel = (status: string) => ({ draft: 'پیش‌نویس', active: '
             <div><label class="app-label">شماره قرارداد *</label><input v-model="createForm.contract.contract_number" class="app-field w-full" /></div>
             <div><label class="app-label">مدل همکاری *</label><select v-model="createForm.contract.cooperation_model" class="app-field w-full"><option value="commission_percent">پورسانت درصدی</option><option value="fixed_fee">مبلغ ثابت</option><option value="reseller">خرید و فروش مجدد</option><option value="hybrid">ترکیبی</option></select></div>
             <div><label class="app-label">شروع قرارداد</label><input v-model="createForm.contract.starts_at" type="date" class="app-field w-full" /></div>
-            <div><label class="app-label">پایان قرارداد</label><input v-model="createForm.contract.ends_at" type="date" class="app-field w-full" /></div>
+            <div><label class="app-label">پایان قرارداد</label><input v-model="createForm.contract.ends_at" type="date" class="app-field w-full" /></div><div><label class="app-label">تاریخ امضا *</label><input v-model="createForm.contract.signed_at" type="date" required class="app-field w-full" /></div>
             <div><label class="app-label">پورسانت (%)</label><input v-model="createForm.contract.commission_rate" type="number" min="0" max="100" step="0.01" class="app-field w-full" /></div>
             <div><label class="app-label">مبلغ ثابت</label><input v-model="createForm.contract.fixed_fee" type="number" min="0" class="app-field w-full" /></div>
             <div><label class="app-label">حاشیه سود فروش مجدد (%)</label><input v-model="createForm.contract.reseller_margin_rate" type="number" min="0" max="100" step="0.01" class="app-field w-full" /></div>
@@ -209,7 +209,7 @@ const statusLabel = (status: string) => ({ draft: 'پیش‌نویس', active: '
             <div><label class="app-label">حداکثر تخفیف (%)</label><input v-model="createForm.contract.discount_limit_percent" type="number" min="0" max="100" class="app-field w-full" /></div>
           </div>
           <div class="mt-3 grid gap-3 sm:grid-cols-2"><div><label class="app-label">قلمرو قرارداد (هر مورد یک خط)</label><textarea v-model="createForm.contract.territory_text" class="app-field w-full" rows="2"></textarea></div><div><label class="app-label">فعالیت‌های قراردادی (هر مورد یک خط)</label><textarea v-model="createForm.contract.activity_domains_text" class="app-field w-full" rows="2"></textarea></div></div>
-          <div class="mt-3"><label class="app-label">شرایط و تعهدات قرارداد</label><textarea v-model="createForm.contract.terms" class="app-field w-full" rows="3"></textarea></div>
+          <div class="mt-3"><label class="app-label">شرایط و تعهدات قرارداد *</label><textarea v-model="createForm.contract.terms" required class="app-field w-full" rows="3"></textarea></div>
         </div>
         <div><h3 class="mb-2 font-bold">ماژول‌های مجاز (نیازمند قرارداد)</h3><div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"><label v-for="module in modules" :key="module.id" class="flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm"><input v-model="createForm.module_ids" type="checkbox" :value="module.id" class="mt-1 rounded border-slate-300 text-violet-600" /><span><b>{{ module.name }}</b><span v-if="module.dependencies?.length" class="mt-1 block text-xs text-slate-500">وابستگی: {{ module.dependencies.join('، ') }}</span></span></label></div><p v-if="createForm.errors.module_ids" class="app-error mt-2">{{ createForm.errors.module_ids }}</p></div>
         <div class="flex justify-end gap-2"><button type="button" class="app-button-secondary" @click="showCreate = false">انصراف</button><button class="app-button-primary" :disabled="createForm.processing"><Save class="size-4" /> ایجاد نمایندگی و قرارداد</button></div>
