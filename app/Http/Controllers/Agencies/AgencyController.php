@@ -108,9 +108,9 @@ class AgencyController extends Controller
                     'recorded_by' => $activity->recorder ? trim($activity->recorder->name.' '.$activity->recorder->last_name) : null,
                 ])->values(),
                 'referrals' => $agency->referrals()->with('assignee:id,name,last_name')->latest()->limit(8)->get()->map(fn ($referral) => [
-                    'id' => $referral->id, 'title' => $referral->title, 'referral_type' => $referral->referral_type,
+                    'id' => $referral->id, 'title' => $referral->title, 'direction' => $referral->direction, 'referral_type' => $referral->referral_type,
                     'status' => $referral->status, 'priority' => $referral->priority, 'due_at' => $referral->due_at?->toDateTimeString(),
-                    'description' => $referral->description, 'company_response' => $referral->company_response, 'shared_data' => $referral->shared_data,
+                    'description' => $referral->description, 'company_response' => $referral->company_response, 'agency_response' => $referral->agency_response, 'shared_data' => $referral->shared_data,
                     'assigned_to' => $referral->assigned_to, 'assigned_name' => $referral->assignee ? trim($referral->assignee->name.' '.$referral->assignee->last_name) : null,
                 ])->values(),
             ];
@@ -130,6 +130,8 @@ class AgencyController extends Controller
             'canManage' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.settings') === 'company',
             'canRecordFinance' => $actor->user_type === 'admin' || $actor->permissionScope('finance.agency_ledger.manage') === 'company',
             'canManageReferrals' => $canManageReferrals,
+            'canRespondToReferrals' => $actor->agency_id !== null && ($actor->permissionScope('agencies.referrals.create') === 'agency' || $actor->permissionScope('tasks.create') === 'agency'),
+            'isAgencyUser' => $actor->agency_id !== null,
             'canCreateActivity' => $actor->user_type === 'admin' || ($actor->agency_id !== null ? $actor->permissionScope('activities.create') === 'agency' : $actor->permissionScope('activities.create') === 'company'),
             'canEditActivities' => $actor->user_type === 'admin' || ($actor->agency_id !== null ? $actor->permissionScope('activities.edit') === 'agency' : $actor->permissionScope('activities.edit') === 'company'),
             'canCreateReferral' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company' || ($actor->agency_id !== null && ($actor->permissionScope('agencies.referrals.create') === 'agency' || $actor->permissionScope('tasks.create') === 'agency')),
