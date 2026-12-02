@@ -20,7 +20,7 @@ class UserStoreRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
-            'agency_id' => ['nullable', 'uuid', Rule::exists('agencies', 'id')->where('status', 'active')],
+            'agency_id' => ['nullable', 'uuid', Rule::exists('agencies', 'id')->whereIn('status', ['draft', 'active'])],
             'role_ids' => ['sometimes', 'array'],
             'role_ids.*' => ['uuid', 'distinct', 'exists:roles,id'],
         ];
