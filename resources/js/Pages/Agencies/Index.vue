@@ -14,7 +14,7 @@ type Contract = {
   discount_limit_percent: string | null; territory_exclusive: boolean; territory: string[]; activity_domains: string[];
   terms: string | null; notes: string | null
 }
-type FinancialEntry = { id: string; entry_type: string; direction: string; amount: string; currency: string; occurred_at: string; reference: string | null; description: string }
+type FinancialEntry = { id: string; entry_type: string; direction: string; amount: string; currency: string; occurred_at: string; reference: string | null; description: string; status: string }
 type Activity = { id: string; activity_type: string; title: string; description: string | null; occurred_at: string | null; status: string; reference: string | null; recorded_by: string | null }
 type Referral = { id: string; title: string; referral_type: string; status: string; priority: string; due_at: string | null; description: string; company_response: string | null; assigned_to: string | null; assigned_name: string | null }
 type Agency = {
@@ -28,7 +28,7 @@ type Agency = {
 }
 const props = defineProps<{
   agencies: Agency[]; modules: Module[]; managerOptions: ManagerOption[]; companyUserOptions: { id: string; name: string; email: string }[];
-  canManage: boolean; canRecordFinance: boolean; canManageReferrals: boolean; canCreateReferral: boolean; canCreateActivity: boolean
+  canManage: boolean; canRecordFinance: boolean; canManageReferrals: boolean; canCreateReferral: boolean; canCreateActivity: boolean; canEditActivities: boolean
 }>()
 const query = ref('')
 const statusFilter = ref('all')
@@ -158,6 +158,10 @@ const saveFinance = (agency: Agency) => {
   const form = financeForm(agency.id)
   form.post('/agencies/' + agency.id + '/financial-entries', { preserveScroll: true, onSuccess: () => form.reset('amount', 'reference', 'description') })
 }
+const updateActivity = (agency: Agency, activity: Activity, status: string) => router.put('/agencies/' + agency.id + '/activities/' + activity.id, {
+  activity_type: activity.activity_type, title: activity.title, description: activity.description ?? '', occurred_at: activity.occurred_at,
+  status, reference: activity.reference ?? '', related_type: null, related_id: null
+}, { preserveScroll: true })
 const saveActivity = (agency: Agency) => {
   const form = activityForm(agency.id)
   form.post('/agencies/' + agency.id + '/activities', { preserveScroll: true, onSuccess: () => form.reset('title', 'description', 'reference', 'related_type', 'related_id') })
@@ -295,7 +299,7 @@ const statusLabel = (status: string) => (({ draft: 'پیش‌نویس', active: 
             <section class="rounded-xl bg-white p-4 xl:col-span-2">
               <h4 class="mb-3 flex items-center gap-2 font-bold"><Layers3 class="size-4 text-violet-600" /> فعالیت‌های عملیاتی نمایندگی <span class="text-xs font-normal text-slate-500">({{ agency.activities_count.toLocaleString('fa-IR') }} ثبت‌شده)</span></h4>
               <details v-if="canCreateActivity" class="mb-3 rounded-lg border border-slate-200 p-3"><summary class="cursor-pointer text-sm font-semibold">ثبت فعالیت جدید</summary><form class="mt-3 space-y-2" @submit.prevent="saveActivity(agency)"><div class="grid gap-2 sm:grid-cols-3"><div><label class="app-label">نوع فعالیت</label><select v-model="activityForm(agency.id).activity_type" class="app-field w-full"><option value="call">تماس</option><option value="visit">بازدید</option><option value="meeting">جلسه</option><option value="lead">سرنخ</option><option value="sale">فروش</option><option value="service">خدمات</option><option value="follow_up">پیگیری</option><option value="other">سایر</option></select></div><div><label class="app-label">زمان فعالیت</label><input v-model="activityForm(agency.id).occurred_at" type="datetime-local" required class="app-field w-full" /></div><div><label class="app-label">وضعیت</label><select v-model="activityForm(agency.id).status" class="app-field w-full"><option value="planned">برنامه‌ریزی‌شده</option><option value="completed">انجام‌شده</option><option value="cancelled">لغوشده</option></select></div></div><div><label class="app-label">عنوان *</label><input v-model="activityForm(agency.id).title" required class="app-field w-full" /></div><div><label class="app-label">شرح</label><textarea v-model="activityForm(agency.id).description" class="app-field w-full" rows="2"></textarea></div><div><label class="app-label">شماره مرجع</label><input v-model="activityForm(agency.id).reference" class="app-field w-full" /></div><p v-if="Object.keys(activityForm(agency.id).errors).length" class="app-error">{{ Object.values(activityForm(agency.id).errors)[0] }}</p><button class="app-button-primary" :disabled="activityForm(agency.id).processing"><Save class="size-4" /> ثبت فعالیت</button></form></details>
-              <div v-if="agency.activities.length" class="space-y-2"><div v-for="activity in agency.activities" :key="activity.id" class="border-b border-slate-100 pb-2"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm">{{ activity.title }}</b><span class="rounded-full bg-slate-100 px-2 py-1 text-xs">{{ activityLabel(activity.activity_type) }} · {{ activity.status === 'completed' ? 'انجام‌شده' : activity.status === 'planned' ? 'برنامه‌ریزی‌شده' : 'لغوشده' }}</span></div><p v-if="activity.description" class="mt-1 whitespace-pre-wrap text-xs text-slate-600">{{ activity.description }}</p><p class="mt-1 text-xs text-slate-400">{{ activity.occurred_at }} <span v-if="activity.recorded_by">· ثبت‌کننده: {{ activity.recorded_by }}</span></p></div></div><p v-else class="text-sm text-slate-500">فعالیتی ثبت نشده است.</p>
+              <div v-if="agency.activities.length" class="space-y-2"><div v-for="activity in agency.activities" :key="activity.id" class="border-b border-slate-100 pb-2"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm">{{ activity.title }}</b><span class="rounded-full bg-slate-100 px-2 py-1 text-xs">{{ activityLabel(activity.activity_type) }} · {{ activity.status === 'completed' ? 'انجام‌شده' : activity.status === 'planned' ? 'برنامه‌ریزی‌شده' : 'لغوشده' }}</span></div><p v-if="activity.description" class="mt-1 whitespace-pre-wrap text-xs text-slate-600">{{ activity.description }}</p><p class="mt-1 text-xs text-slate-400">{{ activity.occurred_at }} <span v-if="activity.recorded_by">· ثبت‌کننده: {{ activity.recorded_by }}</span></p><button v-if="canEditActivities && activity.status === 'planned'" class="mt-2 app-button-secondary h-7 px-2 text-xs" @click="updateActivity(agency, activity, 'completed')">علامت‌گذاری انجام‌شده</button></div></div><p v-else class="text-sm text-slate-500">فعالیتی ثبت نشده است.</p>
             </section>
             <section class="rounded-xl bg-white p-4 xl:col-span-2">
               <h4 class="mb-3 flex items-center gap-2 font-bold"><Send class="size-4 text-violet-600" /> ارجاع و پیگیری با شرکت مادر</h4>
