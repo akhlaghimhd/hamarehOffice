@@ -80,7 +80,7 @@ const contractForm = (id: string) => contractForms[id] ??= useForm({
   commission_rate: '', fixed_fee: '', reseller_margin_rate: '', settlement_period_days: 30,
   credit_unlimited: true, credit_limit: '', order_limit_unlimited: true, order_limit_amount: '', order_limit_quantity: '',
   discount_limit_percent: '', territory_exclusive: false, territory: [] as string[], activity_domains: [] as string[],
-  territory_text: '', activity_domains_text: '', contract_file_path: '', contract_file: null as File | null, terms: '', notes: ''
+  territory_text: '', activity_domains_text: '', contract_file: null as File | null, terms: '', notes: ''
 })
 const financeForm = (id: string) => financeForms[id] ??= useForm({
   entry_type: 'sales_revenue', direction: 'credit', amount: '', currency: 'IRR',
