@@ -48,5 +48,6 @@ class Agency extends Model
         return $this->hasMany(AgencyContract::class)->where('status', 'active')->latest('version');
     }
     public function financialEntries(): HasMany { return $this->hasMany(AgencyFinancialEntry::class); }
+    public function activities(): HasMany { return $this->hasMany(AgencyActivityRecord::class); }
     public function referrals(): HasMany { return $this->hasMany(AgencyReferral::class); }
 }
