@@ -281,7 +281,6 @@ class AgencyController extends Controller
         abort_unless($isAdmin || $this->hasCompanyPermission($actor, 'agencies.settings') || $this->hasCompanyPermission($actor, 'agencies.manage'), Response::HTTP_FORBIDDEN, 'برای تغییر ماژول‌های نمایندگی مجوز تنظیمات لازم است.');
         $this->validateModuleDependencies($moduleIds);
         $this->validateModuleCapabilities($moduleIds, $moduleCapabilities);
-        $contract = $agency->contracts()->where('status', 'active')->latest('version')->first();
         if (! empty($data['manager_user_id'])) {
             $manager = User::query()->findOrFail($data['manager_user_id']);
             abort_unless($manager->hasVerifiedEmail() && $manager->permissionScope('agencies.manage_own_users') === 'agency' && $manager->permissionScope('agencies.view') === 'agency', Response::HTTP_UNPROCESSABLE_ENTITY, 'مدیر باید حساب تأییدشده و نقش مدیر نمایندگی در همین نمایندگی داشته باشد.');
