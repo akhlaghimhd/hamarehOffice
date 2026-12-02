@@ -137,7 +137,7 @@ class AgencyController extends Controller
             'contract' => ['nullable', 'array'],
             'contract.contract_number' => ['required_with:contract', 'string', 'max:80'],
             'contract.cooperation_model' => ['required_with:contract', Rule::in(['commission_percent', 'fixed_fee', 'reseller', 'hybrid'])],
-            'contract.status' => ['nullable', Rule::in(['draft', 'pending', 'active'])],
+            'contract.status' => ['required_with:contract', Rule::in(['draft', 'pending', 'active'])],
             'contract.starts_at' => ['nullable', 'date'], 'contract.ends_at' => ['nullable', 'date', 'after_or_equal:contract.starts_at'], 'contract.signed_at' => ['nullable', 'date'],
             'contract.commission_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'contract.fixed_fee' => ['nullable', 'numeric', 'min:0'], 'contract.reseller_margin_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
@@ -160,7 +160,7 @@ class AgencyController extends Controller
         if ($moduleIds && empty($data['contract'])) throw ValidationException::withMessages(['module_ids' => 'برای اعطای مجوز ماژول، ابتدا قرارداد نمایندگی را ثبت کنید.']);
         $this->validateModuleDependencies($moduleIds);
         $contractData = $data['contract'] ?? null;
-        if ($contractData) {
+        if ($contractData && ($contractData['status'] ?? 'draft') === 'active') {
             if ($contractData['cooperation_model'] === 'commission_percent' && ($contractData['commission_rate'] ?? null) === null) throw ValidationException::withMessages(['contract.commission_rate' => 'نرخ پورسانت درصدی الزامی است.']);
             if ($contractData['cooperation_model'] === 'fixed_fee' && ($contractData['fixed_fee'] ?? null) === null) throw ValidationException::withMessages(['contract.fixed_fee' => 'مبلغ ثابت الزامی است.']);
             if ($contractData['cooperation_model'] === 'reseller' && ($contractData['reseller_margin_rate'] ?? null) === null) throw ValidationException::withMessages(['contract.reseller_margin_rate' => 'حاشیه سود فروش مجدد الزامی است.']);
@@ -196,6 +196,7 @@ class AgencyController extends Controller
 
         $old = $agency->only(['name', 'code', 'status', 'legal_name', 'contact_name', 'phone', 'email', 'address', 'region', 'manager_user_id', 'territory', 'activity_domains']);
         $old['module_ids'] = $agency->modules()->wherePivot('is_enabled', true)->pluck('platform_modules.id')->all();
+        $old['module_entitlements'] = $agency->entitlements()->get(['module_id', 'is_entitled', 'capabilities', 'limits', 'starts_at', 'ends_at'])->toArray();
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
@@ -219,11 +220,11 @@ class AgencyController extends Controller
         $this->validateModuleDependencies($moduleIds);
         $contract = $agency->contracts()->where('status', 'active')->latest('version')->first();
         if ($moduleIds && ! $contract) throw ValidationException::withMessages(['module_ids' => 'برای فعال‌سازی ماژول‌ها باید قرارداد فعال داشته باشید.']);
-        if ($data['manager_user_id']) {
+        if (! empty($data['manager_user_id'])) {
             $manager = User::query()->findOrFail($data['manager_user_id']);
             abort_unless($manager->hasVerifiedEmail() && $manager->permissionScope('agencies.manage_own_users') === 'agency' && $manager->permissionScope('agencies.view') === 'agency', Response::HTTP_UNPROCESSABLE_ENTITY, 'مدیر باید حساب تأییدشده و نقش مدیر نمایندگی در همین نمایندگی داشته باشد.');
         }
-        if ($data['status'] === 'active' && (! $contract || ! $data['manager_user_id'] || ($contract->starts_at && $contract->starts_at->isFuture()) || ($contract->ends_at && $contract->ends_at->copy()->endOfDay()->isPast()))) {
+        if ($data['status'] === 'active' && (! $contract || empty($data['manager_user_id']) || ($contract->starts_at && $contract->starts_at->isFuture()) || ($contract->ends_at && $contract->ends_at->copy()->endOfDay()->isPast()))) {
             throw ValidationException::withMessages(['status' => 'برای فعال‌سازی نمایندگی، قرارداد فعال و مدیر نمایندگی تعیین‌شده لازم است.']);
         }
         unset($data['module_ids'], $data['module_capabilities'], $data['module_limits']);
@@ -235,6 +236,7 @@ class AgencyController extends Controller
 
         $new = $agency->fresh()->only(['name', 'code', 'status', 'legal_name', 'contact_name', 'phone', 'email', 'address', 'region', 'manager_user_id', 'territory', 'activity_domains']);
         $new['module_ids'] = $moduleIds;
+        $new['module_entitlements'] = $agency->entitlements()->get(['module_id', 'is_entitled', 'capabilities', 'limits', 'starts_at', 'ends_at'])->toArray();
         AuditLogger::record($actor, 'agency.updated', 'agency', $agency->id, 'پروفایل، دامنه، مدیر و ماژول‌های نمایندگی ویرایش شد.', $old, $new);
         return back()->with('success', 'تغییرات نمایندگی ذخیره شد.');
     }
