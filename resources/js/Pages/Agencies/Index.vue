@@ -56,7 +56,7 @@ const localDate = () => { const date = new Date(); date.setMinutes(date.getMinut
 const localDateTime = () => { const date = new Date(); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0, 16) }
 const createForm = useForm({
   name: '', code: '', legal_name: '', contact_name: '', phone: '', email: '', address: '', region: '',
-  territory_text: '', activity_domains_text: ''
+  territory_text: '', activity_domains_text: '', module_ids: [] as string[]
 })
 const editForm = useForm({
   name: '', code: '', status: 'draft', legal_name: '', contact_name: '', phone: '', email: '', address: '', region: '',
@@ -85,6 +85,7 @@ const create = () => {
     ...createForm.data(),
     territory: lines(createForm.territory_text),
     activity_domains: lines(createForm.activity_domains_text),
+    module_ids: createForm.module_ids,
   }
   createForm.transform(() => payload).post('/agencies', {
     preserveScroll: true,
@@ -210,8 +211,14 @@ const pendingReferrals = computed(() => props.agencies.reduce((sum, a) => sum + 
           <div><label class="app-label">نشانی</label><input v-model="createForm.address" class="app-field w-full" /></div>
         </div>
         <div class="grid gap-3 sm:grid-cols-2"><div><label class="app-label">محدوده جغرافیایی (هر مورد در یک خط)</label><textarea v-model="createForm.territory_text" class="app-field w-full" rows="3" placeholder="استان، شهر، منطقه یا محدوده قراردادی"></textarea></div><div><label class="app-label">دامنه فعالیت (قابل تعریف و تغییر)</label><textarea v-model="createForm.activity_domains_text" class="app-field w-full" rows="3" placeholder="فروش، بازاریابی، خدمات پس از فروش..."></textarea></div></div>
+        <div class="rounded-xl border border-slate-200 p-3">
+          <h3 class="mb-1 text-sm font-bold text-slate-800">ماژول‌های موردنیاز</h3>
+          <p class="mb-3 text-xs text-slate-500">می‌توانی همین حالا ماژول‌ها را انتخاب کنی یا بعداً از بخش ویرایش تغییر بدهی. دسترسی عملیاتی کاربران همچنان به نقش و مجوزهایشان وابسته است.</p>
+          <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"><label v-for="module in modules" :key="module.id" class="flex items-start gap-2 rounded-lg bg-slate-50 p-2 text-sm"><input v-model="createForm.module_ids" type="checkbox" :value="module.id" class="mt-0.5 rounded border-slate-300 text-violet-600" /><span>{{ module.name }}<small v-if="module.dependencies?.length" class="block text-[10px] text-slate-500">وابسته به {{ module.dependencies.join('، ') }}</small></span></label></div>
+          <p v-if="createForm.errors.module_ids" class="app-error mt-2">{{ createForm.errors.module_ids }}</p>
+        </div>
         <div class="rounded-xl border border-violet-100 bg-violet-50/70 p-3 text-xs leading-6 text-violet-900">
-          اطلاعات قرارداد در فرم ایجاد نمایندگی ثبت نمی‌شود. نمایندگی ابتدا به‌صورت پیش‌نویس ساخته می‌شود؛ تنظیمات همکاری باید جداگانه و بر اساس هر محصول تعریف شود.
+          نمایندگی پس از ثبت فعال می‌شود. قرارداد، درصد همکاری و تسویه در این مرحله لازم نیست و بعداً در بخش تجاری/مالی تنظیم می‌شود. مدیر نمایندگی را هم می‌توانی پس از ایجاد حساب کاربری تعیین کنی.
         </div>
         <p v-if="Object.keys(createForm.errors).length" class="app-error">{{ Object.values(createForm.errors)[0] }}</p><div class="flex justify-end gap-2"><button type="button" class="app-button-secondary" @click="showCreate = false">انصراف</button><button type="submit" class="app-button-primary" :disabled="createForm.processing"><Save class="size-4" /> {{ createForm.processing ? "در حال ثبت…" : "ایجاد نمایندگی" }}</button></div>
       </form>
