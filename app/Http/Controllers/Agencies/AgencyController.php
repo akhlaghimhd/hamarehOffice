@@ -113,7 +113,7 @@ class AgencyController extends Controller
             'canManage' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.settings') === 'company',
             'canRecordFinance' => $actor->user_type === 'admin' || $actor->permissionScope('finance.reports.view') === 'company',
             'canManageReferrals' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company',
-            'canCreateReferral' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company' || ($actor->agency_id !== null && $actor->permissionScope('tasks.create') === 'agency'),
+            'canCreateReferral' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company' || ($actor->agency_id !== null && ($actor->permissionScope('agencies.referrals.create') === 'agency' || $actor->permissionScope('tasks.create') === 'agency')),
         ]);
     }
 
