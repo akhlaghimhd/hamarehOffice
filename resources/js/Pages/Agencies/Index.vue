@@ -28,9 +28,11 @@ type Agency = {
 }
 const props = defineProps<{
   agencies: Agency[]; modules: Module[]; managerOptions: ManagerOption[]; companyUserOptions: { id: string; name: string; email: string }[];
-  canManage: boolean; canRecordFinance: boolean; canManageReferrals: boolean; canCreateReferral: boolean; canCreateActivity: boolean; canEditActivities: boolean; canRespondToReferrals: boolean; isAgencyUser: boolean
+  financePeriod: { from: string | null; to: string | null }; canManage: boolean; canRecordFinance: boolean; canManageReferrals: boolean; canCreateReferral: boolean; canCreateActivity: boolean; canEditActivities: boolean; canRespondToReferrals: boolean; isAgencyUser: boolean
 }>()
 const query = ref('')
+const periodFrom = ref(props.financePeriod.from ?? '')
+const periodTo = ref(props.financePeriod.to ?? '')
 const statusFilter = ref('all')
 const page = ref(1)
 const pageSize = ref(10)
@@ -163,6 +165,8 @@ const saveContract = (agency: Agency) => {
     starts_at: data.starts_at || null, ends_at: data.ends_at || null, signed_at: data.signed_at || null
   })).post('/agencies/' + agency.id + '/contracts', { preserveScroll: true, onSuccess: () => form.reset() })
 }
+const applyFinancePeriod = () => router.get('/agencies', { from: periodFrom.value || undefined, to: periodTo.value || undefined }, { preserveState: true, preserveScroll: true, replace: true })
+const clearFinancePeriod = () => { periodFrom.value = ''; periodTo.value = ''; applyFinancePeriod() }
 const setFinanceDirection = (agencyId: string) => { const form = financeForm(agencyId); if (['agency_payout', 'agency_expense'].includes(form.entry_type)) form.direction = 'debit'; else if (form.entry_type !== 'adjustment') form.direction = 'credit' }
 const saveFinance = (agency: Agency) => {
   const form = financeForm(agency.id)
@@ -258,6 +262,7 @@ const statusLabel = (status: string) => (({ draft: 'پیش‌نویس', active: 
       </form>
     </section>
 
+    <div v-if="canRecordFinance" class="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3"><div><label class="app-label">از تاریخ</label><input v-model="periodFrom" type="date" class="app-field h-9" /></div><div><label class="app-label">تا تاریخ</label><input v-model="periodTo" type="date" class="app-field h-9" /></div><button class="app-button-primary h-9 px-3 text-xs" @click="applyFinancePeriod">اعمال بازه مالی</button><button class="app-button-secondary h-9 px-3 text-xs" @click="clearFinancePeriod">همه تاریخ‌ها</button><span class="text-xs text-slate-500">شاخص‌های دفتر مالی و گردش‌های اخیر بر اساس این بازه محاسبه می‌شوند.</span></div>
     <div class="mb-4 grid gap-3 sm:grid-cols-[1fr_180px]">
       <div class="relative"><Search class="absolute right-3 top-3 size-4 text-slate-400" /><input v-model="query" class="app-field w-full pr-9" placeholder="جست‌وجو نام، کد، مدیر یا منطقه..." /></div>
       <select v-model="statusFilter" class="app-field"><option value="all">همه وضعیت‌ها</option><option value="draft">پیش‌نویس</option><option value="active">فعال</option><option value="inactive">غیرفعال</option><option value="suspended">تعلیق</option></select>
