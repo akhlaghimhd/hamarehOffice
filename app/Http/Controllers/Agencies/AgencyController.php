@@ -88,6 +88,7 @@ class AgencyController extends Controller
                     'discount_limit_percent' => $latestContract->discount_limit_percent, 'territory_exclusive' => $latestContract->territory_exclusive,
                     'territory' => $latestContract->territory ?? [], 'activity_domains' => $latestContract->activity_domains ?? [],
                     'terms' => $latestContract->terms, 'notes' => $latestContract->notes,
+                    'contract_file_url' => $latestContract->contract_file_path ? route('agencies.contracts.download', ['agency' => $agency->id, 'contract' => $latestContract->id]) : null,
                 ] : null,
                 'financial_summary' => $financeVisible ? ['credits' => round($credits, 2), 'debits' => round($debits, 2), 'balance' => round($credits - $debits, 2), 'sales_revenue' => round($revenue, 2), 'customer_receipts' => round($receipts, 2), 'receivable' => round($revenue - $receipts, 2), 'commission_due' => round($commission, 2), 'agency_payouts' => round($payouts, 2), 'commission_payable' => round($commission - $payouts, 2)] : null,
                 'financial_entries' => ($financeVisible ? $recentEntries->get($agency->id, collect()) : collect())->map(fn ($entry) => [
@@ -161,6 +162,7 @@ class AgencyController extends Controller
             'contract.territory.*' => ['string', 'max:160'], 'contract.activity_domains' => ['nullable', 'array'],
             'contract.activity_domains.*' => ['string', 'max:120'], 'contract.terms' => ['nullable', 'string', 'max:20000'],
             'contract.notes' => ['nullable', 'string', 'max:10000'],
+            'contract.contract_file' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:20480'],
         ], ['name.required' => 'نام نمایندگی را وارد کنید.', 'code.unique' => 'این کد نمایندگی قبلاً ثبت شده است.']);
 
         $companyId = $isAdmin ? Company::query()->where('code', 'HAMAREH')->value('id') : $actor->companyId();
@@ -172,6 +174,8 @@ class AgencyController extends Controller
         if ($moduleIds && empty($data['contract'])) throw ValidationException::withMessages(['module_ids' => 'برای اعطای مجوز ماژول، ابتدا قرارداد نمایندگی را ثبت کنید.']);
         $this->validateModuleDependencies($moduleIds);
         $contractData = $data['contract'] ?? null;
+        $contractFile = $contractData['contract_file'] ?? null;
+        if ($contractData) unset($contractData['contract_file']);
         if ($contractData && ($contractData['status'] ?? 'draft') === 'active') {
             if ($contractData['cooperation_model'] === 'commission_percent' && ($contractData['commission_rate'] ?? null) === null) throw ValidationException::withMessages(['contract.commission_rate' => 'نرخ پورسانت درصدی الزامی است.']);
             if ($contractData['cooperation_model'] === 'fixed_fee' && ($contractData['fixed_fee'] ?? null) === null) throw ValidationException::withMessages(['contract.fixed_fee' => 'مبلغ ثابت الزامی است.']);
@@ -185,11 +189,12 @@ class AgencyController extends Controller
         }
         unset($data['module_ids'], $data['module_capabilities'], $data['module_limits'], $data['contract']);
 
-        $agency = DB::transaction(function () use ($data, $companyId, $moduleIds, $moduleCapabilities, $moduleLimits, $contractData, $actor) {
+        $agency = DB::transaction(function () use ($data, $companyId, $moduleIds, $moduleCapabilities, $moduleLimits, $contractData, $contractFile, $actor) {
             $agency = Agency::create($data + ['company_id' => $companyId, 'status' => 'draft']);
             $contract = null;
             if ($contractData) {
                 $contract = $this->createContractVersion($agency, $contractData, $actor);
+                if ($contractFile) $contract->update(['contract_file_path' => Storage::disk('local')->putFile('agency-contracts/'.$agency->id, $contractFile)]);
             }
             $this->syncModulesAndEntitlements($agency, $moduleIds, $contract, $moduleCapabilities, $moduleLimits);
             return $agency;
