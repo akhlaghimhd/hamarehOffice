@@ -126,6 +126,33 @@ class AgencyBusinessController extends Controller
         return back()->with('success', 'سند اصلاحی معکوس ثبت شد؛ گردش اصلی حذف نشده است.');
     }
 
+    public function storeActivity(Request $request, Agency $agency)
+    {
+        $actor = $request->user();
+        if ($actor->user_type === 'admin') {
+            // System owner may record activity for the agency.
+        } elseif ($actor->agency_id !== null) {
+            abort_unless((string) $actor->agency_id === (string) $agency->id && $actor->permissionScope('activities.create') === 'agency', Response::HTTP_FORBIDDEN);
+        } else {
+            abort_unless($actor->permissionScope('activities.create') === 'company' && (string) $actor->companyId() === (string) $agency->company_id, Response::HTTP_FORBIDDEN);
+        }
+
+        $data = $request->validate([
+            'activity_type' => ['required', Rule::in(['call', 'visit', 'meeting', 'lead', 'sale', 'service', 'follow_up', 'other'])],
+            'title' => ['required', 'string', 'max:190'],
+            'description' => ['nullable', 'string', 'max:10000'],
+            'occurred_at' => ['required', 'date'],
+            'status' => ['required', Rule::in(['planned', 'completed', 'cancelled'])],
+            'reference' => ['nullable', 'string', 'max:120'],
+            'related_type' => ['nullable', 'string', 'max:100'],
+            'related_id' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $activity = $agency->activities()->create($data + ['recorded_by' => $actor->id]);
+        AuditLogger::record($actor, 'agency.activity.created', 'agency_activity_record', $activity->id, 'فعالیت نمایندگی ثبت شد.', null, ['agency_id' => $agency->id, 'activity_type' => $activity->activity_type, 'title' => $activity->title]);
+        return back()->with('success', 'فعالیت نمایندگی ثبت شد.');
+    }
+
     public function storeReferral(Request $request, Agency $agency)
     {
         $actor = $request->user();
