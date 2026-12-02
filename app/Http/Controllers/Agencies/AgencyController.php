@@ -51,7 +51,7 @@ class AgencyController extends Controller
         $recentEntries = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->whereIn('status', ['posted', 'reversed'])->latest('occurred_at')->get()
             ->groupBy('agency_id')->map(fn ($items) => $items->take(8)->values());
 
-        $agencies = $agencies->map(function (Agency $agency) use ($entries, $recentEntries) {
+        $agencies = $agencies->map(function (Agency $agency) use ($entries, $recentEntries, $actor) {
             $financial = $entries->get($agency->id, collect());
             $credits = (float) $financial->where('direction', 'credit')->sum('total');
             $debits = (float) $financial->where('direction', 'debit')->sum('total');
@@ -88,7 +88,7 @@ class AgencyController extends Controller
                     'order_limit_amount' => $latestContract->order_limit_amount, 'order_limit_quantity' => $latestContract->order_limit_quantity,
                     'discount_limit_percent' => $latestContract->discount_limit_percent, 'territory_exclusive' => $latestContract->territory_exclusive,
                     'territory' => $latestContract->territory ?? [], 'activity_domains' => $latestContract->activity_domains ?? [],
-                    'terms' => $latestContract->terms, 'notes' => $latestContract->notes,
+                    'terms' => $latestContract->terms, 'notes' => ($actor->user_type === 'admin' || $actor->agency_id === null) ? $latestContract->notes : null,
                     'contract_file_url' => $latestContract->contract_file_path ? route('agencies.contracts.download', ['agency' => $agency->id, 'contract' => $latestContract->id]) : null,
                 ] : null,
                 'financial_summary' => $financeVisible ? ['credits' => round($credits, 2), 'debits' => round($debits, 2), 'balance' => round($credits - $debits, 2), 'sales_revenue' => round($revenue, 2), 'customer_receipts' => round($receipts, 2), 'receivable' => round($revenue - $receipts, 2), 'commission_due' => round($commission, 2), 'agency_payouts' => round($payouts, 2), 'commission_payable' => round($commission - $payouts, 2)] : null,
@@ -112,8 +112,9 @@ class AgencyController extends Controller
             ];
         });
 
-        $companyUserOptions = User::query()->whereNull('agency_id')->where('status', 'active')->whereNotNull('email_verified_at')->whereNull('deleted_at')->orderBy('name')
-            ->get(['id', 'name', 'last_name', 'email'])->map(fn (User $user) => ['id' => $user->id, 'name' => trim($user->name.' '.$user->last_name), 'email' => $user->email]);
+        $canManageReferrals = $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company';
+        $companyUserOptions = $canManageReferrals ? User::query()->whereNull('agency_id')->where('status', 'active')->whereNotNull('email_verified_at')->whereNull('deleted_at')->orderBy('name')
+            ->get(['id', 'name', 'last_name', 'email'])->map(fn (User $user) => ['id' => $user->id, 'name' => trim($user->name.' '.$user->last_name), 'email' => $user->email]) : collect();
 
         $managerOptions = User::query()->whereIn('agency_id', $ids)->where('status', 'active')->whereNotNull('email_verified_at')->whereNull('deleted_at')->whereHas('roles', fn (Builder $roles) => $roles->where('scope', 'agency')->where('slug', 'agency.manager'))->orderBy('name')
             ->get(['id', 'agency_id', 'name', 'last_name', 'email'])->map(fn (User $user) => [
@@ -124,7 +125,7 @@ class AgencyController extends Controller
             'agencies' => $agencies, 'modules' => $modules, 'managerOptions' => $managerOptions, 'companyUserOptions' => $companyUserOptions,
             'canManage' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.settings') === 'company',
             'canRecordFinance' => $actor->user_type === 'admin' || $actor->permissionScope('finance.agency_ledger.manage') === 'company',
-            'canManageReferrals' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company',
+            'canManageReferrals' => $canManageReferrals,
             'canCreateActivity' => $actor->user_type === 'admin' || ($actor->agency_id !== null ? $actor->permissionScope('activities.create') === 'agency' : $actor->permissionScope('activities.create') === 'company'),
             'canEditActivities' => $actor->user_type === 'admin' || ($actor->agency_id !== null ? $actor->permissionScope('activities.edit') === 'agency' : $actor->permissionScope('activities.edit') === 'company'),
             'canCreateReferral' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company' || ($actor->agency_id !== null && ($actor->permissionScope('agencies.referrals.create') === 'agency' || $actor->permissionScope('tasks.create') === 'agency')),
