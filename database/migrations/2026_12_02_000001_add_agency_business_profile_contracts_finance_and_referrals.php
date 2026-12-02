@@ -126,6 +126,7 @@ return new class extends Migration
         Schema::create('agency_referrals', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuid('agency_id')->index();
+            $table->string('direction', 24)->default('agency_to_company')->index();
             $table->uuid('submitted_by')->nullable()->index();
             $table->uuid('assigned_to')->nullable()->index();
             $table->string('referral_type', 40)->default('general')->index();
@@ -135,6 +136,9 @@ return new class extends Migration
             $table->string('priority', 16)->default('normal')->index();
             $table->dateTime('due_at')->nullable()->index();
             $table->text('company_response')->nullable();
+            $table->text('agency_response')->nullable();
+            $table->uuid('responded_by')->nullable()->index();
+            $table->dateTime('responded_at')->nullable();
             $table->json('shared_data')->nullable();
             $table->json('attachments')->nullable();
             $table->dateTime('closed_at')->nullable();
