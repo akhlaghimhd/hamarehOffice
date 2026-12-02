@@ -24,7 +24,7 @@ type Agency = {
   phone: string | null; email: string | null; address: string | null; region: string | null;
   territory: string[]; activity_domains: string[]; manager: { id: string; name: string; email: string } | null;
   roles_count: number; users_count: number; open_referrals_count: number; activities_count: number; module_ids: string[];
-  entitlements: { module_id: string; is_entitled: boolean; capabilities: string[]; limits: Record<string, unknown>; starts_at: string | null; ends_at: string | null }[];
+  entitlements: { module_id: string; is_entitled: boolean; capabilities: string[] | null; limits: Record<string, unknown>; starts_at: string | null; ends_at: string | null }[];
   contract: Contract | null; contract_history: ContractHistory[]; financial_summary: { credits: number; debits: number; balance: number; sales_revenue: number; customer_receipts: number; receivable: number; commission_due: number; agency_payouts: number; commission_payable: number; agency_expenses: number; net_adjustments: number } | null;
   financial_entries: FinancialEntry[]; activities: Activity[]; referrals: Referral[]
 }
