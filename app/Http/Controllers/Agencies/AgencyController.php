@@ -138,7 +138,7 @@ class AgencyController extends Controller
             'contract.contract_number' => ['required_with:contract', 'string', 'max:80'],
             'contract.cooperation_model' => ['required_with:contract', Rule::in(['commission_percent', 'fixed_fee', 'reseller', 'hybrid'])],
             'contract.status' => ['nullable', Rule::in(['draft', 'pending', 'active'])],
-            'contract.starts_at' => ['nullable', 'date'], 'contract.ends_at' => ['nullable', 'date', 'after_or_equal:contract.starts_at'],
+            'contract.starts_at' => ['nullable', 'date'], 'contract.ends_at' => ['nullable', 'date', 'after_or_equal:contract.starts_at'], 'contract.signed_at' => ['nullable', 'date'],
             'contract.commission_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'contract.fixed_fee' => ['nullable', 'numeric', 'min:0'], 'contract.reseller_margin_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'contract.settlement_period_days' => ['required_with:contract', 'integer', 'min:1', 'max:365'],
@@ -219,7 +219,7 @@ class AgencyController extends Controller
         $this->validateModuleDependencies($moduleIds);
         $contract = $agency->contracts()->where('status', 'active')->latest('version')->first();
         if ($moduleIds && ! $contract) throw ValidationException::withMessages(['module_ids' => 'برای فعال‌سازی ماژول‌ها باید قرارداد فعال داشته باشید.']);
-        if ($data['status'] === 'active' && (! $contract || ! $data['manager_user_id'] || ($contract->starts_at && $contract->starts_at->isFuture()) || ($contract->ends_at && $contract->ends_at->isPast()))) {
+        if ($data['status'] === 'active' && (! $contract || ! $data['manager_user_id'] || ($contract->starts_at && $contract->starts_at->isFuture()) || ($contract->ends_at && $contract->ends_at->copy()->endOfDay()->isPast()))) {
             throw ValidationException::withMessages(['status' => 'برای فعال‌سازی نمایندگی، قرارداد فعال و مدیر نمایندگی تعیین‌شده لازم است.']);
         }
         unset($data['module_ids'], $data['module_capabilities'], $data['module_limits']);
