@@ -176,7 +176,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
             ->first();
         if ($entitlement === null) return false;
         $allowedCapabilities = $entitlement->capabilities ?? [];
-        return empty($allowedCapabilities) || in_array($permissionSlug, $allowedCapabilities, true);
+        return $allowedCapabilities === null || in_array($permissionSlug, $allowedCapabilities, true);
     }
 
     public function permissionScopeForAny(array $permissions): ?string
