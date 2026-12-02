@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Agencies;
 
 use App\Http\Controllers\Controller;
 use App\Models\Agency;
+use App\Models\AgencyContract;
+use App\Models\AgencyFinancialEntry;
+use App\Models\AgencyModuleEntitlement;
 use App\Models\Company;
 use App\Models\PlatformModule;
 use App\Models\User;
 use App\Support\AuditLogger;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -21,24 +25,90 @@ class AgencyController extends Controller
     public function index(Request $request): InertiaResponse
     {
         $actor = $request->user();
-        $isAdmin = $actor->user_type === 'admin';
-        abort_unless($isAdmin || $this->hasCompanyPermission($actor, 'agencies.view'), Response::HTTP_FORBIDDEN);
+        $scope = $actor->permissionScope('agencies.view');
+        abort_unless($actor->user_type === 'admin' || in_array($scope, ['company', 'agency'], true), Response::HTTP_FORBIDDEN);
 
-        $modules = PlatformModule::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'slug', 'name', 'description', 'dependencies']);
-        $query = Agency::query()->withCount(['roles'])->with('modules:id,slug')->orderBy('name');
-        if (! $isAdmin) $query->where('company_id', $actor->companyId());
+        $modules = PlatformModule::query()->where('is_active', true)->orderBy('sort_order')
+            ->get(['id', 'slug', 'name', 'description', 'dependencies']);
+        $query = Agency::query()->with([
+            'manager:id,name,last_name,email',
+            'modules:id,slug,name',
+            'contracts' => fn (Builder $contracts) => $contracts->latest('version')->limit(3),
+            'entitlements',
+        ])->withCount(['roles', 'users', 'referrals' => fn (Builder $referrals) => $referrals->whereNotIn('status', ['completed', 'rejected'])])->orderBy('name');
 
-        $agencies = $query->get()->map(fn (Agency $agency) => [
-            'id' => $agency->id,
-            'name' => $agency->name,
-            'code' => $agency->code,
-            'status' => $agency->status,
-            'roles_count' => $agency->roles_count,
-            'users_count' => User::query()->where('agency_id', $agency->id)->count(),
-            'module_ids' => $agency->modules->where('pivot.is_enabled', true)->pluck('id')->values()->all(),
+        if ($actor->user_type !== 'admin') {
+            $query->where('company_id', $actor->companyId());
+            if ($scope === 'agency' || $actor->agency_id !== null) $query->whereKey($actor->agency_id);
+        }
+
+        $agencies = $query->get();
+        $ids = $agencies->pluck('id');
+        $entries = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->where('status', 'posted')
+            ->select('agency_id', 'direction', DB::raw('SUM(amount) as total'))->groupBy('agency_id', 'direction')->get()
+            ->groupBy('agency_id');
+        $recentEntries = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->where('status', 'posted')->latest('occurred_at')->get()
+            ->groupBy('agency_id')->map(fn ($items) => $items->take(8)->values());
+
+        $agencies = $agencies->map(function (Agency $agency) use ($entries, $recentEntries) {
+            $financial = $entries->get($agency->id, collect());
+            $credits = (float) $financial->where('direction', 'credit')->sum('total');
+            $debits = (float) $financial->where('direction', 'debit')->sum('total');
+            $activeContract = $agency->contracts->firstWhere('status', 'active');
+            $latestContract = $activeContract ?? $agency->contracts->first();
+
+            return [
+                'id' => $agency->id, 'name' => $agency->name, 'code' => $agency->code, 'status' => $agency->status,
+                'legal_name' => $agency->legal_name, 'contact_name' => $agency->contact_name, 'phone' => $agency->phone,
+                'email' => $agency->email, 'address' => $agency->address, 'region' => $agency->region,
+                'territory' => $agency->territory ?? [], 'activity_domains' => $agency->activity_domains ?? [],
+                'manager' => $agency->manager ? ['id' => $agency->manager->id, 'name' => trim($agency->manager->name.' '.$agency->manager->last_name), 'email' => $agency->manager->email] : null,
+                'roles_count' => $agency->roles_count, 'users_count' => $agency->users_count,
+                'open_referrals_count' => $agency->referrals_count,
+                'module_ids' => $agency->modules->where('pivot.is_enabled', true)->pluck('id')->values()->all(),
+                'entitlements' => $agency->entitlements->map(fn ($entitlement) => [
+                    'module_id' => $entitlement->module_id, 'is_entitled' => $entitlement->is_entitled,
+                    'capabilities' => $entitlement->capabilities ?? [], 'limits' => $entitlement->limits ?? [],
+                    'starts_at' => $entitlement->starts_at?->toDateString(), 'ends_at' => $entitlement->ends_at?->toDateString(),
+                ])->values(),
+                'contract' => $latestContract ? [
+                    'id' => $latestContract->id, 'contract_number' => $latestContract->contract_number,
+                    'version' => $latestContract->version, 'cooperation_model' => $latestContract->cooperation_model,
+                    'status' => $latestContract->status, 'starts_at' => $latestContract->starts_at?->toDateString(),
+                    'ends_at' => $latestContract->ends_at?->toDateString(), 'commission_rate' => $latestContract->commission_rate,
+                    'fixed_fee' => $latestContract->fixed_fee, 'reseller_margin_rate' => $latestContract->reseller_margin_rate,
+                    'settlement_period_days' => $latestContract->settlement_period_days, 'credit_unlimited' => $latestContract->credit_unlimited,
+                    'credit_limit' => $latestContract->credit_limit, 'order_limit_unlimited' => $latestContract->order_limit_unlimited,
+                    'order_limit_amount' => $latestContract->order_limit_amount, 'order_limit_quantity' => $latestContract->order_limit_quantity,
+                    'discount_limit_percent' => $latestContract->discount_limit_percent, 'territory_exclusive' => $latestContract->territory_exclusive,
+                    'territory' => $latestContract->territory ?? [], 'activity_domains' => $latestContract->activity_domains ?? [],
+                    'terms' => $latestContract->terms, 'notes' => $latestContract->notes,
+                ] : null,
+                'financial_summary' => ['credits' => round($credits, 2), 'debits' => round($debits, 2), 'balance' => round($credits - $debits, 2)],
+                'financial_entries' => ($recentEntries->get($agency->id, collect()))->map(fn ($entry) => [
+                    'id' => $entry->id, 'entry_type' => $entry->entry_type, 'direction' => $entry->direction,
+                    'amount' => $entry->amount, 'currency' => $entry->currency, 'occurred_at' => $entry->occurred_at?->toDateString(),
+                    'reference' => $entry->reference, 'description' => $entry->description,
+                ])->values(),
+                'referrals' => $agency->referrals()->latest()->limit(8)->get()->map(fn ($referral) => [
+                    'id' => $referral->id, 'title' => $referral->title, 'referral_type' => $referral->referral_type,
+                    'status' => $referral->status, 'priority' => $referral->priority, 'due_at' => $referral->due_at?->toDateTimeString(),
+                    'description' => $referral->description, 'company_response' => $referral->company_response,
+                ])->values(),
+            ];
+        });
+
+        $managerOptions = User::query()->where('status', 'active')->whereNull('deleted_at')->orderBy('name')
+            ->get(['id', 'agency_id', 'name', 'last_name', 'email'])->map(fn (User $user) => [
+                'id' => $user->id, 'agency_id' => $user->agency_id, 'name' => trim($user->name.' '.$user->last_name), 'email' => $user->email,
+            ]);
+
+        return Inertia::render('Agencies/Index', [
+            'agencies' => $agencies, 'modules' => $modules, 'managerOptions' => $managerOptions,
+            'canManage' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.settings') === 'company',
+            'canRecordFinance' => $actor->user_type === 'admin' || $actor->permissionScope('finance.reports.view') === 'company',
+            'canManageReferrals' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company',
         ]);
-
-        return Inertia::render('Agencies/Index', ['agencies' => $agencies, 'modules' => $modules]);
     }
 
     public function store(Request $request)
@@ -50,26 +120,50 @@ class AgencyController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'code' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('agencies', 'code')],
-            'module_ids' => ['sometimes', 'array'],
-            'module_ids.*' => ['uuid', 'distinct', Rule::exists('platform_modules', 'id')->where('is_active', true)],
+            'legal_name' => ['nullable', 'string', 'max:190'], 'contact_name' => ['nullable', 'string', 'max:160'],
+            'phone' => ['nullable', 'string', 'max:40'], 'email' => ['nullable', 'email', 'max:190'],
+            'address' => ['nullable', 'string', 'max:4000'], 'region' => ['nullable', 'string', 'max:160'],
+            'territory' => ['nullable', 'array'], 'territory.*' => ['string', 'max:160'],
+            'activity_domains' => ['nullable', 'array'], 'activity_domains.*' => ['string', 'max:120'],
+            'module_ids' => ['sometimes', 'array'], 'module_ids.*' => ['uuid', 'distinct', Rule::exists('platform_modules', 'id')->where('is_active', true)],
+            'contract' => ['nullable', 'array'],
+            'contract.contract_number' => ['required_with:contract', 'string', 'max:80'],
+            'contract.cooperation_model' => ['required_with:contract', Rule::in(['commission_percent', 'fixed_fee', 'reseller', 'hybrid'])],
+            'contract.status' => ['nullable', Rule::in(['draft', 'pending', 'active'])],
+            'contract.starts_at' => ['nullable', 'date'], 'contract.ends_at' => ['nullable', 'date', 'after_or_equal:contract.starts_at'],
+            'contract.commission_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'contract.fixed_fee' => ['nullable', 'numeric', 'min:0'], 'contract.reseller_margin_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'contract.settlement_period_days' => ['required_with:contract', 'integer', 'min:1', 'max:365'],
+            'contract.credit_unlimited' => ['required_with:contract', 'boolean'], 'contract.credit_limit' => ['nullable', 'numeric', 'min:0'],
+            'contract.order_limit_unlimited' => ['required_with:contract', 'boolean'], 'contract.order_limit_amount' => ['nullable', 'numeric', 'min:0'],
+            'contract.order_limit_quantity' => ['nullable', 'integer', 'min:0'], 'contract.discount_limit_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'contract.territory_exclusive' => ['nullable', 'boolean'], 'contract.territory' => ['nullable', 'array'],
+            'contract.territory.*' => ['string', 'max:160'], 'contract.activity_domains' => ['nullable', 'array'],
+            'contract.activity_domains.*' => ['string', 'max:120'], 'contract.terms' => ['nullable', 'string', 'max:20000'],
+            'contract.notes' => ['nullable', 'string', 'max:10000'],
         ], ['name.required' => 'نام نمایندگی را وارد کنید.', 'code.unique' => 'این کد نمایندگی قبلاً ثبت شده است.']);
 
-        $companyId = $isAdmin
-            ? Company::query()->where('code', 'HAMAREH')->value('id')
-            : $actor->companyId();
+        $companyId = $isAdmin ? Company::query()->where('code', 'HAMAREH')->value('id') : $actor->companyId();
         abort_unless($companyId, Response::HTTP_UNPROCESSABLE_ENTITY, 'شرکت مالک نمایندگی مشخص نیست.');
 
         $moduleIds = $data['module_ids'] ?? [];
+        if ($moduleIds && empty($data['contract'])) throw ValidationException::withMessages(['module_ids' => 'برای اعطای مجوز ماژول، ابتدا قرارداد نمایندگی را ثبت کنید.']);
         $this->validateModuleDependencies($moduleIds);
+        $contractData = $data['contract'] ?? null;
+        unset($data['module_ids'], $data['contract']);
 
-        $agency = DB::transaction(function () use ($data, $companyId, $moduleIds) {
-            $agency = Agency::create(['company_id' => $companyId, 'name' => $data['name'], 'code' => $data['code'], 'status' => 'active']);
-            $agency->modules()->sync(array_fill_keys($moduleIds, ['is_enabled' => true]));
+        $agency = DB::transaction(function () use ($data, $companyId, $moduleIds, $contractData, $actor) {
+            $agency = Agency::create($data + ['company_id' => $companyId, 'status' => 'draft']);
+            $contract = null;
+            if ($contractData) {
+                $contract = $this->createContractVersion($agency, $contractData, $actor);
+            }
+            $this->syncModulesAndEntitlements($agency, $moduleIds, $contract);
             return $agency;
         });
 
-        AuditLogger::record($actor, 'agency.created', 'agency', $agency->id, 'نمایندگی جدید ایجاد شد.', null, ['name' => $agency->name, 'code' => $agency->code, 'module_ids' => $moduleIds]);
-        return back()->with('success', 'نمایندگی با موفقیت ایجاد شد.');
+        AuditLogger::record($actor, 'agency.created', 'agency', $agency->id, 'نمایندگی با پروفایل کسب‌وکار ایجاد شد.', null, ['name' => $agency->name, 'code' => $agency->code, 'module_ids' => $moduleIds, 'contract_id' => $contractData ? $agency->contracts()->latest('version')->value('id') : null]);
+        return back()->with('success', 'نمایندگی ایجاد شد؛ پس از تعیین مدیر و فعال‌سازی قرارداد، وضعیت آن را فعال کنید.');
     }
 
     public function update(Request $request, Agency $agency)
@@ -79,31 +173,62 @@ class AgencyController extends Controller
         abort_unless($isAdmin || ($this->hasCompanyPermission($actor, 'agencies.edit') || $this->hasCompanyPermission($actor, 'agencies.manage'))
             && (string) $actor->companyId() === (string) $agency->company_id, Response::HTTP_FORBIDDEN);
 
-        $old = $agency->only('name', 'code', 'status');
+        $old = $agency->only(['name', 'code', 'status', 'legal_name', 'contact_name', 'phone', 'email', 'address', 'region', 'manager_user_id', 'territory', 'activity_domains']);
         $old['module_ids'] = $agency->modules()->wherePivot('is_enabled', true)->pluck('platform_modules.id')->all();
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'code' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('agencies', 'code')->ignore($agency->id)],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-            'module_ids' => ['required', 'array'],
-            'module_ids.*' => ['uuid', 'distinct', Rule::exists('platform_modules', 'id')->where('is_active', true)],
+            'status' => ['required', Rule::in(['draft', 'active', 'inactive', 'suspended'])],
+            'legal_name' => ['nullable', 'string', 'max:190'], 'contact_name' => ['nullable', 'string', 'max:160'],
+            'phone' => ['nullable', 'string', 'max:40'], 'email' => ['nullable', 'email', 'max:190'],
+            'address' => ['nullable', 'string', 'max:4000'], 'region' => ['nullable', 'string', 'max:160'],
+            'territory' => ['nullable', 'array'], 'territory.*' => ['string', 'max:160'],
+            'activity_domains' => ['nullable', 'array'], 'activity_domains.*' => ['string', 'max:120'],
+            'manager_user_id' => ['nullable', 'uuid', Rule::exists('users', 'id')->where('agency_id', $agency->id)->where('status', 'active')],
+            'module_ids' => ['required', 'array'], 'module_ids.*' => ['uuid', 'distinct', Rule::exists('platform_modules', 'id')->where('is_active', true)],
         ]);
 
         $moduleIds = $data['module_ids'];
         abort_unless($isAdmin || $this->hasCompanyPermission($actor, 'agencies.settings') || $this->hasCompanyPermission($actor, 'agencies.manage'), Response::HTTP_FORBIDDEN, 'برای تغییر ماژول‌های نمایندگی مجوز تنظیمات لازم است.');
         $this->validateModuleDependencies($moduleIds);
+        $contract = $agency->contracts()->where('status', 'active')->latest('version')->first();
+        if ($moduleIds && ! $contract) throw ValidationException::withMessages(['module_ids' => 'برای فعال‌سازی ماژول‌ها باید قرارداد فعال داشته باشید.']);
+        if ($data['status'] === 'active' && (! $contract || ! $data['manager_user_id'])) {
+            throw ValidationException::withMessages(['status' => 'برای فعال‌سازی نمایندگی، قرارداد فعال و مدیر نمایندگی تعیین‌شده لازم است.']);
+        }
         unset($data['module_ids']);
 
-        DB::transaction(function () use ($agency, $data, $moduleIds) {
+        DB::transaction(function () use ($agency, $data, $moduleIds, $contract) {
             $agency->fill($data)->save();
-            $agency->modules()->sync(array_fill_keys($moduleIds, ['is_enabled' => true]));
+            $this->syncModulesAndEntitlements($agency, $moduleIds, $contract);
         });
 
-        $new = $agency->fresh()->only('name', 'code', 'status');
+        $new = $agency->fresh()->only(['name', 'code', 'status', 'legal_name', 'contact_name', 'phone', 'email', 'address', 'region', 'manager_user_id', 'territory', 'activity_domains']);
         $new['module_ids'] = $moduleIds;
-        AuditLogger::record($actor, 'agency.updated', 'agency', $agency->id, 'اطلاعات و ماژول‌های نمایندگی ویرایش شد.', $old, $new);
+        AuditLogger::record($actor, 'agency.updated', 'agency', $agency->id, 'پروفایل، دامنه، مدیر و ماژول‌های نمایندگی ویرایش شد.', $old, $new);
         return back()->with('success', 'تغییرات نمایندگی ذخیره شد.');
+    }
+
+    private function createContractVersion(Agency $agency, array $data, User $actor): AgencyContract
+    {
+        $version = ((int) $agency->contracts()->withTrashed()->max('version')) + 1;
+        if (($data['status'] ?? 'draft') === 'active') $agency->contracts()->where('status', 'active')->update(['status' => 'superseded']);
+        return $agency->contracts()->create($data + ['version' => $version, 'created_by' => $actor->id, 'status' => $data['status'] ?? 'draft']);
+    }
+
+    private function syncModulesAndEntitlements(Agency $agency, array $moduleIds, ?AgencyContract $contract): void
+    {
+        $agency->modules()->sync(array_fill_keys($moduleIds, ['is_enabled' => true]));
+        foreach ($agency->entitlements as $entitlement) {
+            if (! in_array($entitlement->module_id, $moduleIds, true)) $entitlement->update(['is_entitled' => false]);
+        }
+        foreach ($moduleIds as $moduleId) {
+            AgencyModuleEntitlement::query()->updateOrCreate(
+                ['agency_id' => $agency->id, 'module_id' => $moduleId],
+                ['contract_id' => $contract?->id, 'is_entitled' => true, 'starts_at' => $contract?->starts_at, 'ends_at' => $contract?->ends_at]
+            );
+        }
     }
 
     private function hasCompanyPermission(User $actor, string $permission): bool
@@ -114,15 +239,11 @@ class AgencyController extends Controller
     private function validateModuleDependencies(array $moduleIds): void
     {
         if (! $moduleIds) return;
-
         $selected = PlatformModule::query()->whereIn('id', $moduleIds)->get(['id', 'slug', 'dependencies']);
         $selectedSlugs = $selected->pluck('slug')->all();
         $missing = $selected->flatMap(fn (PlatformModule $module) => collect($module->dependencies ?? [])
             ->reject(fn (string $dependency) => in_array($dependency, $selectedSlugs, true))
             ->map(fn (string $dependency) => $module->name.' ← '.$dependency))->values()->all();
-
-        if ($missing) {
-            throw ValidationException::withMessages(['module_ids' => 'برای فعال‌سازی این ماژول‌ها ابتدا وابستگی‌های زیر را انتخاب کنید: '.implode('، ', $missing)]);
-        }
+        if ($missing) throw ValidationException::withMessages(['module_ids' => 'برای فعال‌سازی این ماژول‌ها ابتدا وابستگی‌های زیر را انتخاب کنید: '.implode('، ', $missing)]);
     }
 }
