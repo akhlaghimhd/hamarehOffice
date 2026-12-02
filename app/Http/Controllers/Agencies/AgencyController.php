@@ -180,6 +180,7 @@ class AgencyController extends Controller
         $moduleCapabilities = $data['module_capabilities'] ?? [];
         $moduleLimits = $data['module_limits'] ?? [];
         if ($moduleIds && empty($data['contract'])) throw ValidationException::withMessages(['module_ids' => 'برای اعطای مجوز ماژول، ابتدا قرارداد نمایندگی را ثبت کنید.']);
+        if ($moduleIds && (($data['contract']['status'] ?? null) !== 'active')) throw ValidationException::withMessages(['module_ids' => 'ماژول‌ها فقط با قرارداد فعال قابل اعطا هستند.']);
         $this->validateModuleDependencies($moduleIds);
         $this->validateModuleCapabilities($moduleIds, $moduleCapabilities);
         $contractData = $data['contract'] ?? null;
