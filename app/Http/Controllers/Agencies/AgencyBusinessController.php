@@ -73,6 +73,16 @@ class AgencyBusinessController extends Controller
             $version = ((int) $agency->contracts()->withTrashed()->max('version')) + 1;
             $contract = $agency->contracts()->create($data + ['version' => $version, 'created_by' => $actor->id]);
             if ($contractFile) $contract->update(['contract_file_path' => Storage::disk('local')->putFile('agency-contracts/'.$agency->id, $contractFile)]);
+            if ($data['status'] === 'active') {
+                $oldScope = ['territory' => $agency->territory ?? [], 'activity_domains' => $agency->activity_domains ?? []];
+                $scopeUpdates = [];
+                if (! empty($contract->territory)) $scopeUpdates['territory'] = $contract->territory;
+                if (! empty($contract->activity_domains)) $scopeUpdates['activity_domains'] = $contract->activity_domains;
+                if ($scopeUpdates) {
+                    $agency->update($scopeUpdates);
+                    AuditLogger::record($actor, 'agency.scope.updated', 'agency', $agency->id, 'قلمرو و دامنه عملیاتی بر اساس قرارداد فعال همگام شد.', $oldScope, $scopeUpdates);
+                }
+            }
             if ($contract->status === 'active') {
                 $agency->entitlements()->where('is_entitled', true)->update(['contract_id' => $contract->id, 'starts_at' => $contract->starts_at, 'ends_at' => $contract->ends_at]);
             }
