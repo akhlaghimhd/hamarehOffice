@@ -44,20 +44,20 @@ class AgencyController extends Controller
 
         $agencies = $query->get();
         $ids = $agencies->pluck('id');
-        $entries = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->where('status', 'posted')
+        $entries = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->whereIn('status', ['posted', 'reversed'])
             ->select('agency_id', 'entry_type', 'direction', DB::raw('SUM(amount) as total'))->groupBy('agency_id', 'entry_type', 'direction')->get()
             ->groupBy('agency_id');
-        $recentEntries = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->where('status', 'posted')->latest('occurred_at')->get()
+        $recentEntries = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->whereIn('status', ['posted', 'reversed'])->latest('occurred_at')->get()
             ->groupBy('agency_id')->map(fn ($items) => $items->take(8)->values());
 
         $agencies = $agencies->map(function (Agency $agency) use ($entries, $recentEntries) {
             $financial = $entries->get($agency->id, collect());
             $credits = (float) $financial->where('direction', 'credit')->sum('total');
             $debits = (float) $financial->where('direction', 'debit')->sum('total');
-            $revenue = (float) $financial->where('entry_type', 'sales_revenue')->where('direction', 'credit')->sum('total');
-            $receipts = (float) $financial->where('entry_type', 'customer_receipt')->where('direction', 'credit')->sum('total');
-            $commission = (float) $financial->where('entry_type', 'commission_due')->where('direction', 'credit')->sum('total');
-            $payouts = (float) $financial->where('entry_type', 'agency_payout')->where('direction', 'debit')->sum('total');
+            $revenue = (float) $financial->where('entry_type', 'sales_revenue')->where('direction', 'credit')->sum('total') - (float) $financial->where('entry_type', 'sales_revenue')->where('direction', 'debit')->sum('total');
+            $receipts = (float) $financial->where('entry_type', 'customer_receipt')->where('direction', 'credit')->sum('total') - (float) $financial->where('entry_type', 'customer_receipt')->where('direction', 'debit')->sum('total');
+            $commission = (float) $financial->where('entry_type', 'commission_due')->where('direction', 'credit')->sum('total') - (float) $financial->where('entry_type', 'commission_due')->where('direction', 'debit')->sum('total');
+            $payouts = (float) $financial->where('entry_type', 'agency_payout')->where('direction', 'debit')->sum('total') - (float) $financial->where('entry_type', 'agency_payout')->where('direction', 'credit')->sum('total');
             $financeVisible = $this->canViewAgencyFinance(request()->user(), $agency);
             $activeContract = $agency->contracts->firstWhere('status', 'active');
             $latestContract = $activeContract ?? $agency->contracts->first();
