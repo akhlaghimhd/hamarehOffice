@@ -54,7 +54,7 @@ const closeMenu = () => { mobileMenuOpen.value = false }
         </button>
       </div>
 
-      <div class="px-4 pt-7">
+      <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-7">
         <div class="mb-3 flex items-center justify-between px-3">
           <p class="text-[11px] font-bold tracking-wide text-slate-400">فضای کاری</p>
           <span class="size-1.5 rounded-full bg-emerald-400 ring-4 ring-emerald-100" />
@@ -69,15 +69,16 @@ const closeMenu = () => { mobileMenuOpen.value = false }
         </nav>
       </div>
 
-      <div class="mt-auto p-4">
+      <div class="shrink-0 p-4">
         <div class="mt-3 flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-3">
           <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-100 to-fuchsia-100 text-sm font-bold text-violet-900">{{ userInitial }}</div>
           <div class="min-w-0 flex-1">
             <p class="truncate text-xs font-bold text-slate-800">{{ displayName }}</p>
             <p class="mt-1 truncate text-[10px] text-slate-500" dir="ltr">{{ authUser?.email }}</p>
           </div>
-          <Link href="/logout" method="post" as="button" class="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600" aria-label="خروج از حساب">
+          <Link href="/logout" method="post" as="button" class="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600" aria-label="خروج از حساب" title="خروج از حساب">
             <LogOut class="size-4" />
+            <span class="text-xs font-semibold">خروج</span>
           </Link>
         </div>
       </div>
