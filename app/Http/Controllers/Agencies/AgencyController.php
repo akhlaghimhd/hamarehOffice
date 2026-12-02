@@ -290,7 +290,7 @@ class AgencyController extends Controller
 
         DB::transaction(function () use ($agency, $data, $moduleIds, $moduleCapabilities, $moduleLimits, $contract) {
             $agency->fill($data)->save();
-            $this->syncModulesAndEntitlements($agency, $moduleIds, $contract, $moduleCapabilities, $moduleLimits);
+            $this->syncModulesAndEntitlements($agency, $moduleIds, $moduleCapabilities, $moduleLimits);
         });
 
         $new = $agency->fresh()->only(['name', 'code', 'status', 'legal_name', 'contact_name', 'phone', 'email', 'address', 'region', 'manager_user_id', 'territory', 'activity_domains']);
