@@ -69,6 +69,11 @@ class AgencyController extends Controller
             $financeVisible = $this->canViewAgencyFinance(request()->user(), $agency);
             $activeContract = $agency->contracts->firstWhere('status', 'active');
             $latestContract = $activeContract ?? $agency->contracts->first();
+            $effectiveContractStatus = $latestContract?->status;
+            if ($latestContract?->status === 'active') {
+                if ($latestContract->starts_at && $latestContract->starts_at->isFuture()) $effectiveContractStatus = 'scheduled';
+                elseif ($latestContract->ends_at && $latestContract->ends_at->copy()->endOfDay()->isPast()) $effectiveContractStatus = 'expired';
+            }
 
             return [
                 'id' => $agency->id, 'name' => $agency->name, 'code' => $agency->code, 'status' => $agency->status,
@@ -87,7 +92,7 @@ class AgencyController extends Controller
                 'contract' => $latestContract ? [
                     'id' => $latestContract->id, 'contract_number' => $latestContract->contract_number,
                     'version' => $latestContract->version, 'cooperation_model' => $latestContract->cooperation_model,
-                    'status' => $latestContract->status, 'starts_at' => $latestContract->starts_at?->toDateString(),
+                    'status' => $effectiveContractStatus, 'starts_at => $latestContract->starts_at?->toDateString(),
                     'ends_at' => $latestContract->ends_at?->toDateString(), 'commission_rate' => $latestContract->commission_rate,
                     'fixed_fee' => $latestContract->fixed_fee, 'reseller_margin_rate' => $latestContract->reseller_margin_rate,
                     'settlement_period_days' => $latestContract->settlement_period_days, 'credit_unlimited' => $latestContract->credit_unlimited,
