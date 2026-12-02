@@ -5,6 +5,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Building2, Plus, Pencil, Save, X, FileText, Wallet, Send, ChevronDown, Search, MapPin, Layers3, RotateCcw } from 'lucide-vue-next'
 
 type Module = { id: string; slug: string; name: string; description: string | null; dependencies: string[] | null }
+type ModulePermission = { slug: string; name: string; module: string; platform_module_slug: string }
 type ManagerOption = { id: string; agency_id: string; name: string; email: string }
 type Contract = {
   id: string; contract_number: string; version: number; cooperation_model: string; status: string;
@@ -27,7 +28,7 @@ type Agency = {
   financial_entries: FinancialEntry[]; activities: Activity[]; referrals: Referral[]
 }
 const props = defineProps<{
-  agencies: Agency[]; modules: Module[]; managerOptions: ManagerOption[]; companyUserOptions: { id: string; name: string; email: string }[];
+  agencies: Agency[]; modules: Module[]; modulePermissions: ModulePermission[]; managerOptions: ManagerOption[]; companyUserOptions: { id: string; name: string; email: string }[];
   financePeriod: { from: string | null; to: string | null }; canManage: boolean; canRecordFinance: boolean; canManageReferrals: boolean; canCreateReferral: boolean; canCreateActivity: boolean; canEditActivities: boolean; canRespondToReferrals: boolean; isAgencyUser: boolean
 }>()
 const query = ref('')
@@ -63,10 +64,9 @@ const createForm = useForm({
 const editForm = useForm({
   name: '', code: '', status: 'draft', legal_name: '', contact_name: '', phone: '', email: '', address: '', region: '',
   manager_user_id: '' as string, territory: [] as string[], activity_domains: [] as string[],
-  module_ids: [] as string[], module_capabilities: {} as Record<string, string[]>,
+  module_ids: [] as string[], module_capabilities: {} as Record<string, string[] | null>,
   module_limits: {} as Record<string, Record<string, unknown>>
 })
-const capabilityDrafts = reactive<Record<string, string>>({})
 const limitDrafts = reactive<Record<string, string>>({})
 const contractForms = reactive<Record<string, any>>({})
 const financeForms = reactive<Record<string, any>>({})
@@ -127,29 +127,32 @@ const startEdit = (agency: Agency) => {
     territory: [...(agency.territory ?? [])], activity_domains: [...(agency.activity_domains ?? [])],
     module_ids: [...agency.module_ids], module_capabilities: {}, module_limits: {}
   })
-  for (const id of Object.keys(capabilityDrafts)) delete capabilityDrafts[id]
   for (const id of Object.keys(limitDrafts)) delete limitDrafts[id]
   for (const entitlement of agency.entitlements ?? []) {
-    capabilityDrafts[entitlement.module_id] = JSON.stringify(entitlement.capabilities ?? [], null, 2)
+    editForm.module_capabilities[entitlement.module_id] = entitlement.capabilities === null ? null : [...(entitlement.capabilities ?? [])]
     limitDrafts[entitlement.module_id] = JSON.stringify(entitlement.limits ?? {}, null, 2)
   }
   editForm.clearErrors()
 }
+const capabilityRestrictionEnabled = (moduleId: string) => editForm.module_capabilities[moduleId] !== null && editForm.module_capabilities[moduleId] !== undefined
+const toggleCapabilityRestriction = (moduleId: string, event: Event) => {
+  const enabled = (event.target as HTMLInputElement).checked
+  editForm.module_capabilities[moduleId] = enabled ? [] : null
+}
 const saveEdit = (agency: Agency) => {
   try {
-    const capabilities: Record<string, string[]> = {}
+    const capabilities: Record<string, string[] | null> = {}
     const limits: Record<string, Record<string, unknown>> = {}
     for (const id of editForm.module_ids) {
-      const parsedCapabilities = JSON.parse(capabilityDrafts[id] || '[]')
+      capabilities[id] = editForm.module_capabilities[id] === undefined ? null : editForm.module_capabilities[id]
       const parsedLimits = JSON.parse(limitDrafts[id] || '{}')
-      if (!Array.isArray(parsedCapabilities) || parsedCapabilities.some(v => typeof v !== 'string')) throw new Error('قابلیت‌ها باید آرایه‌ای از رشته‌ها باشند.')
       if (!parsedLimits || Array.isArray(parsedLimits) || typeof parsedLimits !== 'object') throw new Error('محدودیت‌ها باید یک شیء JSON باشند.')
-      capabilities[id] = parsedCapabilities; limits[id] = parsedLimits
+      limits[id] = parsedLimits
     }
     editForm.transform(data => ({ ...data, manager_user_id: data.manager_user_id || null, module_capabilities: capabilities, module_limits: limits }))
       .put('/agencies/' + agency.id, { preserveScroll: true, onSuccess: () => { editingId.value = null } })
   } catch (error) {
-    editForm.setError('module_ids', error instanceof Error ? error.message : 'JSON قابلیت یا محدودیت معتبر نیست.')
+    editForm.setError('module_ids', error instanceof Error ? error.message : 'JSON محدودیت معتبر نیست.')
   }
 }
 const setCreateContractFile = (event: Event) => { createForm.contract.contract_file = (event.target as HTMLInputElement).files?.[0] ?? null }
@@ -296,7 +299,7 @@ const statusLabel = (status: string) => (({ draft: 'پیش‌نویس', active: 
                 <div><label class="app-label">محدوده جغرافیایی (هر خط یک مورد)</label><textarea :value="editForm.territory.join('\n')" @input="setListField('territory', $event)" class="app-field w-full" rows="3"></textarea></div>
                 <div><label class="app-label">دامنه فعالیت (هر خط یک مورد)</label><textarea :value="editForm.activity_domains.join('\n')" @input="setListField('activity_domains', $event)" class="app-field w-full" rows="3"></textarea></div>
               </div>
-              <div class="rounded-xl border border-slate-200 p-3"><h5 class="mb-2 font-semibold">ماژول‌های مجاز و قابلیت‌های اختصاصی</h5><p class="mb-3 text-xs text-slate-500">وابستگی‌ها از کاتالوگ مرکزی می‌آیند. فهرست قابلیت‌ها در صورت خالی بودن، به نقش‌های مجاز همان ماژول واگذار می‌شود؛ اگر فهرست مشخص شود، فقط همان Permissionها برای کاربران نمایندگی قابل استفاده خواهند بود.</p><div class="space-y-3"><div v-for="module in modules" :key="module.id" class="rounded-lg border border-slate-100 p-3"><label class="flex items-center gap-2 text-sm font-semibold"><input v-model="editForm.module_ids" type="checkbox" :value="module.id" class="rounded border-slate-300 text-violet-600" />{{ module.name }}<span v-if="module.dependencies?.length" class="text-xs font-normal text-slate-500">وابسته به {{ module.dependencies.join('، ') }}</span></label><div v-if="editForm.module_ids.includes(module.id)" class="mt-2 grid gap-2 sm:grid-cols-2"><div><label class="app-label">قابلیت‌ها (JSON آرایه)</label><textarea v-model="capabilityDrafts[module.id]" class="app-field w-full font-mono text-xs" rows="2" placeholder='["orders.view","orders.create"]'></textarea></div><div><label class="app-label">محدودیت‌ها (JSON شیء)</label><textarea v-model="limitDrafts[module.id]" class="app-field w-full font-mono text-xs" rows="2" placeholder='{"monthly_order_limit":20}'></textarea></div></div></div></div><p v-if="editForm.errors.module_ids || editForm.errors.status" class="app-error mt-2">{{ editForm.errors.module_ids || editForm.errors.status }}</p>
+              <div class="rounded-xl border border-slate-200 p-3"><h5 class="mb-2 font-semibold">ماژول‌های مجاز و قابلیت‌های اختصاصی</h5><p class="mb-3 text-xs text-slate-500">وابستگی‌ها از کاتالوگ مرکزی می‌آیند. فهرست قابلیت‌ها در صورت خالی بودن، به نقش‌های مجاز همان ماژول واگذار می‌شود؛ اگر فهرست مشخص شود، فقط همان Permissionها برای کاربران نمایندگی قابل استفاده خواهند بود.</p><div class="space-y-3"><div v-for="module in modules" :key="module.id" class="rounded-lg border border-slate-100 p-3"><label class="flex items-center gap-2 text-sm font-semibold"><input v-model="editForm.module_ids" type="checkbox" :value="module.id" class="rounded border-slate-300 text-violet-600" />{{ module.name }}<span v-if="module.dependencies?.length" class="text-xs font-normal text-slate-500">وابسته به {{ module.dependencies.join('، ') }}</span></label><div v-if="editForm.module_ids.includes(module.id)" class="mt-2 space-y-2"><label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" :checked="capabilityRestrictionEnabled(module.id)" @change="toggleCapabilityRestriction(module.id, $event)" /> محدود کردن قابلیت‌های این ماژول</label><div v-if="capabilityRestrictionEnabled(module.id)" class="grid gap-2 sm:grid-cols-2"> <label v-for="permission in modulePermissions.filter(p => p.platform_module_slug === module.slug)" :key="permission.slug" class="flex items-start gap-2 rounded bg-slate-50 p-2 text-xs"><input v-model="editForm.module_capabilities[module.id]" type="checkbox" :value="permission.slug" class="mt-0.5 rounded border-slate-300 text-violet-600" /><span>{{ permission.name }}<small class="block font-mono text-[10px] text-slate-500" dir="ltr">{{ permission.slug }}</small></span></label><p v-if="!modulePermissions.some(p => p.platform_module_slug === module.slug)" class="text-xs text-slate-500">برای این ماژول Permission قابل تخصیص در کاتالوگ پیدا نشد.</p></div><p v-else class="text-xs text-slate-500">قابلیت‌ها بر اساس نقش و مجوز کاربران کنترل می‌شوند.</p><div><label class="app-label">محدودیت‌های ماژول (JSON شیء)</label><textarea v-model="limitDrafts[module.id]" class="app-field w-full font-mono text-xs" rows="2" placeholder='{"monthly_order_limit":20}'></textarea></div></div></div></div><p v-if="editForm.errors.module_ids || editForm.errors.status" class="app-error mt-2">{{ editForm.errors.module_ids || editForm.errors.status }}</p>
               <div class="flex justify-end gap-2"><button type="button" class="app-button-secondary" @click="editingId = null">انصراف</button><button class="app-button-primary" :disabled="editForm.processing"><Save class="size-4" /> ذخیره تغییرات</button></div>
             </form>
           </div>
