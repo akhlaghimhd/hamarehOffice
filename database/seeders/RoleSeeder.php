@@ -46,7 +46,7 @@ class RoleSeeder extends Seeder
             ]],
             ['scope' => 'company', 'key' => 'company', 'slug' => 'company.accountant', 'name' => 'حسابدار', 'description' => 'ثبت دریافت و پرداخت و مشاهده اسناد مالی مجاز', 'parent' => 'company.employee', 'permissions' => [
                 'finance.accounts.view', 'finance.receipts.view', 'finance.receipts.create', 'finance.payments.view',
-                'finance.payments.create', 'finance.reports.view', 'finance.agency_ledger.manage', 'invoices.view', 'invoices.create',
+                'finance.payments.create', 'finance.reports.view', 'finance.agency_ledger.manage', 'agencies.view', 'invoices.view', 'invoices.create',
                 'invoices.create_official', 'invoices.create_unofficial', 'orders.view',
             ]],
             ['scope' => 'company', 'key' => 'company', 'slug' => 'company.finance_manager', 'name' => 'مدیر مالی', 'description' => 'مدیریت حساب‌ها و نظارت بر عملیات مالی', 'parent' => 'company.accountant', 'permissions' => [
