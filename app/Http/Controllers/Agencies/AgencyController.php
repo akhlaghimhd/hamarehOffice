@@ -93,7 +93,7 @@ class AgencyController extends Controller
                 'financial_entries' => ($financeVisible ? $recentEntries->get($agency->id, collect()) : collect())->map(fn ($entry) => [
                     'id' => $entry->id, 'entry_type' => $entry->entry_type, 'direction' => $entry->direction,
                     'amount' => $entry->amount, 'currency' => $entry->currency, 'occurred_at' => $entry->occurred_at?->toDateString(),
-                    'reference' => $entry->reference, 'description' => $entry->description,
+                    'reference' => $entry->reference, 'description' => $entry->description, 'status' => $entry->status,
                 ])->values(),
                 'activities' => $agency->activities()->with('recorder:id,name,last_name')->latest('occurred_at')->limit(10)->get()->map(fn ($activity) => [
                     'id' => $activity->id, 'activity_type' => $activity->activity_type, 'title' => $activity->title,
