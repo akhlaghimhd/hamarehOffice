@@ -56,14 +56,7 @@ const localDate = () => { const date = new Date(); date.setMinutes(date.getMinut
 const localDateTime = () => { const date = new Date(); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0, 16) }
 const createForm = useForm({
   name: '', code: '', legal_name: '', contact_name: '', phone: '', email: '', address: '', region: '',
-  territory_text: '', activity_domains_text: '', module_ids: [] as string[],
-  contract: {
-    contract_number: '', cooperation_model: 'commission_percent', status: 'active', starts_at: '', ends_at: '', signed_at: '',
-    commission_rate: '', fixed_fee: '', reseller_margin_rate: '', settlement_period_days: 30,
-    credit_unlimited: true, credit_limit: '', order_limit_unlimited: true, order_limit_amount: '',
-    order_limit_quantity: '', discount_limit_percent: '', territory_exclusive: false,
-    territory_text: '', activity_domains_text: '', terms: '', notes: '', contract_file: null as File | null
-  }
+  territory_text: '', activity_domains_text: ''
 })
 const editForm = useForm({
   name: '', code: '', status: 'draft', legal_name: '', contact_name: '', phone: '', email: '', address: '', region: '',
@@ -72,19 +65,11 @@ const editForm = useForm({
   module_limits: {} as Record<string, Record<string, unknown>>
 })
 const limitDrafts = reactive<Record<string, string>>({})
-const contractForms = reactive<Record<string, any>>({})
 const financeForms = reactive<Record<string, any>>({})
 const activityForms = reactive<Record<string, any>>({})
 const referralForms = reactive<Record<string, any>>({})
 const referralResponses = reactive<Record<string, string>>({})
 const referralAssignments = reactive<Record<string, string>>({})
-const contractForm = (id: string) => contractForms[id] ??= useForm({
-  contract_number: '', cooperation_model: 'commission_percent', status: 'active', starts_at: '', ends_at: '', signed_at: '',
-  commission_rate: '', fixed_fee: '', reseller_margin_rate: '', settlement_period_days: 30,
-  credit_unlimited: true, credit_limit: '', order_limit_unlimited: true, order_limit_amount: '', order_limit_quantity: '',
-  discount_limit_percent: '', territory_exclusive: false, territory: [] as string[], activity_domains: [] as string[],
-  territory_text: '', activity_domains_text: '', contract_file: null as File | null, terms: '', notes: ''
-})
 const financeForm = (id: string) => financeForms[id] ??= useForm({
   entry_type: 'sales_revenue', direction: 'credit', amount: '', currency: 'IRR',
   occurred_at: localDate(), reference: '', description: '', status: 'posted', contract_id: '', related_type: '', related_id: ''
@@ -100,22 +85,11 @@ const create = () => {
     ...createForm.data(),
     territory: lines(createForm.territory_text),
     activity_domains: lines(createForm.activity_domains_text),
-    module_capabilities: {}, module_limits: {},
-    contract: {
-      ...createForm.contract,
-      territory: lines(createForm.contract.territory_text),
-      activity_domains: lines(createForm.contract.activity_domains_text),
-      commission_rate: createForm.contract.commission_rate || null,
-      fixed_fee: createForm.contract.fixed_fee || null,
-      reseller_margin_rate: createForm.contract.reseller_margin_rate || null,
-      credit_limit: createForm.contract.credit_limit || null,
-      order_limit_amount: createForm.contract.order_limit_amount || null,
-      order_limit_quantity: createForm.contract.order_limit_quantity || null,
-      discount_limit_percent: createForm.contract.discount_limit_percent || null,
-      starts_at: createForm.contract.starts_at || null, ends_at: createForm.contract.ends_at || null
-    }
   }
-  createForm.transform(() => payload).post('/agencies', { preserveScroll: true, onSuccess: () => { createForm.reset(); showCreate.value = false } })
+  createForm.transform(() => payload).post('/agencies', {
+    preserveScroll: true,
+    onSuccess: () => { createForm.reset(); showCreate.value = false }
+  })
 }
 const setListField = (field: 'territory' | 'activity_domains', event: Event) => {
   const value = lines((event.target as HTMLTextAreaElement).value)
@@ -158,19 +132,6 @@ const saveEdit = (agency: Agency) => {
   } catch (error) {
     editForm.setError('module_ids', error instanceof Error ? error.message : 'JSON محدودیت معتبر نیست.')
   }
-}
-const setCreateContractFile = (event: Event) => { createForm.contract.contract_file = (event.target as HTMLInputElement).files?.[0] ?? null }
-const setContractFile = (agencyId: string, event: Event) => { contractForm(agencyId).contract_file = (event.target as HTMLInputElement).files?.[0] ?? null }
-const saveContract = (agency: Agency) => {
-  const form = contractForm(agency.id)
-  form.transform(data => ({
-    ...data, territory: lines(data.territory_text), activity_domains: lines(data.activity_domains_text),
-    commission_rate: data.commission_rate || null, fixed_fee: data.fixed_fee || null,
-    reseller_margin_rate: data.reseller_margin_rate || null, credit_limit: data.credit_limit || null,
-    order_limit_amount: data.order_limit_amount || null, order_limit_quantity: data.order_limit_quantity || null,
-    discount_limit_percent: data.discount_limit_percent || null,
-    starts_at: data.starts_at || null, ends_at: data.ends_at || null, signed_at: data.signed_at || null
-  })).post('/agencies/' + agency.id + '/contracts', { preserveScroll: true, onSuccess: () => form.reset() })
 }
 const applyFinancePeriod = () => router.get('/agencies', { from: periodFrom.value || undefined, to: periodTo.value || undefined }, { preserveState: true, preserveScroll: true, replace: true })
 const clearFinancePeriod = () => { periodFrom.value = ''; periodTo.value = ''; applyFinancePeriod() }
@@ -230,30 +191,17 @@ const pendingReferrals = computed(() => props.agencies.reduce((sum, a) => sum + 
   <Head title="مدیریت نمایندگی‌ها" />
   <AppLayout>
     <div class="agency-management space-y-6">
-      <section class="agency-hero relative overflow-hidden rounded-[28px] p-5 text-white sm:p-7">
-        <div class="agency-hero-orb" aria-hidden="true"></div>
-        <div class="relative z-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div class="max-w-2xl">
-            <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-violet-100 backdrop-blur"><Building2 class="size-4" /> مرکز عملیات شبکه نمایندگی‌ها</div>
-            <h1 class="text-2xl font-black tracking-tight sm:text-3xl">نمایندگی‌ها <span class="text-violet-200">.</span></h1>
-            <p class="mt-2 max-w-xl text-sm leading-6 text-violet-100/85">قراردادها، قلمرو، دسترسی ماژول‌ها و گردش کسب‌وکار را از یک نمای مدیریتی دنبال کنید.</p>
-          </div>
-          <button v-if="canManage" class="agency-create-cta inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-violet-950 shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:shadow-xl" @click="showCreate = !showCreate"><Plus class="size-4" /> {{ showCreate ? 'بستن فرم ایجاد' : 'افزودن نمایندگی' }}</button>
-        </div>
-        <div class="relative z-10 mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <div class="agency-stat"><span class="agency-stat-label">کل نمایندگی‌ها</span><strong>{{ totalAgencies.toLocaleString('fa-IR') }}</strong><span class="agency-stat-foot">در شبکه هماره‌یار</span></div>
-          <div class="agency-stat"><span class="agency-stat-label">فعال</span><strong>{{ activeAgencies.toLocaleString('fa-IR') }}</strong><span class="agency-stat-foot">دارای وضعیت فعال</span></div>
-          <div class="agency-stat"><span class="agency-stat-label">پیش‌نویس</span><strong>{{ draftAgencies.toLocaleString('fa-IR') }}</strong><span class="agency-stat-foot">در انتظار تکمیل</span></div>
-          <div class="agency-stat"><span class="agency-stat-label">ارجاع باز</span><strong>{{ pendingReferrals.toLocaleString('fa-IR') }}</strong><span class="agency-stat-foot">نیازمند پیگیری</span></div>
-        </div>
-      </section>
+      <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div><h1 class="text-2xl font-black tracking-tight text-slate-950">مدیریت نمایندگی‌ها</h1><p class="mt-1 text-sm text-slate-500">پروفایل، کاربران، دسترسی‌ها و عملیات شبکه نمایندگی‌ها</p></div>
+        <button v-if="canManage" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-violet-800" @click="showCreate = !showCreate"><Plus class="size-4" /> {{ showCreate ? 'بستن فرم ایجاد' : 'افزودن نمایندگی' }}</button>
+      </header>
 
-    <section v-if="showCreate && canManage" class="app-surface mb-5 p-4 sm:p-5">
-      <div class="mb-4 flex items-center justify-between"><h2 class="font-bold text-slate-900">ایجاد نمایندگی و ثبت قرارداد پایه</h2><button class="text-slate-500" @click="showCreate = false"><X class="size-4" /></button></div>
-      <form class="space-y-5" @submit.prevent="create">
+        <section v-if="showCreate && canManage" class="app-surface mb-5 p-4 sm:p-5">
+      <div class="mb-4 flex items-center justify-between"><h2 class="font-bold text-slate-900">ایجاد نمایندگی</h2><button class="text-slate-500" @click="showCreate = false"><X class="size-4" /></button></div>
+      <form class="space-y-5" novalidate @submit.prevent="create">
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div><label class="app-label">نام نمایندگی *</label><input v-model="createForm.name" class="app-field w-full" /><p v-if="createForm.errors.name" class="app-error">{{ createForm.errors.name }}</p></div>
-          <div><label class="app-label">کد نمایندگی *</label><input v-model="createForm.code" dir="ltr" class="app-field w-full text-left" /><p v-if="createForm.errors.code" class="app-error">{{ createForm.errors.code }}</p></div>
+          <div><label class="app-label">نام نمایندگی *</label><input v-model="createForm.name" required class="app-field w-full" /><p v-if="createForm.errors.name" class="app-error">{{ createForm.errors.name }}</p></div>
+          <div><label class="app-label">کد نمایندگی *</label><input v-model="createForm.code" required dir="ltr" class="app-field w-full text-left" /><p v-if="createForm.errors.code" class="app-error">{{ createForm.errors.code }}</p></div>
           <div><label class="app-label">نام حقوقی</label><input v-model="createForm.legal_name" class="app-field w-full" /></div>
           <div><label class="app-label">مسئول تماس</label><input v-model="createForm.contact_name" class="app-field w-full" /></div>
           <div><label class="app-label">تلفن</label><input v-model="createForm.phone" dir="ltr" class="app-field w-full text-left" /></div>
@@ -262,31 +210,10 @@ const pendingReferrals = computed(() => props.agencies.reduce((sum, a) => sum + 
           <div><label class="app-label">نشانی</label><input v-model="createForm.address" class="app-field w-full" /></div>
         </div>
         <div class="grid gap-3 sm:grid-cols-2"><div><label class="app-label">محدوده جغرافیایی (هر مورد در یک خط)</label><textarea v-model="createForm.territory_text" class="app-field w-full" rows="3" placeholder="استان، شهر، منطقه یا محدوده قراردادی"></textarea></div><div><label class="app-label">دامنه فعالیت (قابل تعریف و تغییر)</label><textarea v-model="createForm.activity_domains_text" class="app-field w-full" rows="3" placeholder="فروش، بازاریابی، خدمات پس از فروش..."></textarea></div></div>
-        <div class="rounded-xl border border-slate-200 p-4">
-          <h3 class="mb-3 flex items-center gap-2 font-bold"><FileText class="size-4 text-violet-600" /> قرارداد پایه *</h3>
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div><label class="app-label">شماره قرارداد *</label><input v-model="createForm.contract.contract_number" class="app-field w-full" /></div>
-            <div><label class="app-label">مدل همکاری *</label><select v-model="createForm.contract.cooperation_model" class="app-field w-full"><option value="commission_percent">پورسانت درصدی</option><option value="fixed_fee">مبلغ ثابت</option><option value="reseller">خرید و فروش مجدد</option><option value="hybrid">ترکیبی</option></select></div>
-            <div><label class="app-label">شروع قرارداد *</label><input v-model="createForm.contract.starts_at" type="date" required class="app-field w-full" /></div>
-            <div><label class="app-label">پایان قرارداد</label><input v-model="createForm.contract.ends_at" type="date" class="app-field w-full" /></div><div><label class="app-label">تاریخ امضا *</label><input v-model="createForm.contract.signed_at" type="date" required class="app-field w-full" /></div>
-            <div><label class="app-label">پورسانت (%)</label><input v-model="createForm.contract.commission_rate" type="number" min="0" max="100" step="0.01" class="app-field w-full" /></div>
-            <div><label class="app-label">مبلغ ثابت</label><input v-model="createForm.contract.fixed_fee" type="number" min="0" class="app-field w-full" /></div>
-            <div><label class="app-label">حاشیه سود فروش مجدد (%)</label><input v-model="createForm.contract.reseller_margin_rate" type="number" min="0" max="100" step="0.01" class="app-field w-full" /></div>
-            <div><label class="app-label">دوره تسویه (روز) *</label><input v-model="createForm.contract.settlement_period_days" type="number" min="1" class="app-field w-full" /></div>
-          </div>
-          <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label class="flex items-center gap-2 text-sm"><input v-model="createForm.contract.credit_unlimited" type="checkbox" class="rounded border-slate-300 text-violet-600" /> اعتبار نامحدود</label>
-            <div v-if="!createForm.contract.credit_unlimited"><label class="app-label">سقف اعتبار</label><input v-model="createForm.contract.credit_limit" type="number" min="0" class="app-field w-full" /></div>
-            <label class="flex items-center gap-2 text-sm"><input v-model="createForm.contract.order_limit_unlimited" type="checkbox" class="rounded border-slate-300 text-violet-600" /> سقف سفارش نامحدود</label>
-            <div v-if="!createForm.contract.order_limit_unlimited"><label class="app-label">سقف مبلغ سفارش</label><input v-model="createForm.contract.order_limit_amount" type="number" min="0" class="app-field w-full" /></div>
-            <div v-if="!createForm.contract.order_limit_unlimited"><label class="app-label">سقف تعداد سفارش</label><input v-model="createForm.contract.order_limit_quantity" type="number" min="0" class="app-field w-full" /></div>
-            <div><label class="app-label">حداکثر تخفیف (%)</label><input v-model="createForm.contract.discount_limit_percent" type="number" min="0" max="100" class="app-field w-full" /></div>
-          </div>
-          <label class="mt-3 flex items-center gap-2 text-sm"><input v-model="createForm.contract.territory_exclusive" type="checkbox" class="rounded border-slate-300 text-violet-600" /> قلمرو قراردادی انحصاری است</label><div class="mt-3 grid gap-3 sm:grid-cols-2"><div><label class="app-label">قلمرو قرارداد (هر مورد یک خط)</label><textarea v-model="createForm.contract.territory_text" class="app-field w-full" rows="2"></textarea></div><div><label class="app-label">فعالیت‌های قراردادی (هر مورد یک خط)</label><textarea v-model="createForm.contract.activity_domains_text" class="app-field w-full" rows="2"></textarea></div></div>
-          <div class="mt-3"><label class="app-label">شرایط و تعهدات قرارداد *</label><textarea v-model="createForm.contract.terms" required class="app-field w-full" rows="3"></textarea></div><div class="mt-3"><label class="app-label">فایل قرارداد (PDF، Word یا تصویر)</label><input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" class="app-field w-full" @change="setCreateContractFile" /></div>
+        <div class="rounded-xl border border-violet-100 bg-violet-50/70 p-3 text-xs leading-6 text-violet-900">
+          اطلاعات قرارداد در فرم ایجاد نمایندگی ثبت نمی‌شود. نمایندگی ابتدا به‌صورت پیش‌نویس ساخته می‌شود؛ تنظیمات همکاری باید جداگانه و بر اساس هر محصول تعریف شود.
         </div>
-        <div><h3 class="mb-2 font-bold">ماژول‌های مجاز (نیازمند قرارداد)</h3><div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"><label v-for="module in modules" :key="module.id" class="flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm"><input v-model="createForm.module_ids" type="checkbox" :value="module.id" class="mt-1 rounded border-slate-300 text-violet-600" /><span><b>{{ module.name }}</b><span v-if="module.dependencies?.length" class="mt-1 block text-xs text-slate-500">وابستگی: {{ module.dependencies.join('، ') }}</span></span></label></div><p v-if="createForm.errors.module_ids" class="app-error mt-2">{{ createForm.errors.module_ids }}</p></div>
-        <p v-if="Object.keys(createForm.errors).length" class="app-error">{{ Object.values(createForm.errors)[0] }}</p><div class="flex justify-end gap-2"><button type="button" class="app-button-secondary" @click="showCreate = false">انصراف</button><button class="app-button-primary" :disabled="createForm.processing"><Save class="size-4" /> ایجاد نمایندگی و قرارداد</button></div>
+        <p v-if="Object.keys(createForm.errors).length" class="app-error">{{ Object.values(createForm.errors)[0] }}</p><div class="flex justify-end gap-2"><button type="button" class="app-button-secondary" @click="showCreate = false">انصراف</button><button type="submit" class="app-button-primary" :disabled="createForm.processing"><Save class="size-4" /> {{ createForm.processing ? "در حال ثبت…" : "ایجاد نمایندگی" }}</button></div>
       </form>
     </section>
 
@@ -327,7 +254,7 @@ const pendingReferrals = computed(() => props.agencies.reduce((sum, a) => sum + 
                 <div><label class="app-label">تلفن</label><input v-model="editForm.phone" dir="ltr" class="app-field w-full text-left" /></div><div><label class="app-label">ایمیل</label><input v-model="editForm.email" type="email" dir="ltr" class="app-field w-full text-left" /></div>
                 <div><label class="app-label">منطقه</label><input v-model="editForm.region" class="app-field w-full" /></div><div><label class="app-label">وضعیت</label><select v-model="editForm.status" class="app-field w-full"><option value="draft">پیش‌نویس</option><option value="active">فعال</option><option value="inactive">غیرفعال</option><option value="suspended">تعلیق</option></select></div>
                 <div class="sm:col-span-2"><label class="app-label">نشانی</label><input v-model="editForm.address" class="app-field w-full" /></div>
-                <div><label class="app-label">مدیر نمایندگی (حساب کاربری فعال)</label><select v-model="editForm.manager_user_id" class="app-field w-full"><option value="">انتخاب مدیر</option><option v-for="user in managerOptions.filter(u => u.agency_id === agency.id)" :key="user.id" :value="user.id">{{ user.name }} — {{ user.email }}</option></select><p class="mt-1 text-xs text-slate-500"><Link href="/users/create" class="text-violet-700 underline">ایجاد حساب کاربر و اختصاص نقش مدیر</Link>؛ سپس مدیر را اینجا انتخاب کنید.</p></div>
+                <div><label class="app-label">مدیر نمایندگی (حساب کاربری فعال)</label><select v-model="editForm.manager_user_id" class="app-field w-full"><option value="">انتخاب مدیر</option><option v-for="user in managerOptions.filter(u => u.agency_id === agency.id)" :key="user.id" :value="user.id">{{ user.name }} — {{ user.email }}</option></select><p class="mt-1 text-xs leading-6 text-slate-500">ابتدا از <Link href="/users/create" class="font-semibold text-violet-700 underline">کاربران ← ایجاد کاربر</Link> حساب بسازید، محدوده سازمانی همین نمایندگی را انتخاب و نقش <span dir="ltr">agency.manager</span> را اختصاص دهید. پس از فعال‌شدن حساب و تأیید ایمیل، مدیر در این فهرست ظاهر می‌شود.</p></div>
                 <div><label class="app-label">محدوده جغرافیایی (هر خط یک مورد)</label><textarea :value="editForm.territory.join('\n')" @input="setListField('territory', $event)" class="app-field w-full" rows="3"></textarea></div>
                 <div><label class="app-label">دامنه فعالیت (هر خط یک مورد)</label><textarea :value="editForm.activity_domains.join('\n')" @input="setListField('activity_domains', $event)" class="app-field w-full" rows="3"></textarea></div>
               </div>
@@ -344,7 +271,7 @@ const pendingReferrals = computed(() => props.agencies.reduce((sum, a) => sum + 
               <div v-if="agency.contract" class="mb-3 rounded-lg bg-slate-50 p-3 text-sm"><div class="flex flex-wrap justify-between gap-2"><b>{{ agency.contract.contract_number }} · نسخه {{ agency.contract.version }}</b><span>{{ statusLabel(agency.contract.status) }}</span></div><p class="mt-1 text-slate-600">{{ modelLabel(agency.contract.cooperation_model) }} · تسویه هر {{ agency.contract.settlement_period_days }} روز <span v-if="agency.contract.signed_at">· امضا: {{ agency.contract.signed_at }}</span></p><p class="mt-1 text-xs text-slate-600">پورسانت: {{ agency.contract.commission_rate ?? '—' }}٪ · مبلغ ثابت: {{ formatMoney(agency.contract.fixed_fee) }} · حاشیه فروش مجدد: {{ agency.contract.reseller_margin_rate ?? '—' }}٪</p><p class="mt-1 text-xs text-slate-600">اعتبار: {{ agency.contract.credit_unlimited ? 'نامحدود' : formatMoney(agency.contract.credit_limit) }} · سقف سفارش: {{ agency.contract.order_limit_unlimited ? 'نامحدود' : [agency.contract.order_limit_amount ? formatMoney(agency.contract.order_limit_amount) : null, agency.contract.order_limit_quantity].filter(Boolean).join(' / ') || 'تعریف نشده' }} · سقف تخفیف: {{ agency.contract.discount_limit_percent ?? 'بدون اختیار تخفیف' }}٪</p><p v-if="agency.contract.starts_at || agency.contract.ends_at" class="mt-1 text-xs text-slate-500">{{ agency.contract.starts_at ?? '—' }} تا {{ agency.contract.ends_at ?? '—' }}</p><p v-if="agency.contract.territory?.length" class="mt-2 text-xs text-slate-600">قلمرو قراردادی: {{ agency.contract.territory.join('، ') }} <span v-if="agency.contract.territory_exclusive" class="font-semibold text-amber-700">(انحصاری)</span></p><p v-if="agency.contract.activity_domains?.length" class="mt-1 text-xs text-slate-600">فعالیت‌های مجاز قراردادی: {{ agency.contract.activity_domains.join('، ') }}</p><p class="mt-1 text-[11px] text-slate-500">سقف‌های اعتبار، سفارش و تخفیف در قرارداد ثبت می‌شوند؛ اعمال آن‌ها بر سفارش و تخفیف نیازمند اتصال کنترلرهای ماژول فروش است.</p><p v-if="agency.contract.terms" class="mt-2 whitespace-pre-wrap text-xs text-slate-600">{{ agency.contract.terms }}</p><p v-if="canManage && agency.contract.notes" class="mt-2 whitespace-pre-wrap text-xs text-slate-500">یادداشت داخلی: {{ agency.contract.notes }}</p><a v-if="agency.contract.contract_file_url" :href="agency.contract.contract_file_url" target="_blank" rel="noopener" class="mt-2 inline-flex text-xs font-semibold text-violet-700 underline">مشاهده/دریافت فایل قرارداد</a></div>
               <p v-else class="mb-3 text-sm text-amber-700">قرارداد ثبت نشده؛ تا ثبت قرارداد مجوز ماژول‌ها اعطا نمی‌شود.</p>
               <details v-if="agency.contract_history.length > 1" class="mb-3 rounded-lg border border-slate-200 bg-white p-3"><summary class="cursor-pointer text-sm font-semibold">سوابق قرارداد ({{ agency.contract_history.length.toLocaleString('fa-IR') }} نسخه)</summary><div class="mt-3 space-y-2"><div v-for="version in agency.contract_history" :key="version.id" class="rounded-lg bg-slate-50 p-3 text-xs"><div class="flex flex-wrap justify-between gap-2"><b>{{ version.contract_number }} · نسخه {{ version.version }}</b><span>{{ statusLabel(version.status) }}</span></div><p class="mt-1 text-slate-500">{{ modelLabel(version.cooperation_model) }} · امضا: {{ version.signed_at ?? '—' }} · اعتبار: {{ version.starts_at ?? '—' }} تا {{ version.ends_at ?? '—' }} · تسویه: {{ version.settlement_period_days }} روز</p><p class="mt-1 text-slate-600">پورسانت {{ version.commission_rate ?? '—' }}٪ · ثابت {{ formatMoney(version.fixed_fee) }} · حاشیه فروش مجدد {{ version.reseller_margin_rate ?? '—' }}٪ · اعتبار {{ version.credit_unlimited ? 'نامحدود' : formatMoney(version.credit_limit) }} · سفارش {{ version.order_limit_unlimited ? 'نامحدود' : (version.order_limit_amount ? formatMoney(version.order_limit_amount) : version.order_limit_quantity) ?? '—' }} · تخفیف {{ version.discount_limit_percent ?? 'بدون اختیار' }}٪</p><p v-if="version.territory.length" class="mt-1">قلمرو: {{ version.territory.join('، ') }} <span v-if="version.territory_exclusive">(انحصاری)</span></p><p v-if="version.activity_domains.length" class="mt-1">فعالیت: {{ version.activity_domains.join('، ') }}</p><p v-if="version.terms" class="mt-2 whitespace-pre-wrap">{{ version.terms }}</p><a v-if="version.contract_file_url" :href="version.contract_file_url" target="_blank" rel="noopener" class="mt-2 inline-flex text-violet-700 underline">فایل نسخه {{ version.version }}</a></div></div></details>
-              <details v-if="canManage" class="rounded-lg border border-slate-200 p-3"><summary class="cursor-pointer text-sm font-semibold">ثبت نسخه جدید قرارداد</summary><form class="mt-3 space-y-3" @submit.prevent="saveContract(agency)"><div class="grid gap-2 sm:grid-cols-2"><div><label class="app-label">شماره قرارداد *</label><input v-model="contractForm(agency.id).contract_number" class="app-field w-full" /></div><div><label class="app-label">مدل *</label><select v-model="contractForm(agency.id).cooperation_model" class="app-field w-full"><option value="commission_percent">پورسانت درصدی</option><option value="fixed_fee">مبلغ ثابت</option><option value="reseller">فروش مجدد</option><option value="hybrid">ترکیبی</option></select></div><div><label class="app-label">وضعیت</label><select v-model="contractForm(agency.id).status" class="app-field w-full"><option value="draft">پیش‌نویس</option><option value="pending">در انتظار امضا</option><option value="active">فعال</option></select></div><div><label class="app-label">شروع</label><input v-model="contractForm(agency.id).starts_at" type="date" class="app-field w-full" /></div><div><label class="app-label">پایان</label><input v-model="contractForm(agency.id).ends_at" type="date" class="app-field w-full" /></div><div><label class="app-label">تاریخ امضا</label><input v-model="contractForm(agency.id).signed_at" type="date" class="app-field w-full" /></div><div><label class="app-label">پورسانت (%)</label><input v-model="contractForm(agency.id).commission_rate" type="number" min="0" max="100" class="app-field w-full" /></div><div><label class="app-label">مبلغ ثابت</label><input v-model="contractForm(agency.id).fixed_fee" type="number" min="0" class="app-field w-full" /></div><div><label class="app-label">حاشیه فروش مجدد (%)</label><input v-model="contractForm(agency.id).reseller_margin_rate" type="number" min="0" max="100" class="app-field w-full" /></div><div><label class="app-label">روز تسویه *</label><input v-model="contractForm(agency.id).settlement_period_days" type="number" min="1" class="app-field w-full" /></div></div><div class="grid gap-2 sm:grid-cols-2"><label class="flex items-center gap-2 text-xs"><input v-model="contractForm(agency.id).credit_unlimited" type="checkbox" /> اعتبار نامحدود</label><div v-if="!contractForm(agency.id).credit_unlimited"><label class="app-label">سقف اعتبار</label><input v-model="contractForm(agency.id).credit_limit" type="number" class="app-field w-full" /></div><label class="flex items-center gap-2 text-xs"><input v-model="contractForm(agency.id).order_limit_unlimited" type="checkbox" /> سفارش نامحدود</label><div v-if="!contractForm(agency.id).order_limit_unlimited"><label class="app-label">سقف مبلغ سفارش</label><input v-model="contractForm(agency.id).order_limit_amount" type="number" class="app-field w-full" /></div><div v-if="!contractForm(agency.id).order_limit_unlimited"><label class="app-label">سقف تعداد</label><input v-model="contractForm(agency.id).order_limit_quantity" type="number" class="app-field w-full" /></div><div><label class="app-label">حد تخفیف (%)</label><input v-model="contractForm(agency.id).discount_limit_percent" type="number" class="app-field w-full" /></div></div><label class="flex items-center gap-2 text-xs"><input v-model="contractForm(agency.id).territory_exclusive" type="checkbox" /> قلمرو انحصاری</label><div class="grid gap-2 sm:grid-cols-2"><div><label class="app-label">قلمرو (هر خط)</label><textarea v-model="contractForm(agency.id).territory_text" class="app-field w-full" rows="2"></textarea></div><div><label class="app-label">دامنه فعالیت (هر خط)</label><textarea v-model="contractForm(agency.id).activity_domains_text" class="app-field w-full" rows="2"></textarea></div></div><div><label class="app-label">شرایط قرارداد *</label><textarea v-model="contractForm(agency.id).terms" class="app-field w-full" rows="3"></textarea></div><div><label class="app-label">پیوست قرارداد (PDF، Word یا تصویر)</label><input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" class="app-field w-full" @change="setContractFile(agency.id, $event)" /></div><div><label class="app-label">یادداشت داخلی</label><textarea v-model="contractForm(agency.id).notes" class="app-field w-full" rows="2"></textarea></div><p v-if="Object.keys(contractForm(agency.id).errors).length" class="app-error">{{ Object.values(contractForm(agency.id).errors)[0] }}</p><button class="app-button-primary w-full justify-center" :disabled="contractForm(agency.id).processing"><Save class="size-4" /> ثبت نسخه قرارداد</button></form></details>
+              <div v-if="canManage" class="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-3 text-xs leading-6 text-slate-600">ثبت و ویرایش اطلاعات قرارداد از این صفحه موقتاً برداشته شده است. این بخش فقط برای مشاهده قراردادها و تاریخچه باقی می‌ماند.</div>
             </section>
 
             <section v-show="activeAgencyTab(agency.id) === 'finance'" class="rounded-xl bg-white p-4">
@@ -377,18 +304,6 @@ const pendingReferrals = computed(() => props.agencies.reduce((sum, a) => sum + 
 
 <style scoped>
 .agency-management { color: #172033; }
-.agency-hero {
-  isolation: isolate;
-  background: radial-gradient(ellipse at 12% 0%, rgba(167,139,250,.34), transparent 34%), linear-gradient(125deg,#211344 0%,#43217c 52%,#6d28a8 100%);
-  box-shadow: 0 24px 70px -38px rgba(76,29,149,.75);
-}
-.agency-hero-orb { position:absolute; z-index:-1; width:19rem; height:19rem; left:-5rem; bottom:-12rem; border-radius:9999px; border:1px solid rgba(255,255,255,.15); box-shadow:0 0 0 28px rgba(255,255,255,.035),0 0 0 58px rgba(255,255,255,.025); }
-.agency-stat { display:flex; min-height:112px; flex-direction:column; justify-content:space-between; border:1px solid rgba(255,255,255,.15); border-radius:20px; background:rgba(255,255,255,.09); padding:14px 16px; backdrop-filter:blur(12px); transition:transform .2s ease,background .2s ease; }
-.agency-stat:hover { transform:translateY(-3px); background:rgba(255,255,255,.14); }
-.agency-stat-label { font-size:11px; font-weight:700; color:rgba(237,233,254,.78); }
-.agency-stat strong { font-size:30px; line-height:1.15; font-weight:900; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
-.agency-stat-foot { font-size:10px; color:rgba(237,233,254,.65); }
-.agency-create-cta:focus-visible { outline:3px solid #c4b5fd; outline-offset:3px; }
 .agency-card { border:1px solid #e8e7f0; border-radius:24px; box-shadow:0 4px 20px -15px rgba(30,27,75,.22); transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease; }
 .agency-card:hover { border-color:#d8ccf8; box-shadow:0 16px 36px -25px rgba(76,29,149,.42); }
 .agency-card > div:first-child { padding:18px 20px; }
@@ -403,9 +318,6 @@ const pendingReferrals = computed(() => props.agencies.reduce((sum, a) => sum + 
 @keyframes agency-detail-in { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .agency-stat,.agency-card,.agency-detail { animation:none!important; transition:none!important; } }
 @media (max-width:640px) {
-  .agency-hero { border-radius:24px; }
-  .agency-stat { min-height:100px; padding:12px; }
-  .agency-stat strong { font-size:26px; }
   .agency-card > div:first-child { padding:14px; }
   .agency-card .agency-detail { padding:12px; }
 }
