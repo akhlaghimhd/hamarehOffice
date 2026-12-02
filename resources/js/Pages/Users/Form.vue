@@ -17,6 +17,19 @@ const isEdit = props.mode === 'edit'
 const showPassword = ref(false)
 const currentEmployeeCode = props.user?.employee_code ?? ''
 const codeParts = currentEmployeeCode.includes('-') ? currentEmployeeCode.split('-', 2) : ['HY', '']
+const form = useForm({
+  name: props.user?.name ?? '',
+  last_name: props.user?.last_name ?? '',
+  email: props.user?.email ?? '',
+  employee_code_prefix: codeParts[0] || 'HY',
+  employee_code_token: props.employeeCodeToken ?? '',
+  phone: props.user?.phone ?? '',
+  status: props.user?.status ?? 'active',
+  agency_id: props.user?.agency_id ?? props.actorAgencyId ?? '',
+  role_ids: [...(props.selectedRoleIds ?? [])],
+  password: '',
+  password_confirmation: '',
+})
 const visibleRoles = computed(() => {
   if (form.agency_id) return props.roles.filter(role => role.scope === 'agency' && role.agency_id === form.agency_id)
   return props.roles.filter(role => role.scope === 'company' && role.agency_id === null)
