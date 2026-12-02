@@ -226,7 +226,8 @@ class AgencyBusinessController extends Controller
             'shared_data' => ['nullable', 'array'],
         ]);
 
-        $referral = $agency->referrals()->create($data + ['submitted_by' => $actor->id, 'status' => 'submitted']);
+        $direction = $actor->agency_id !== null ? 'agency_to_company' : 'company_to_agency';
+        $referral = $agency->referrals()->create($data + ['direction' => $direction, 'submitted_by' => $actor->id, 'status' => 'submitted']);
         AuditLogger::record($actor, 'agency.referral.created', 'agency_referral', $referral->id, 'ارجاع نمایندگی به شرکت ثبت شد.', null, ['agency_id' => $agency->id, 'type' => $referral->referral_type, 'title' => $referral->title]);
         return back()->with('success', 'درخواست برای شرکت مادر ارسال شد.');
     }
@@ -234,25 +235,40 @@ class AgencyBusinessController extends Controller
     public function updateReferral(Request $request, Agency $agency, AgencyReferral $referral)
     {
         $actor = $request->user();
-        $this->authorizeCompanyAgency($actor, $agency, 'agencies.manage');
         abort_unless((string) $referral->agency_id === (string) $agency->id, Response::HTTP_NOT_FOUND);
 
-        $data = $request->validate([
-            'status' => ['required', Rule::in(['received', 'in_review', 'needs_information', 'accepted', 'rejected', 'completed'])],
-            'company_response' => ['nullable', 'string', 'max:10000'],
-            'assigned_to' => ['nullable', 'uuid', Rule::exists('users', 'id')->whereNull('agency_id')->where('status', 'active')],
-            'due_at' => ['nullable', 'date'],
-        ]);
-        if (isset($data['assigned_to'])) {
-            $assigned = User::query()->findOrFail($data['assigned_to']);
-            abort_unless((string) $assigned->companyId() === (string) $actor->companyId(), Response::HTTP_UNPROCESSABLE_ENTITY, 'مسئول انتخاب‌شده متعلق به شرکت مادر نیست.');
+        if ($actor->agency_id !== null) {
+            abort_unless((string) $actor->agency_id === (string) $agency->id
+                && ($actor->permissionScope('agencies.referrals.create') === 'agency' || $actor->permissionScope('tasks.create') === 'agency'), Response::HTTP_FORBIDDEN);
+            abort_unless($referral->direction === 'company_to_agency', Response::HTTP_FORBIDDEN, 'نمایندگی فقط می‌تواند به ارجاع‌های دریافتی از شرکت پاسخ دهد.');
+            $data = $request->validate([
+                'status' => ['required', Rule::in(['received', 'in_review', 'needs_information', 'completed'])],
+                'agency_response' => ['nullable', 'string', 'max:10000'],
+            ]);
+            $data['responded_by'] = $actor->id;
+            $data['responded_at'] = now();
+        } else {
+            $this->authorizeCompanyAgency($actor, $agency, 'agencies.manage');
+            $data = $request->validate([
+                'status' => ['required', Rule::in(['received', 'in_review', 'needs_information', 'accepted', 'rejected', 'completed'])],
+                'company_response' => ['nullable', 'string', 'max:10000'],
+                'assigned_to' => ['nullable', 'uuid', Rule::exists('users', 'id')->whereNull('agency_id')->where('status', 'active')],
+                'due_at' => ['nullable', 'date'],
+            ]);
+            if (isset($data['assigned_to'])) {
+                $assigned = User::query()->findOrFail($data['assigned_to']);
+                abort_unless((string) $assigned->companyId() === (string) $actor->companyId(), Response::HTTP_UNPROCESSABLE_ENTITY, 'مسئول انتخاب‌شده متعلق به شرکت مادر نیست.');
+            }
+            $data['responded_by'] = $actor->id;
+            $data['responded_at'] = now();
         }
+
         if (in_array($data['status'], ['completed', 'rejected'], true)) $data['closed_at'] = now();
         else $data['closed_at'] = null;
 
-        $old = $referral->only(['status', 'company_response', 'assigned_to', 'due_at']);
+        $old = $referral->only(['status', 'company_response', 'agency_response', 'assigned_to', 'due_at']);
         $referral->update($data);
-        AuditLogger::record($actor, 'agency.referral.updated', 'agency_referral', $referral->id, 'وضعیت ارجاع نمایندگی به‌روزرسانی شد.', $old, $referral->only(['status', 'company_response', 'assigned_to', 'due_at']));
+        AuditLogger::record($actor, 'agency.referral.updated', 'agency_referral', $referral->id, 'وضعیت و پاسخ ارجاع نمایندگی به‌روزرسانی شد.', $old, $referral->only(['status', 'company_response', 'agency_response', 'assigned_to', 'due_at']));
         return back()->with('success', 'وضعیت و پاسخ ارجاع به‌روزرسانی شد.');
     }
 
