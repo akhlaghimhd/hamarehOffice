@@ -193,6 +193,7 @@ class AgencyBusinessOperationsTest extends TestCase
             'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active',
         ]);
         $manager->forceFill(['email_verified_at' => now()])->save();
+        $manager->forceFill(['email_verified_at' => now()])->save();
         $manager->roles()->attach($role->id);
 
         $this->actingAs($manager)->put(route('agencies.referrals.update', [$agency, $referralRecord]), [
