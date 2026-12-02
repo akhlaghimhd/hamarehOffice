@@ -161,14 +161,14 @@ class AgencyController extends Controller
         $this->validateModuleDependencies($moduleIds);
         $contractData = $data['contract'] ?? null;
         if ($contractData) {
-            if ($contractData['cooperation_model'] === 'commission_percent' && empty($contractData['commission_rate'])) throw ValidationException::withMessages(['contract.commission_rate' => 'نرخ پورسانت درصدی الزامی است.']);
-            if ($contractData['cooperation_model'] === 'fixed_fee' && empty($contractData['fixed_fee'])) throw ValidationException::withMessages(['contract.fixed_fee' => 'مبلغ ثابت الزامی است.']);
-            if ($contractData['cooperation_model'] === 'reseller' && empty($contractData['reseller_margin_rate'])) throw ValidationException::withMessages(['contract.reseller_margin_rate' => 'حاشیه سود فروش مجدد الزامی است.']);
+            if ($contractData['cooperation_model'] === 'commission_percent' && ($contractData['commission_rate'] ?? null) === null) throw ValidationException::withMessages(['contract.commission_rate' => 'نرخ پورسانت درصدی الزامی است.']);
+            if ($contractData['cooperation_model'] === 'fixed_fee' && ($contractData['fixed_fee'] ?? null) === null) throw ValidationException::withMessages(['contract.fixed_fee' => 'مبلغ ثابت الزامی است.']);
+            if ($contractData['cooperation_model'] === 'reseller' && ($contractData['reseller_margin_rate'] ?? null) === null) throw ValidationException::withMessages(['contract.reseller_margin_rate' => 'حاشیه سود فروش مجدد الزامی است.']);
             if (($contractData['status'] ?? 'draft') === 'active' && (empty($contractData['starts_at']) || empty($contractData['signed_at']) || empty($contractData['terms']))) {
                 throw ValidationException::withMessages(['contract.terms' => 'برای قرارداد فعال، تاریخ شروع، تاریخ امضا و متن شرایط قرارداد الزامی است.']);
             }
             if (!($contractData['credit_unlimited'] ?? false) && ($contractData['credit_limit'] ?? null) === null) throw ValidationException::withMessages(['contract.credit_limit' => 'سقف اعتبار را مشخص کنید یا اعتبار نامحدود را انتخاب کنید.']);
-            if (!($contractData['order_limit_unlimited'] ?? false) && empty($contractData['order_limit_amount']) && empty($contractData['order_limit_quantity'])) throw ValidationException::withMessages(['contract.order_limit_amount' => 'سقف سفارش را مشخص کنید یا سفارش نامحدود را انتخاب کنید.']);
+            if (!($contractData['order_limit_unlimited'] ?? false) && ($contractData['order_limit_amount'] ?? null) === null && ($contractData['order_limit_quantity'] ?? null) === null) throw ValidationException::withMessages(['contract.order_limit_amount' => 'سقف سفارش را مشخص کنید یا سفارش نامحدود را انتخاب کنید.']);
             if ($moduleIds && ($contractData['status'] ?? 'draft') !== 'active') throw ValidationException::withMessages(['module_ids' => 'برای اعطای مجوز ماژول، قرارداد باید فعال باشد.']);
         }
         unset($data['module_ids'], $data['module_capabilities'], $data['module_limits'], $data['contract']);
