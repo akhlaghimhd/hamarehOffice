@@ -162,7 +162,7 @@ class AgencyController extends Controller
             'territory' => ['nullable', 'array'], 'territory.*' => ['string', 'max:160'],
             'activity_domains' => ['nullable', 'array'], 'activity_domains.*' => ['string', 'max:120'],
             'module_ids' => ['sometimes', 'array'], 'module_ids.*' => ['uuid', 'distinct', Rule::exists('platform_modules', 'id')->where('is_active', true)],
-            'module_capabilities' => ['nullable', 'array'], 'module_capabilities.*' => ['array'], 'module_capabilities.*.*' => ['string', 'max:120'],
+            'module_capabilities' => ['nullable', 'array'], 'module_capabilities.*' => ['nullable', 'array'], 'module_capabilities.*.*' => ['string', 'max:120'],
             'module_limits' => ['nullable', 'array'], 'module_limits.*' => ['array'],
             'contract' => ['nullable', 'array'],
             'contract.contract_number' => ['required_with:contract', 'string', 'max:80'],
