@@ -117,6 +117,10 @@ class AgencyController extends Controller
                         'starts_at' => $contract->starts_at?->toDateString(), 'ends_at' => $contract->ends_at?->toDateString(),
                         'signed_at' => $contract->signed_at?->toDateString(), 'commission_rate' => $contract->commission_rate,
                         'fixed_fee' => $contract->fixed_fee, 'reseller_margin_rate' => $contract->reseller_margin_rate,
+                        'settlement_period_days' => $contract->settlement_period_days, 'credit_unlimited' => $contract->credit_unlimited, 'credit_limit' => $contract->credit_limit,
+                        'order_limit_unlimited' => $contract->order_limit_unlimited, 'order_limit_amount' => $contract->order_limit_amount, 'order_limit_quantity' => $contract->order_limit_quantity,
+                        'discount_limit_percent' => $contract->discount_limit_percent, 'territory_exclusive' => $contract->territory_exclusive,
+                        'territory' => $contract->territory ?? [], 'activity_domains' => $contract->activity_domains ?? [],
                         'terms' => $contract->terms, 'notes' => ($actor->user_type === 'admin' || $actor->agency_id === null) ? $contract->notes : null,
                         'contract_file_url' => $contract->contract_file_path ? route('agencies.contracts.download', ['agency' => $agency->id, 'contract' => $contract->id]) : null];
                 })->values(),
