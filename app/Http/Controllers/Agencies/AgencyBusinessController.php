@@ -37,7 +37,7 @@ class AgencyBusinessController extends Controller
             'order_limit_quantity' => ['nullable', 'integer', 'min:0'], 'discount_limit_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'territory_exclusive' => ['required', 'boolean'], 'territory' => ['nullable', 'array'],
             'territory.*' => ['string', 'max:160'], 'activity_domains' => ['nullable', 'array'],
-            'activity_domains.*' => ['string', 'max:120'], 'contract_file_path' => ['nullable', 'string', 'max:500'],
+            'activity_domains.*' => ['string', 'max:120'],
             'terms' => ['nullable', 'string', 'max:20000'], 'notes' => ['nullable', 'string', 'max:10000'],
             'contract_file' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:20480'],
         ]);
