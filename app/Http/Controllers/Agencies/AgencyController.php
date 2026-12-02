@@ -241,7 +241,7 @@ class AgencyController extends Controller
                 $contract = $this->createContractVersion($agency, $contractData, $actor);
                 if ($contractFile) $contract->update(['contract_file_path' => Storage::disk('local')->putFile('agency-contracts/'.$agency->id, $contractFile)]);
             }
-            $this->syncModulesAndEntitlements($agency, $moduleIds, $contract, $moduleCapabilities, $moduleLimits);
+            $this->syncModulesAndEntitlements($agency, $moduleIds, $moduleCapabilities, $moduleLimits);
             return $agency;
         });
 
@@ -307,7 +307,7 @@ class AgencyController extends Controller
         return $agency->contracts()->create($data + ['version' => $version, 'created_by' => $actor->id, 'status' => $data['status'] ?? 'draft']);
     }
 
-    private function syncModulesAndEntitlements(Agency $agency, array $moduleIds, ?AgencyContract $contract, array $capabilities = [], array $limits = []): void
+    private function syncModulesAndEntitlements(Agency $agency, array $moduleIds, array $capabilities = [], array $limits = []): void
     {
         $agency->modules()->sync(array_fill_keys($moduleIds, ['is_enabled' => true]));
         foreach ($agency->entitlements as $entitlement) {
@@ -316,7 +316,7 @@ class AgencyController extends Controller
         foreach ($moduleIds as $moduleId) {
             AgencyModuleEntitlement::query()->updateOrCreate(
                 ['agency_id' => $agency->id, 'module_id' => $moduleId],
-                ['contract_id' => $contract?->id, 'is_entitled' => true, 'starts_at' => $contract?->starts_at, 'ends_at' => $contract?->ends_at, 'capabilities' => $capabilities[$moduleId] ?? null, 'limits' => $limits[$moduleId] ?? []]
+                ['contract_id' => null, 'is_entitled' => true, 'starts_at' => null, 'ends_at' => null, 'capabilities' => $capabilities[$moduleId] ?? null, 'limits' => $limits[$moduleId] ?? []]
             );
         }
     }
