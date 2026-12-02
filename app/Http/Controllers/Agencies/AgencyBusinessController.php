@@ -164,22 +164,47 @@ class AgencyBusinessController extends Controller
         abort_unless((string) $entry->agency_id === (string) $agency->id, Response::HTTP_NOT_FOUND);
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
 
-        $reversal = DB::transaction(function () use ($agency, $entry, $actor, $data) {
+        $result = DB::transaction(function () use ($agency, $entry, $actor, $data) {
             $lockedEntry = AgencyFinancialEntry::query()->lockForUpdate()->findOrFail($entry->id);
             abort_unless((string) $lockedEntry->agency_id === (string) $agency->id, Response::HTTP_NOT_FOUND);
             abort_unless($lockedEntry->status === 'posted', Response::HTTP_UNPROCESSABLE_ENTITY, 'فقط گردش ثبت‌شده قابل اصلاح است.');
             abort_if($agency->financialEntries()->where('reversal_of_id', $lockedEntry->id)->exists(), Response::HTTP_UNPROCESSABLE_ENTITY, 'برای این گردش قبلاً سند اصلاحی ثبت شده است.');
 
             $lockedEntry->update(['status' => 'reversed']);
-            return $agency->financialEntries()->create([
+            $reversal = $agency->financialEntries()->create([
                 'contract_id' => $lockedEntry->contract_id, 'recorded_by' => $actor->id,
                 'entry_type' => $lockedEntry->entry_type, 'direction' => $lockedEntry->direction === 'credit' ? 'debit' : 'credit',
                 'amount' => $lockedEntry->amount, 'currency' => $lockedEntry->currency, 'occurred_at' => now()->toDateString(),
                 'reference' => 'REV-'.$lockedEntry->id, 'description' => 'اصلاح گردش '.$lockedEntry->reference.'؛ '.$data['reason'],
                 'status' => 'posted', 'reversal_of_id' => $lockedEntry->id,
             ]);
+
+            $commissionReversals = [];
+            if ($lockedEntry->entry_type === 'customer_receipt') {
+                $commissionEntries = $agency->financialEntries()->where('entry_type', 'commission_due')
+                    ->where('related_type', 'receipt')->where('related_id', $lockedEntry->id)
+                    ->where('status', 'posted')->lockForUpdate()->get();
+                foreach ($commissionEntries as $commission) {
+                    abort_if($agency->financialEntries()->where('reversal_of_id', $commission->id)->exists(), Response::HTTP_UNPROCESSABLE_ENTITY, 'برای پورسانت این وصول قبلاً اصلاح ثبت شده است.');
+                    $commission->update(['status' => 'reversed']);
+                    $commissionReversals[] = $agency->financialEntries()->create([
+                        'contract_id' => $commission->contract_id, 'recorded_by' => $actor->id,
+                        'entry_type' => 'commission_due', 'direction' => 'debit', 'amount' => $commission->amount,
+                        'currency' => $commission->currency, 'occurred_at' => now()->toDateString(),
+                        'reference' => 'REV-COM-'.$commission->id, 'description' => 'اصلاح پورسانت وصول '.$lockedEntry->reference.'؛ '.$data['reason'],
+                        'status' => 'posted', 'reversal_of_id' => $commission->id,
+                        'related_type' => 'receipt', 'related_id' => $lockedEntry->id,
+                    ]);
+                }
+            }
+
+            return ['reversal' => $reversal, 'commission_reversals' => $commissionReversals];
         });
+        $reversal = $result['reversal'];
         AuditLogger::record($actor, 'agency.finance.entry.reversed', 'agency_financial_entry', $reversal->id, 'گردش مالی با سند اصلاحی معکوس شد.', ['original_entry_id' => $entry->id], ['reversal_entry_id' => $reversal->id, 'reason' => $data['reason']]);
+        foreach ($result['commission_reversals'] as $commissionReversal) {
+            AuditLogger::record($actor, 'agency.finance.commission.reversed', 'agency_financial_entry', $commissionReversal->id, 'پورسانت مربوط به وصول معکوس شد.', null, ['reversal_entry_id' => $commissionReversal->id, 'original_receipt_id' => $entry->id]);
+        }
         return back()->with('success', 'سند اصلاحی معکوس ثبت شد؛ گردش اصلی حذف نشده است.');
     }
 
