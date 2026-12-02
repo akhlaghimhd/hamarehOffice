@@ -135,7 +135,7 @@ class AgencyBusinessController extends Controller
         $entry = DB::transaction(function () use ($agency, $data, $actor, &$commissionEntry) {
             $entry = $agency->financialEntries()->create($data + ['recorded_by' => $actor->id]);
             if ($entry->entry_type === 'customer_receipt' && $entry->status === 'posted' && $entry->contract_id) {
-                $contract = $agency->contracts()->whereKey($entry->contract_id)->where('status', 'active')->first();
+                $contract = $agency->contracts()->whereKey($entry->contract_id)->whereIn('status', ['active', 'superseded'])->first();
                 $rate = (float) ($contract?->commission_rate ?? 0);
                 if ($contract && in_array($contract->cooperation_model, ['commission_percent', 'hybrid'], true) && $rate > 0) {
                     $commissionAmount = round(((float) $entry->amount * $rate) / 100, 2);
