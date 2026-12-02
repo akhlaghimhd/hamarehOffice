@@ -129,7 +129,7 @@ class AgencyController extends Controller
 
         $canManageReferrals = $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company';
         $companyUserOptions = $canManageReferrals ? User::query()->whereNull('agency_id')->where('status', 'active')->whereNotNull('email_verified_at')->whereNull('deleted_at')->orderBy('name')
-            ->get(['id', 'name', 'last_name', 'email'])->filter(fn (User $user) => $user->permissionScope('agencies.manage') === 'company')
+            ->get(['id', 'name', 'last_name', 'email'])->filter(fn (User $user) => $user->user_type === 'admin' || $user->permissionScope('agencies.manage') === 'company')
             ->map(fn (User $user) => ['id' => $user->id, 'name' => trim($user->name.' '.$user->last_name), 'email' => $user->email])->values() : collect();
 
         $managerOptions = User::query()->whereIn('agency_id', $ids)->where('status', 'active')->whereNotNull('email_verified_at')->whereNull('deleted_at')->whereHas('roles', fn (Builder $roles) => $roles->where('scope', 'agency')->where('slug', 'agency.manager'))->orderBy('name')
