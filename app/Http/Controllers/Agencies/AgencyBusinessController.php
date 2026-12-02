@@ -117,7 +117,7 @@ class AgencyBusinessController extends Controller
         if ($actor->user_type === 'admin') {
             // System owner may refer on behalf of the company.
         } elseif ($actor->agency_id !== null) {
-            abort_unless((string) $actor->agency_id === (string) $agency->id && $actor->permissionScope('tasks.create') === 'agency', Response::HTTP_FORBIDDEN);
+            abort_unless((string) $actor->agency_id === (string) $agency->id && ($actor->permissionScope('agencies.referrals.create') === 'agency' || $actor->permissionScope('tasks.create') === 'agency', Response::HTTP_FORBIDDEN);
         } else {
             $this->authorizeCompanyAgency($actor, $agency, 'agencies.manage');
         }
