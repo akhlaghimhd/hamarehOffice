@@ -298,7 +298,6 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 
 برای ادامه توسعه روزمره، به branch اصلی کاری برگرد:
 `git switch feature/persian-rtl-jalali && git pull origin feature/persian-rtl-jalali`
-
 ### گام بعد طبق اسناد معماری
 - ادامه ماژول **Users & Access** بر اساس `Documents/02-Module-Users-Access.md`، کاتالوگ `Documents/03-Permissions-Catalog.md`، قوانین `Documents/11-Database-and-Data-Rules.md` و استانداردهای `Documents/12-Coding-and-Architecture-Rules.md` و `Documents/13-Technology-Stack-and-Architecture.md`.
 - قبل از افزودن قابلیت، وضعیت فعلی migrationها، مدل‌ها، routeها، کنترل دسترسی backend و تست‌ها بررسی شود؛ سپس کوچک‌ترین بخش بعدی ماژول انتخاب و در همین گزارش ثبت گردد.
@@ -597,7 +596,6 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 4. `docker compose exec app php artisan db:seed --class=RoleSeeder`
 5. اجرای تست: `docker compose exec app php artisan test --filter=AgencyBusinessOperationsTest`
 6. Build فرانت‌اند با Node 22 Docker و سپس `docker compose exec app php artisan optimize:clear`
-
 **وضعیت:** کد و تست‌ها در GitHub ثبت شده‌اند؛ قبل از اعلام نهاییِ صحت اجرایی، لازم است تست‌ها، migration و build در محیط محلی اجرا و نتیجه بررسی شود.
 
 
@@ -618,3 +616,11 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 - اصلاح: ساخت شرکت مادر به `Company::firstOrCreate(['code' => 'HAMAREH'], ...)` تغییر کرد تا تست در حضور رکورد پایه موجود، همان شرکت را reuse کند و رکورد تکراری نسازد.
 - Commit اصلاح تست: `02da8a9b38ff3505f999f9bb2f8cbf950129f06f`.
 - تست‌ها پس از دریافت این اصلاح هنوز باید توسط کاربر مجدداً اجرا شوند؛ موفقیت نهایی تست‌ها در این مرحله تأیید نشده است.
+
+## اصلاح مسیر جست‌وجوی صفحات Inertia در تست نمایندگی (۲ دسامبر ۲۰۲۶)
+
+- خروجی محلی کاربر نشان داد فایل `resources/js/Pages/Agencies/Index.vue` وجود دارد، اما تنظیم پیش‌فرض Inertia مسیر `resources/js/pages` (با `p` کوچک) را برای پیدا کردن صفحات استفاده می‌کند.
+- این اختلاف حروف در Linux/Docker مهم است؛ فایل موجود به علت case-sensitive بودن مسیر از page finder پیدا نمی‌شد و assertion تست پیش از بررسی داده‌های Scope متوقف می‌شد.
+- فایل `config/inertia.php` به شاخه `feature/persian-rtl-jalali` اضافه شد و `inertia.pages.paths` را به `resource_path('js/Pages')` تنظیم می‌کند. رفتار `inertia.testing.ensure_pages_exist` حفظ شده است؛ بنابراین اعتبارسنجی وجود صفحات خاموش نشده است.
+- Commit تنظیم مسیر: `ddaf9b29d449dad462a324904906583fa92ba43f`.
+- **تأیید نهایی هنوز نیازمند pull و اجرای مجدد تست توسط کاربر است.** این تغییر فقط مسیر page finder را اصلاح می‌کند؛ نتیجه تست Scope مدیر نمایندگی هنوز گزارش نشده است.
