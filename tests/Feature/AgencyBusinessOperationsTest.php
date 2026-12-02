@@ -131,6 +131,39 @@ class AgencyBusinessOperationsTest extends TestCase
         $this->assertNull($user->permissionScope('opportunities.view'), 'Disabled agency module must deny its permission.');
     }
 
+    public function test_agency_can_acknowledge_and_respond_to_company_referral(): void
+    {
+        $agency = Agency::create(['company_id' => $this->company->id, 'name' => 'نمایندگی پاسخ', 'code' => 'REF-01', 'status' => 'active']);
+        $referral = $this->actingAs($this->admin)->post(route('agencies.referrals.store', $agency), [
+            'referral_type' => 'sales', 'title' => 'درخواست شرکت', 'description' => 'پیگیری این سفارش را انجام دهید.',
+            'priority' => 'normal',
+        ])->assertRedirect();
+        $referralRecord = $agency->referrals()->firstOrFail();
+        $this->assertSame('company_to_agency', $referralRecord->direction);
+
+        $permission = Permission::create(['name' => 'ارسال ارجاع', 'slug' => 'agencies.referrals.create', 'module' => 'agencies', 'description' => 'پاسخ به ارجاع شرکت']);
+        $role = Role::create([
+            'agency_id' => $agency->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agency->id,
+            'name' => 'مدیر ارجاع', 'slug' => 'agency.referral.test', 'is_system' => false,
+        ]);
+        $role->permissions()->attach($permission->id, ['scope' => 'agency']);
+        $manager = User::create([
+            'agency_id' => $agency->id, 'name' => 'Agency', 'last_name' => 'Responder',
+            'employee_code' => 'REF-00001', 'email' => 'agency-responder@example.test',
+            'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active',
+        ]);
+        $manager->roles()->attach($role->id);
+
+        $this->actingAs($manager)->put(route('agencies.referrals.update', [$agency, $referralRecord]), [
+            'status' => 'received', 'agency_response' => 'دریافت شد؛ در حال پیگیری هستیم.',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('agency_referrals', [
+            'id' => $referralRecord->id, 'direction' => 'company_to_agency',
+            'status' => 'received', 'agency_response' => 'دریافت شد؛ در حال پیگیری هستیم.',
+        ]);
+    }
+
     public function test_agency_activity_and_parent_referral_are_persisted(): void
     {
         $agency = Agency::create(['company_id' => $this->company->id, 'name' => 'نمایندگی پیگیری', 'code' => 'ACT-01', 'status' => 'active']);
