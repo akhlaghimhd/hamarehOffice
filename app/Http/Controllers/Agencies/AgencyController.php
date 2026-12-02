@@ -44,12 +44,15 @@ class AgencyController extends Controller
             if ($scope === 'agency' || $actor->agency_id !== null) $query->whereKey($actor->agency_id);
         }
 
+        $period = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date', 'after_or_equal:from']]);
         $agencies = $query->get();
         $ids = $agencies->pluck('id');
-        $entries = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->whereIn('status', ['posted', 'reversed'])
-            ->select('agency_id', 'entry_type', 'direction', DB::raw('SUM(amount) as total'))->groupBy('agency_id', 'entry_type', 'direction')->get()
+        $entriesQuery = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->whereIn('status', ['posted', 'reversed']);
+        if (! empty($period['from'])) $entriesQuery->whereDate('occurred_at', '>=', $period['from']);
+        if (! empty($period['to'])) $entriesQuery->whereDate('occurred_at', '<=', $period['to']);
+        $entries = (clone $entriesQuery)->select('agency_id', 'entry_type', 'direction', DB::raw('SUM(amount) as total'))->groupBy('agency_id', 'entry_type', 'direction')->get()
             ->groupBy('agency_id');
-        $recentEntries = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->whereIn('status', ['posted', 'reversed'])->latest('occurred_at')->get()
+        $recentEntries = $entriesQuery->latest('occurred_at')->get()
             ->groupBy('agency_id')->map(fn ($items) => $items->take(8)->values());
 
         $agencies = $agencies->map(function (Agency $agency) use ($entries, $recentEntries, $actor) {
@@ -127,6 +130,7 @@ class AgencyController extends Controller
 
         return Inertia::render('Agencies/Index', [
             'agencies' => $agencies, 'modules' => $modules, 'managerOptions' => $managerOptions, 'companyUserOptions' => $companyUserOptions,
+            'financePeriod' => ['from' => $period['from'] ?? null, 'to' => $period['to'] ?? null],
             'canManage' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.settings') === 'company',
             'canRecordFinance' => $actor->user_type === 'admin' || $actor->permissionScope('finance.agency_ledger.manage') === 'company',
             'canManageReferrals' => $canManageReferrals,
