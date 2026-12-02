@@ -156,6 +156,7 @@
 | `agencies.settings`            | تنظیم سقف سفارش و نوع همکاری   |
 | `agencies.reports`             | مشاهده گزارش نمایندگی‌ها       |
 | `agencies.manage_own_users`    | مدیریت کاربران نمایندگی خود    |
+| `agencies.referrals.create`    | ارسال ارجاع به شرکت مادر       |
 
 ---
 
