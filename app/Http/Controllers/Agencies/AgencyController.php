@@ -38,7 +38,7 @@ class AgencyController extends Controller
         $query = Agency::query()->with([
             'manager:id,name,last_name,email',
             'modules:id,slug,name',
-            'contracts' => fn (Builder $contracts) => $contracts->latest('version')->limit(3),
+            'contracts',
             'entitlements',
         ])->withCount(['roles', 'users', 'activities', 'referrals' => fn (Builder $referrals) => $referrals->whereNotIn('status', ['completed', 'rejected'])])->orderBy('name');
 
@@ -96,7 +96,7 @@ class AgencyController extends Controller
                     'id' => $latestContract->id, 'contract_number' => $latestContract->contract_number,
                     'version' => $latestContract->version, 'cooperation_model' => $latestContract->cooperation_model,
                     'status' => $effectiveContractStatus, 'starts_at' => $latestContract->starts_at?->toDateString(),
-                    'ends_at' => $latestContract->ends_at?->toDateString(), 'commission_rate' => $latestContract->commission_rate,
+                    'ends_at' => $latestContract->ends_at?->toDateString(), 'signed_at' => $latestContract->signed_at?->toDateString(), 'commission_rate' => $latestContract->commission_rate,
                     'fixed_fee' => $latestContract->fixed_fee, 'reseller_margin_rate' => $latestContract->reseller_margin_rate,
                     'settlement_period_days' => $latestContract->settlement_period_days, 'credit_unlimited' => $latestContract->credit_unlimited,
                     'credit_limit' => $latestContract->credit_limit, 'order_limit_unlimited' => $latestContract->order_limit_unlimited,
@@ -106,6 +106,20 @@ class AgencyController extends Controller
                     'terms' => $latestContract->terms, 'notes' => ($actor->user_type === 'admin' || $actor->agency_id === null) ? $latestContract->notes : null,
                     'contract_file_url' => $latestContract->contract_file_path ? route('agencies.contracts.download', ['agency' => $agency->id, 'contract' => $latestContract->id]) : null,
                 ] : null,
+                'contract_history' => $agency->contracts->map(function (AgencyContract $contract) use ($agency, $actor) {
+                    $status = $contract->status;
+                    if ($status === 'active') {
+                        if ($contract->starts_at && $contract->starts_at->isFuture()) $status = 'scheduled';
+                        elseif ($contract->ends_at && $contract->ends_at->copy()->endOfDay()->isPast()) $status = 'expired';
+                    }
+                    return ['id' => $contract->id, 'contract_number' => $contract->contract_number, 'version' => $contract->version,
+                        'cooperation_model' => $contract->cooperation_model, 'status' => $status,
+                        'starts_at' => $contract->starts_at?->toDateString(), 'ends_at' => $contract->ends_at?->toDateString(),
+                        'signed_at' => $contract->signed_at?->toDateString(), 'commission_rate' => $contract->commission_rate,
+                        'fixed_fee' => $contract->fixed_fee, 'reseller_margin_rate' => $contract->reseller_margin_rate,
+                        'terms' => $contract->terms, 'notes' => ($actor->user_type === 'admin' || $actor->agency_id === null) ? $contract->notes : null,
+                        'contract_file_url' => $contract->contract_file_path ? route('agencies.contracts.download', ['agency' => $agency->id, 'contract' => $contract->id]) : null];
+                })->values(),
                 'financial_summary' => $financeVisible ? ['credits' => round($credits, 2), 'debits' => round($debits, 2), 'balance' => round($settlementBalance, 2), 'sales_revenue' => round($revenue, 2), 'customer_receipts' => round($receipts, 2), 'receivable' => round($revenue - $receipts, 2), 'commission_due' => round($commission, 2), 'agency_payouts' => round($payouts, 2), 'commission_payable' => round($settlementBalance, 2), 'agency_expenses' => round($agencyExpenses, 2), 'net_adjustments' => round($adjustments, 2)] : null,
                 'financial_entries' => ($financeVisible ? $recentEntries->get($agency->id, collect()) : collect())->map(fn ($entry) => [
                     'id' => $entry->id, 'entry_type' => $entry->entry_type, 'direction' => $entry->direction,
