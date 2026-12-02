@@ -105,6 +105,24 @@ return new class extends Migration
             $table->foreign('reversal_of_id')->references('id')->nullOnDelete();
         });
 
+        Schema::create('agency_activity_records', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->uuid('agency_id')->index();
+            $table->uuid('recorded_by')->nullable()->index();
+            $table->string('activity_type', 32)->index();
+            $table->string('title', 190);
+            $table->text('description')->nullable();
+            $table->dateTime('occurred_at')->index();
+            $table->string('status', 20)->default('completed')->index();
+            $table->string('reference', 120)->nullable()->index();
+            $table->string('related_type', 100)->nullable();
+            $table->string('related_id', 100)->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+            $table->foreign('agency_id')->references('id')->cascadeOnDelete();
+            $table->foreign('recorded_by')->references('id')->nullOnDelete();
+        });
+
         Schema::create('agency_referrals', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuid('agency_id')->index();
@@ -131,6 +149,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('agency_referrals');
+        Schema::dropIfExists('agency_activity_records');
         Schema::dropIfExists('agency_financial_entries');
         Schema::dropIfExists('agency_module_entitlements');
         Schema::dropIfExists('agency_contracts');
