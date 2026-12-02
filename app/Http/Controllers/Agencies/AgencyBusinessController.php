@@ -95,6 +95,15 @@ class AgencyBusinessController extends Controller
             'status' => ['required', Rule::in(['posted', 'pending'])],
         ]);
 
+        $expectedDirection = match ($data['entry_type']) {
+            'sales_revenue', 'customer_receipt', 'commission_due' => 'credit',
+            'agency_payout', 'agency_expense' => 'debit',
+            default => null,
+        };
+        if ($expectedDirection !== null && $data['direction'] !== $expectedDirection) {
+            throw ValidationException::withMessages(['direction' => 'جهت این نوع گردش مالی باید '.$expectedDirection.' باشد.']);
+        }
+
         $entry = $agency->financialEntries()->create($data + ['recorded_by' => $actor->id]);
         AuditLogger::record($actor, 'agency.finance.entry.created', 'agency_financial_entry', $entry->id, 'گردش مالی نمایندگی ثبت شد.', null, ['agency_id' => $agency->id, 'entry_type' => $entry->entry_type, 'direction' => $entry->direction, 'amount' => $entry->amount, 'currency' => $entry->currency]);
         return back()->with('success', 'گردش مالی نمایندگی ثبت شد.');
