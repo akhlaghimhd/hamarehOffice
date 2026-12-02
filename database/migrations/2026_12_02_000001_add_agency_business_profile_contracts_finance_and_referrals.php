@@ -72,6 +72,13 @@ return new class extends Migration
             $table->unique(['agency_id', 'module_id']);
         });
 
+        DB::table('agency_modules')->where('is_enabled', true)->get(['agency_id', 'module_id'])->each(function ($row) {
+            DB::table('agency_module_entitlements')->insertOrIgnore([
+                'id' => (string) Str::uuid(), 'agency_id' => $row->agency_id, 'module_id' => $row->module_id,
+                'is_entitled' => true, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+
         Schema::create('agency_financial_entries', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuid('agency_id')->index();
