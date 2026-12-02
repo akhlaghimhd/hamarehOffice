@@ -168,6 +168,7 @@ Route::middleware(['auth', 'account.setup'])->group(function () {
     Route::post('/agencies/{agency}/financial-entries', [AgencyBusinessController::class, 'storeFinancialEntry'])->name('agencies.financial-entries.store');
     Route::post('/agencies/{agency}/financial-entries/{entry}/reverse', [AgencyBusinessController::class, 'reverseFinancialEntry'])->name('agencies.financial-entries.reverse');
     Route::post('/agencies/{agency}/activities', [AgencyBusinessController::class, 'storeActivity'])->name('agencies.activities.store');
+    Route::put('/agencies/{agency}/activities/{activity}', [AgencyBusinessController::class, 'updateActivity'])->name('agencies.activities.update');
     Route::post('/agencies/{agency}/referrals', [AgencyBusinessController::class, 'storeReferral'])->name('agencies.referrals.store');
     Route::put('/agencies/{agency}/referrals/{referral}', [AgencyBusinessController::class, 'updateReferral'])->name('agencies.referrals.update');
 
