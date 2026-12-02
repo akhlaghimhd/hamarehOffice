@@ -173,6 +173,7 @@
 | `opportunities.convert`        | تبدیل فرصت به مشتری/سفارش      |
 | `activities.view`              | مشاهده فعالیت‌ها               |
 | `activities.create`            | ثبت فعالیت                     |
+| `activities.edit`               | ویرایش و تغییر وضعیت فعالیت    |
 | `marketing.reports`            | گزارش عملکرد بازاریابی         |
 
 ---
