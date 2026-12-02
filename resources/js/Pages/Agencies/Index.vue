@@ -316,7 +316,7 @@ const pendingReferrals = computed(() => props.agencies.reduce((sum, a) => sum + 
 .agency-filter-panel { box-shadow:0 8px 30px -24px rgba(30,27,75,.35); }
 .agency-list-heading { padding-inline:2px; }
 @keyframes agency-detail-in { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .agency-stat,.agency-card,.agency-detail { animation:none!important; transition:none!important; } }
+@media (prefers-reduced-motion: reduce) { .agency-card,.agency-detail { animation:none!important; transition:none!important; } }
 @media (max-width:640px) {
   .agency-card > div:first-child { padding:14px; }
   .agency-card .agency-detail { padding:12px; }
