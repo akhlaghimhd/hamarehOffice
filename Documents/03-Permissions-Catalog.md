@@ -144,6 +144,7 @@
 | `finance.payments.view`        | مشاهده پرداخت‌ها               |
 | `finance.payments.create`      | ثبت پرداخت                     |
 | `finance.reports.view`         | مشاهده گزارش‌های مالی          |
+| `finance.agency_ledger.manage`  | مدیریت دفتر مالی نمایندگی‌ها   |
 
 ---
 
