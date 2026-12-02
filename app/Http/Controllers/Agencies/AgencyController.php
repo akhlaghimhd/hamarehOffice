@@ -95,13 +95,17 @@ class AgencyController extends Controller
                     'amount' => $entry->amount, 'currency' => $entry->currency, 'occurred_at' => $entry->occurred_at?->toDateString(),
                     'reference' => $entry->reference, 'description' => $entry->description,
                 ])->values(),
-                'referrals' => $agency->referrals()->latest()->limit(8)->get()->map(fn ($referral) => [
+                'referrals' => $agency->referrals()->with('assignee:id,name,last_name')->latest()->limit(8)->get()->map(fn ($referral) => [
                     'id' => $referral->id, 'title' => $referral->title, 'referral_type' => $referral->referral_type,
                     'status' => $referral->status, 'priority' => $referral->priority, 'due_at' => $referral->due_at?->toDateTimeString(),
                     'description' => $referral->description, 'company_response' => $referral->company_response,
+                    'assigned_to' => $referral->assigned_to, 'assigned_name' => $referral->assignee ? trim($referral->assignee->name.' '.$referral->assignee->last_name) : null,
                 ])->values(),
             ];
         });
+
+        $companyUserOptions = User::query()->whereNull('agency_id')->where('status', 'active')->whereNotNull('email_verified_at')->whereNull('deleted_at')->orderBy('name')
+            ->get(['id', 'name', 'last_name', 'email'])->map(fn (User $user) => ['id' => $user->id, 'name' => trim($user->name.' '.$user->last_name), 'email' => $user->email]);
 
         $managerOptions = User::query()->whereIn('agency_id', $ids)->where('status', 'active')->whereNotNull('email_verified_at')->whereNull('deleted_at')->whereHas('roles', fn (Builder $roles) => $roles->where('scope', 'agency')->where('slug', 'agency.manager'))->orderBy('name')
             ->get(['id', 'agency_id', 'name', 'last_name', 'email'])->map(fn (User $user) => [
@@ -109,7 +113,7 @@ class AgencyController extends Controller
             ]);
 
         return Inertia::render('Agencies/Index', [
-            'agencies' => $agencies, 'modules' => $modules, 'managerOptions' => $managerOptions,
+            'agencies' => $agencies, 'modules' => $modules, 'managerOptions' => $managerOptions, 'companyUserOptions' => $companyUserOptions,
             'canManage' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.settings') === 'company',
             'canRecordFinance' => $actor->user_type === 'admin' || $actor->permissionScope('finance.agency_ledger.manage') === 'company',
             'canManageReferrals' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company',
