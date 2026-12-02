@@ -105,6 +105,7 @@ class PermissionCatalogSeeder extends Seeder
             ['slug' => "opportunities.convert", 'name' => "تبدیل فرصت به مشتری/سفارش", 'module' => "opportunities", 'description' => "تبدیل فرصت به مشتری/سفارش"],
             ['slug' => "activities.view", 'name' => "مشاهده فعالیت‌ها", 'module' => "activities", 'description' => "مشاهده فعالیت‌ها"],
             ['slug' => "activities.create", 'name' => "ثبت فعالیت", 'module' => "activities", 'description' => "ثبت فعالیت"],
+            ['slug' => "activities.edit", 'name' => "ویرایش و به‌روزرسانی فعالیت", 'module' => "activities", 'description' => "ویرایش و تغییر وضعیت فعالیت‌های محدوده مجاز"],
             ['slug' => "marketing.reports", 'name' => "گزارش عملکرد بازاریابی", 'module' => "marketing", 'description' => "گزارش عملکرد بازاریابی"],
             ['slug' => "documents.view", 'name' => "مشاهده اسناد", 'module' => "documents", 'description' => "مشاهده اسناد"],
             ['slug' => "documents.upload", 'name' => "آپلود سند", 'module' => "documents", 'description' => "آپلود سند"],
