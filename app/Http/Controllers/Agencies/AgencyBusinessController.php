@@ -117,6 +117,11 @@ class AgencyBusinessController extends Controller
             'related_id' => ['nullable', 'string', 'max:100'],
         ]);
 
+        if (empty($data['contract_id'])) {
+            $activeContract = $agency->contracts()->where('status', 'active')->latest('version')->first();
+            if ($activeContract) $data['contract_id'] = $activeContract->id;
+        }
+
         $expectedDirection = match ($data['entry_type']) {
             'sales_revenue', 'customer_receipt', 'commission_due' => 'credit',
             'agency_payout', 'agency_expense' => 'debit',
