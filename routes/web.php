@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Audit\AuditLogController;
 use App\Http\Controllers\Audit\LoginHistoryController;
 use App\Http\Controllers\Agencies\AgencyController;
+use App\Http\Controllers\Agencies\AgencyBusinessController;
 use App\Http\Controllers\Roles\RoleManagementController;
 use App\Http\Controllers\Permissions\PermissionPoolController;
 use App\Http\Controllers\Users\UserCrudController;
