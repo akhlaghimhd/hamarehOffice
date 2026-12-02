@@ -68,9 +68,9 @@ return new class extends Migration
             $table->date('starts_at')->nullable();
             $table->date('ends_at')->nullable();
             $table->timestamps();
-            $table->foreign('agency_id')->references('id')->cascadeOnDelete();
-            $table->foreign('module_id')->references('id')->restrictOnDelete();
-            $table->foreign('contract_id')->references('id')->nullOnDelete();
+            $table->foreign('agency_id')->references('id')->on('agencies')->cascadeOnDelete();
+            $table->foreign('module_id')->references('id')->on('platform_modules')->restrictOnDelete();
+            $table->foreign('contract_id')->references('id')->on('agency_contracts')->nullOnDelete();
             $table->unique(['agency_id', 'module_id']);
         });
 
@@ -99,10 +99,10 @@ return new class extends Migration
             $table->uuid('reversal_of_id')->nullable()->index();
             $table->timestamps();
             $table->softDeletes();
-            $table->foreign('agency_id')->references('id')->cascadeOnDelete();
-            $table->foreign('contract_id')->references('id')->nullOnDelete();
-            $table->foreign('recorded_by')->references('id')->nullOnDelete();
-            $table->foreign('reversal_of_id')->references('id')->nullOnDelete();
+            $table->foreign('agency_id')->references('id')->on('agencies')->cascadeOnDelete();
+            $table->foreign('contract_id')->references('id')->on('agency_contracts')->nullOnDelete();
+            $table->foreign('recorded_by')->references('id')->on('users')->nullOnDelete();
+            $table->foreign('reversal_of_id')->references('id')->on('agency_financial_entries')->nullOnDelete();
         });
 
         Schema::create('agency_activity_records', function (Blueprint $table) {
@@ -119,8 +119,8 @@ return new class extends Migration
             $table->string('related_id', 100)->nullable();
             $table->timestamps();
             $table->softDeletes();
-            $table->foreign('agency_id')->references('id')->cascadeOnDelete();
-            $table->foreign('recorded_by')->references('id')->nullOnDelete();
+            $table->foreign('agency_id')->references('id')->on('agencies')->cascadeOnDelete();
+            $table->foreign('recorded_by')->references('id')->on('users')->nullOnDelete();
         });
 
         Schema::create('agency_referrals', function (Blueprint $table) {
@@ -144,8 +144,8 @@ return new class extends Migration
             $table->dateTime('closed_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
-            $table->foreign('agency_id')->references('id')->cascadeOnDelete();
-            $table->foreign('submitted_by')->references('id')->nullOnDelete();
+            $table->foreign('agency_id')->references('id')->on('agencies')->cascadeOnDelete();
+            $table->foreign('submitted_by')->references('id')->on('users')->nullOnDelete();
             $table->foreign('assigned_to')->references('id')->on('users')->nullOnDelete();
             $table->foreign('responded_by')->references('id')->on('users')->nullOnDelete();
         });
