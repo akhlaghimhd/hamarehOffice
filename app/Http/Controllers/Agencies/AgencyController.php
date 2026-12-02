@@ -216,6 +216,11 @@ class AgencyController extends Controller
         $this->validateModuleCapabilities($moduleIds, $moduleCapabilities);
         $contractData = $data['contract'] ?? null;
         $contractFile = $contractData['contract_file'] ?? null;
+        if (($contractData['status'] ?? null) === 'active') {
+            if (empty($data['territory']) && ! empty($contractData['territory'])) $data['territory'] = $contractData['territory'];
+            if (empty($data['activity_domains']) && ! empty($contractData['activity_domains'])) $data['activity_domains'] = $contractData['activity_domains'];
+            $this->validateProfileScope($data['territory'] ?? [], $data['activity_domains'] ?? [], $contractData['territory'] ?? [], $contractData['activity_domains'] ?? []);
+        }
         if ($contractData) unset($contractData['contract_file']);
         if ($contractData && ($contractData['status'] ?? 'draft') === 'active') {
             if ($contractData['cooperation_model'] === 'commission_percent' && ($contractData['commission_rate'] ?? null) === null) throw ValidationException::withMessages(['contract.commission_rate' => 'نرخ پورسانت درصدی الزامی است.']);
@@ -319,6 +324,18 @@ class AgencyController extends Controller
                 ['agency_id' => $agency->id, 'module_id' => $moduleId],
                 ['contract_id' => $contract?->id, 'is_entitled' => true, 'starts_at' => $contract?->starts_at, 'ends_at' => $contract?->ends_at, 'capabilities' => $capabilities[$moduleId] ?? null, 'limits' => $limits[$moduleId] ?? []]
             );
+        }
+    }
+
+    private function validateProfileScope(array $territory, array $activityDomains, array $contractTerritory, array $contractActivityDomains): void
+    {
+        if ($contractTerritory) {
+            $outside = array_values(array_diff($territory, $contractTerritory));
+            if ($outside) throw ValidationException::withMessages(['territory' => 'محدوده عملیاتی نمایندگی از قلمرو قرارداد خارج است؛ برای گسترش قلمرو، نسخه قرارداد را به‌روزرسانی کنید.']);
+        }
+        if ($contractActivityDomains) {
+            $outside = array_values(array_diff($activityDomains, $contractActivityDomains));
+            if ($outside) throw ValidationException::withMessages(['activity_domains' => 'دامنه فعالیت نمایندگی از فعالیت‌های مجاز قرارداد خارج است؛ ابتدا قرارداد را اصلاح کنید.']);
         }
     }
 
