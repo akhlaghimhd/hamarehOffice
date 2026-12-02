@@ -38,8 +38,11 @@ class AgencyBusinessController extends Controller
             'territory.*' => ['string', 'max:160'], 'activity_domains' => ['nullable', 'array'],
             'activity_domains.*' => ['string', 'max:120'], 'contract_file_path' => ['nullable', 'string', 'max:500'],
             'terms' => ['nullable', 'string', 'max:20000'], 'notes' => ['nullable', 'string', 'max:10000'],
+            'contract_file' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:20480'],
         ]);
 
+        $contractFile = $data['contract_file'] ?? null;
+        unset($data['contract_file']);
         if ($data['status'] === 'active') {
             if ($data['cooperation_model'] === 'commission_percent' && ($data['commission_rate'] ?? null) === null) {
                 throw ValidationException::withMessages(['commission_rate' => 'برای مدل پورسانت درصدی، نرخ پورسانت الزامی است.']);
@@ -68,6 +71,7 @@ class AgencyBusinessController extends Controller
             if ($data['status'] === 'active') $agency->contracts()->where('status', 'active')->update(['status' => 'superseded']);
             $version = ((int) $agency->contracts()->withTrashed()->max('version')) + 1;
             $contract = $agency->contracts()->create($data + ['version' => $version, 'created_by' => $actor->id]);
+            if ($contractFile) $contract->update(['contract_file_path' => Storage::disk('local')->putFile('agency-contracts/'.$agency->id, $contractFile)]);
             if ($contract->status === 'active') {
                 $agency->entitlements()->where('is_entitled', true)->update(['contract_id' => $contract->id, 'starts_at' => $contract->starts_at, 'ends_at' => $contract->ends_at]);
             }
@@ -76,6 +80,21 @@ class AgencyBusinessController extends Controller
 
         AuditLogger::record($actor, 'agency.contract.created', 'agency_contract', $contract->id, 'قرارداد نمایندگی ثبت شد.', null, ['agency_id' => $agency->id, 'contract_number' => $contract->contract_number, 'version' => $contract->version, 'cooperation_model' => $contract->cooperation_model, 'status' => $contract->status]);
         return back()->with('success', 'نسخه جدید قرارداد نمایندگی ثبت شد.');
+    }
+
+    public function downloadContract(Request $request, Agency $agency, AgencyContract $contract)
+    {
+        $actor = $request->user();
+        abort_unless((string) $contract->agency_id === (string) $agency->id, Response::HTTP_NOT_FOUND);
+        if ($actor->user_type !== 'admin') {
+            $scope = $actor->permissionScope('agencies.view');
+            $allowed = $actor->agency_id !== null
+                ? (string) $actor->agency_id === (string) $agency->id && $scope === 'agency'
+                : $scope === 'company' && (string) $actor->companyId() === (string) $agency->company_id;
+            abort_unless($allowed, Response::HTTP_FORBIDDEN);
+        }
+        abort_unless($contract->contract_file_path && Storage::disk('local')->exists($contract->contract_file_path), Response::HTTP_NOT_FOUND, 'فایل قرارداد موجود نیست.');
+        return Storage::disk('local')->download($contract->contract_file_path);
     }
 
     public function storeFinancialEntry(Request $request, Agency $agency)
