@@ -72,7 +72,7 @@ class RoleSeeder extends Seeder
                 'customers.view', 'opportunities.view', 'activities.view',
             ]],
             ['scope' => 'agency_definition', 'key' => 'agency-definition', 'slug' => 'agency.manager', 'name' => 'مدیر نمایندگی', 'description' => 'مدیریت کاربران و عملیات همان نمایندگی، بدون دسترسی به سایر نمایندگی‌ها', 'parent' => 'agency.employee', 'permissions' => [
-                'agencies.manage_own_users', 'users.view', 'users.create', 'users.edit', 'users.manage_roles', 'users.activate', 'customers.create',
+                'agencies.view', 'agencies.referrals.create', 'agencies.manage_own_users', 'users.view', 'users.create', 'users.edit', 'users.manage_roles', 'users.activate', 'customers.create',
                 'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage', 'activities.create',
                 'quotations.view', 'quotations.create', 'quotations.edit', 'quotations.convert',
                 'orders.view', 'orders.create', 'orders.edit', 'marketing.reports',
