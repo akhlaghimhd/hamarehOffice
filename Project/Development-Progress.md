@@ -297,8 +297,7 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 `git switch checkpoint/auth-login-password-reset-2026-11-30`
 
 برای ادامه توسعه روزمره، به branch اصلی کاری برگرد:
-`git switch feature/persian-rtl-jalali && git pull origin feature/persian-rtl-jalali`
-### گام بعد طبق اسناد معماری
+`git switch feature/persian-rtl-jalali && git pull origin feature/persian-rtl-jalali`### گام بعد طبق اسناد معماری
 - ادامه ماژول **Users & Access** بر اساس `Documents/02-Module-Users-Access.md`، کاتالوگ `Documents/03-Permissions-Catalog.md`، قوانین `Documents/11-Database-and-Data-Rules.md` و استانداردهای `Documents/12-Coding-and-Architecture-Rules.md` و `Documents/13-Technology-Stack-and-Architecture.md`.
 - قبل از افزودن قابلیت، وضعیت فعلی migrationها، مدل‌ها، routeها، کنترل دسترسی backend و تست‌ها بررسی شود؛ سپس کوچک‌ترین بخش بعدی ماژول انتخاب و در همین گزارش ثبت گردد.
 
@@ -598,7 +597,6 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 6. Build فرانت‌اند با Node 22 Docker و سپس `docker compose exec app php artisan optimize:clear`
 **وضعیت:** کد و تست‌ها در GitHub ثبت شده‌اند؛ قبل از اعلام نهاییِ صحت اجرایی، لازم است تست‌ها، migration و build در محیط محلی اجرا و نتیجه بررسی شود.
 
-
 ## بازبینی تکمیلی پیاده‌سازی نمایندگی‌ها (۲ دسامبر ۲۰۲۶)
 
 - پس از ادامه کار، README و گزارش پیشرفت دوباره مطالعه شد و شاخه `feature/persian-rtl-jalali` بررسی شد.
@@ -624,3 +622,11 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 - فایل `config/inertia.php` به شاخه `feature/persian-rtl-jalali` اضافه شد و `inertia.pages.paths` را به `resource_path('js/Pages')` تنظیم می‌کند. رفتار `inertia.testing.ensure_pages_exist` حفظ شده است؛ بنابراین اعتبارسنجی وجود صفحات خاموش نشده است.
 - Commit تنظیم مسیر: `ddaf9b29d449dad462a324904906583fa92ba43f`.
 - **تأیید نهایی هنوز نیازمند pull و اجرای مجدد تست توسط کاربر است.** این تغییر فقط مسیر page finder را اصلاح می‌کند؛ نتیجه تست Scope مدیر نمایندگی هنوز گزارش نشده است.
+
+## تکمیل تنظیمات Inertia برای پسوند صفحات Vue (۲ دسامبر ۲۰۲۶)
+
+- پس از دریافت خروجی محلی، مشخص شد مسیر `inertia.pages.paths` به‌درستی روی `resources/js/Pages` بارگذاری شده است، اما `pages.extensions` در فایل تنظیمات سفارشی وجود نداشت.
+- `Illuminate\View\FileViewFinder` در نتیجه مسیر درست را داشت، ولی فهرست پسوندها برای resolve کردن `Agencies/Index.vue` ناقص بود و `find()` با `View [Agencies/Index] not found` خاتمه می‌یافت.
+- فایل `config/inertia.php` اصلاح شد تا پسوندهای `js`, `jsx`, `svelte`, `ts`, `tsx`, `vue` را همراه با مسیر صفحات تعریف کند؛ اعتبارسنجی وجود صفحات در تست همچنان فعال می‌ماند.
+- Commit اصلاح پسوندها: `e5243012a34109e9e4abb8a7fd53a21290e723da`.
+- **تست Feature هنوز باید پس از pull در Docker دوباره اجرا شود.** تا دریافت خروجی کاربر، موفقیت تست محدودیت دسترسی مدیر نمایندگی تأیید نشده است.
