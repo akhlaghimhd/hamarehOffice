@@ -35,7 +35,7 @@ class AgencyController extends Controller
             'modules:id,slug,name',
             'contracts' => fn (Builder $contracts) => $contracts->latest('version')->limit(3),
             'entitlements',
-        ])->withCount(['roles', 'users', 'referrals' => fn (Builder $referrals) => $referrals->whereNotIn('status', ['completed', 'rejected'])])->orderBy('name');
+        ])->withCount(['roles', 'users', 'activities', 'referrals' => fn (Builder $referrals) => $referrals->whereNotIn('status', ['completed', 'rejected'])])->orderBy('name');
 
         if ($actor->user_type !== 'admin') {
             $query->where('company_id', $actor->companyId());
@@ -69,7 +69,7 @@ class AgencyController extends Controller
                 'territory' => $agency->territory ?? [], 'activity_domains' => $agency->activity_domains ?? [],
                 'manager' => $agency->manager ? ['id' => $agency->manager->id, 'name' => trim($agency->manager->name.' '.$agency->manager->last_name), 'email' => $agency->manager->email] : null,
                 'roles_count' => $agency->roles_count, 'users_count' => $agency->users_count,
-                'open_referrals_count' => $agency->referrals_count,
+                'open_referrals_count' => $agency->referrals_count, 'activities_count' => $agency->activities_count,
                 'module_ids' => $agency->modules->where('pivot.is_enabled', true)->pluck('id')->values()->all(),
                 'entitlements' => $agency->entitlements->map(fn ($entitlement) => [
                     'module_id' => $entitlement->module_id, 'is_entitled' => $entitlement->is_entitled,
@@ -94,6 +94,12 @@ class AgencyController extends Controller
                     'id' => $entry->id, 'entry_type' => $entry->entry_type, 'direction' => $entry->direction,
                     'amount' => $entry->amount, 'currency' => $entry->currency, 'occurred_at' => $entry->occurred_at?->toDateString(),
                     'reference' => $entry->reference, 'description' => $entry->description,
+                ])->values(),
+                'activities' => $agency->activities()->with('recorder:id,name,last_name')->latest('occurred_at')->limit(10)->get()->map(fn ($activity) => [
+                    'id' => $activity->id, 'activity_type' => $activity->activity_type, 'title' => $activity->title,
+                    'description' => $activity->description, 'occurred_at' => $activity->occurred_at?->toDateTimeString(),
+                    'status' => $activity->status, 'reference' => $activity->reference,
+                    'recorded_by' => $activity->recorder ? trim($activity->recorder->name.' '.$activity->recorder->last_name) : null,
                 ])->values(),
                 'referrals' => $agency->referrals()->with('assignee:id,name,last_name')->latest()->limit(8)->get()->map(fn ($referral) => [
                     'id' => $referral->id, 'title' => $referral->title, 'referral_type' => $referral->referral_type,
