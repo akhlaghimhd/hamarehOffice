@@ -242,9 +242,9 @@ class AgencyBusinessController extends Controller
         if ($actor->agency_id !== null) {
             abort_unless((string) $actor->agency_id === (string) $agency->id
                 && ($actor->permissionScope('agencies.referrals.create') === 'agency' || $actor->permissionScope('tasks.create') === 'agency'), Response::HTTP_FORBIDDEN);
-            abort_unless($referral->direction === 'company_to_agency', Response::HTTP_FORBIDDEN, 'نمایندگی فقط می‌تواند به ارجاع‌های دریافتی از شرکت پاسخ دهد.');
+            abort_unless($referral->direction === 'company_to_agency' || ($referral->direction === 'agency_to_company' && $referral->status === 'needs_information'), Response::HTTP_FORBIDDEN, 'نمایندگی فقط به ارجاع دریافتی یا درخواست اطلاعات تکمیلی پاسخ می‌دهد.');
             $data = $request->validate([
-                'status' => ['required', Rule::in(['received', 'in_review', 'needs_information', 'completed'])],
+                'status' => ['required', Rule::in(['submitted', 'received', 'in_review', 'needs_information', 'completed'])],
                 'agency_response' => ['nullable', 'string', 'max:10000'],
             ]);
             $data['responded_by'] = $actor->id;
