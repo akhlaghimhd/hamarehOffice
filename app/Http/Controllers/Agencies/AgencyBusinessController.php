@@ -59,7 +59,11 @@ class AgencyBusinessController extends Controller
         $contract = DB::transaction(function () use ($agency, $data, $actor) {
             if ($data['status'] === 'active') $agency->contracts()->where('status', 'active')->update(['status' => 'superseded']);
             $version = ((int) $agency->contracts()->withTrashed()->max('version')) + 1;
-            return $agency->contracts()->create($data + ['version' => $version, 'created_by' => $actor->id]);
+            $contract = $agency->contracts()->create($data + ['version' => $version, 'created_by' => $actor->id]);
+            if ($contract->status === 'active') {
+                $agency->entitlements()->where('is_entitled', true)->update(['contract_id' => $contract->id, 'starts_at' => $contract->starts_at, 'ends_at' => $contract->ends_at]);
+            }
+            return $contract;
         });
 
         AuditLogger::record($actor, 'agency.contract.created', 'agency_contract', $contract->id, 'قرارداد نمایندگی ثبت شد.', null, ['agency_id' => $agency->id, 'contract_number' => $contract->contract_number, 'version' => $contract->version, 'cooperation_model' => $contract->cooperation_model, 'status' => $contract->status]);
