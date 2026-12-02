@@ -81,6 +81,35 @@ class AgencyBusinessOperationsTest extends TestCase
         $this->assertDatabaseMissing('agencies', ['code' => 'TEST-DEPENDENCY']);
     }
 
+    public function test_agency_manager_cannot_view_or_edit_another_agency(): void
+    {
+        $ownAgency = Agency::create(['company_id' => $this->company->id, 'name' => 'نمایندگی خود', 'code' => 'OWN-01', 'status' => 'active']);
+        $otherAgency = Agency::create(['company_id' => $this->company->id, 'name' => 'نمایندگی دیگر', 'code' => 'OTHER-01', 'status' => 'active']);
+        $permission = Permission::create(['name' => 'مشاهده نمایندگی', 'slug' => 'agencies.view', 'module' => 'agencies', 'description' => 'مشاهده محدوده نمایندگی']);
+        $role = Role::create([
+            'agency_id' => $ownAgency->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$ownAgency->id,
+            'name' => 'مدیر محدود', 'slug' => 'agency.manager.isolation.test', 'is_system' => false,
+        ]);
+        $role->permissions()->attach($permission->id, ['scope' => 'agency']);
+        $manager = User::create([
+            'agency_id' => $ownAgency->id, 'name' => 'Agency', 'last_name' => 'Manager',
+            'employee_code' => 'OWN-00001', 'email' => 'agency-isolation@example.test',
+            'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active',
+        ]);
+        $manager->roles()->attach($role->id);
+
+        $this->actingAs($manager)->get(route('agencies.index'))->assertOk()->assertInertia(fn ($page) => $page
+            ->component('Agencies/Index')
+            ->where('agencies.0.id', $ownAgency->id)
+            ->has('agencies', 1));
+
+        $this->actingAs($manager)->put(route('agencies.update', $otherAgency), [
+            'name' => 'تغییر غیرمجاز', 'code' => 'OTHER-01', 'status' => 'active',
+            'module_ids' => [], 'territory' => [], 'activity_domains' => [],
+        ])->assertForbidden();
+        $this->assertDatabaseHas('agencies', ['id' => $otherAgency->id, 'name' => 'نمایندگی دیگر']);
+    }
+
     public function test_agency_ledger_reversal_keeps_auditable_balanced_entries(): void
     {
         $agency = Agency::create(['company_id' => $this->company->id, 'name' => 'نمایندگی مالی', 'code' => 'FIN-01', 'status' => 'active']);
