@@ -91,6 +91,7 @@ class PermissionCatalogSeeder extends Seeder
             ['slug' => "finance.payments.view", 'name' => "مشاهده پرداخت‌ها", 'module' => "finance", 'description' => "مشاهده پرداخت‌ها"],
             ['slug' => "finance.payments.create", 'name' => "ثبت پرداخت", 'module' => "finance", 'description' => "ثبت پرداخت"],
             ['slug' => "finance.reports.view", 'name' => "مشاهده گزارش‌های مالی", 'module' => "finance", 'description' => "مشاهده گزارش‌های مالی"],
+            ['slug' => "finance.agency_ledger.manage", 'name' => "مدیریت دفتر مالی نمایندگی‌ها", 'module' => "finance", 'description' => "ثبت و اصلاح گردش مالی در دفتر معین نمایندگی‌های شرکت"],
             ['slug' => "agencies.manage", 'name' => "مدیریت کامل نمایندگی‌ها", 'module' => "agencies", 'description' => "مدیریت کامل نمایندگی‌ها"],
             ['slug' => "agencies.settings", 'name' => "تنظیم سقف سفارش و نوع همکاری", 'module' => "agencies", 'description' => "تنظیم سقف سفارش و نوع همکاری"],
             ['slug' => "agencies.reports", 'name' => "مشاهده گزارش نمایندگی‌ها", 'module' => "agencies", 'description' => "مشاهده گزارش نمایندگی‌ها"],
