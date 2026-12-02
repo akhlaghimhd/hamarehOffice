@@ -126,6 +126,8 @@ class AgencyController extends Controller
             'territory' => ['nullable', 'array'], 'territory.*' => ['string', 'max:160'],
             'activity_domains' => ['nullable', 'array'], 'activity_domains.*' => ['string', 'max:120'],
             'module_ids' => ['sometimes', 'array'], 'module_ids.*' => ['uuid', 'distinct', Rule::exists('platform_modules', 'id')->where('is_active', true)],
+            'module_capabilities' => ['nullable', 'array'], 'module_capabilities.*' => ['array'], 'module_capabilities.*.*' => ['string', 'max:120'],
+            'module_limits' => ['nullable', 'array'], 'module_limits.*' => ['array'],
             'contract' => ['nullable', 'array'],
             'contract.contract_number' => ['required_with:contract', 'string', 'max:80'],
             'contract.cooperation_model' => ['required_with:contract', Rule::in(['commission_percent', 'fixed_fee', 'reseller', 'hybrid'])],
@@ -147,18 +149,20 @@ class AgencyController extends Controller
         abort_unless($companyId, Response::HTTP_UNPROCESSABLE_ENTITY, 'شرکت مالک نمایندگی مشخص نیست.');
 
         $moduleIds = $data['module_ids'] ?? [];
+        $moduleCapabilities = $data['module_capabilities'] ?? [];
+        $moduleLimits = $data['module_limits'] ?? [];
         if ($moduleIds && empty($data['contract'])) throw ValidationException::withMessages(['module_ids' => 'برای اعطای مجوز ماژول، ابتدا قرارداد نمایندگی را ثبت کنید.']);
         $this->validateModuleDependencies($moduleIds);
         $contractData = $data['contract'] ?? null;
-        unset($data['module_ids'], $data['contract']);
+        unset($data['module_ids'], $data['module_capabilities'], $data['module_limits'], $data['contract']);
 
-        $agency = DB::transaction(function () use ($data, $companyId, $moduleIds, $contractData, $actor) {
+        $agency = DB::transaction(function () use ($data, $companyId, $moduleIds, $moduleCapabilities, $moduleLimits, $contractData, $actor) {
             $agency = Agency::create($data + ['company_id' => $companyId, 'status' => 'draft']);
             $contract = null;
             if ($contractData) {
                 $contract = $this->createContractVersion($agency, $contractData, $actor);
             }
-            $this->syncModulesAndEntitlements($agency, $moduleIds, $contract);
+            $this->syncModulesAndEntitlements($agency, $moduleIds, $contract, $moduleCapabilities, $moduleLimits);
             return $agency;
         });
 
@@ -187,9 +191,13 @@ class AgencyController extends Controller
             'activity_domains' => ['nullable', 'array'], 'activity_domains.*' => ['string', 'max:120'],
             'manager_user_id' => ['nullable', 'uuid', Rule::exists('users', 'id')->where('agency_id', $agency->id)->where('status', 'active')],
             'module_ids' => ['required', 'array'], 'module_ids.*' => ['uuid', 'distinct', Rule::exists('platform_modules', 'id')->where('is_active', true)],
+            'module_capabilities' => ['nullable', 'array'], 'module_capabilities.*' => ['array'], 'module_capabilities.*.*' => ['string', 'max:120'],
+            'module_limits' => ['nullable', 'array'], 'module_limits.*' => ['array'],
         ]);
 
         $moduleIds = $data['module_ids'];
+        $moduleCapabilities = $data['module_capabilities'] ?? [];
+        $moduleLimits = $data['module_limits'] ?? [];
         abort_unless($isAdmin || $this->hasCompanyPermission($actor, 'agencies.settings') || $this->hasCompanyPermission($actor, 'agencies.manage'), Response::HTTP_FORBIDDEN, 'برای تغییر ماژول‌های نمایندگی مجوز تنظیمات لازم است.');
         $this->validateModuleDependencies($moduleIds);
         $contract = $agency->contracts()->where('status', 'active')->latest('version')->first();
@@ -197,11 +205,11 @@ class AgencyController extends Controller
         if ($data['status'] === 'active' && (! $contract || ! $data['manager_user_id'])) {
             throw ValidationException::withMessages(['status' => 'برای فعال‌سازی نمایندگی، قرارداد فعال و مدیر نمایندگی تعیین‌شده لازم است.']);
         }
-        unset($data['module_ids']);
+        unset($data['module_ids'], $data['module_capabilities'], $data['module_limits']);
 
-        DB::transaction(function () use ($agency, $data, $moduleIds, $contract) {
+        DB::transaction(function () use ($agency, $data, $moduleIds, $moduleCapabilities, $moduleLimits, $contract) {
             $agency->fill($data)->save();
-            $this->syncModulesAndEntitlements($agency, $moduleIds, $contract);
+            $this->syncModulesAndEntitlements($agency, $moduleIds, $contract, $moduleCapabilities, $moduleLimits);
         });
 
         $new = $agency->fresh()->only(['name', 'code', 'status', 'legal_name', 'contact_name', 'phone', 'email', 'address', 'region', 'manager_user_id', 'territory', 'activity_domains']);
@@ -217,7 +225,7 @@ class AgencyController extends Controller
         return $agency->contracts()->create($data + ['version' => $version, 'created_by' => $actor->id, 'status' => $data['status'] ?? 'draft']);
     }
 
-    private function syncModulesAndEntitlements(Agency $agency, array $moduleIds, ?AgencyContract $contract): void
+    private function syncModulesAndEntitlements(Agency $agency, array $moduleIds, ?AgencyContract $contract, array $capabilities = [], array $limits = []): void
     {
         $agency->modules()->sync(array_fill_keys($moduleIds, ['is_enabled' => true]));
         foreach ($agency->entitlements as $entitlement) {
@@ -226,7 +234,7 @@ class AgencyController extends Controller
         foreach ($moduleIds as $moduleId) {
             AgencyModuleEntitlement::query()->updateOrCreate(
                 ['agency_id' => $agency->id, 'module_id' => $moduleId],
-                ['contract_id' => $contract?->id, 'is_entitled' => true, 'starts_at' => $contract?->starts_at, 'ends_at' => $contract?->ends_at]
+                ['contract_id' => $contract?->id, 'is_entitled' => true, 'starts_at' => $contract?->starts_at, 'ends_at' => $contract?->ends_at, 'capabilities' => $capabilities[$moduleId] ?? [], 'limits' => $limits[$moduleId] ?? []]
             );
         }
     }
