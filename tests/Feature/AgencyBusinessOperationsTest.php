@@ -7,6 +7,8 @@ use App\Models\AgencyFinancialEntry;
 use App\Models\AgencyModuleEntitlement;
 use App\Models\Company;
 use App\Models\PlatformModule;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -96,6 +98,37 @@ class AgencyBusinessOperationsTest extends TestCase
         $this->assertDatabaseHas('agency_financial_entries', ['id' => $entry->id, 'status' => 'reversed']);
         $this->assertDatabaseHas('agency_financial_entries', ['reversal_of_id' => $entry->id, 'direction' => 'debit', 'amount' => 125000]);
         $this->assertSame(2, AgencyFinancialEntry::query()->where('agency_id', $agency->id)->count());
+    }
+
+    public function test_agency_permission_requires_enabled_module_and_entitled_capability(): void
+    {
+        $agency = Agency::create(['company_id' => $this->company->id, 'name' => 'نمایندگی دسترسی', 'code' => 'ACL-01', 'status' => 'active']);
+        $module = PlatformModule::create(['slug' => 'marketing', 'name' => 'بازاریابی', 'is_active' => true, 'dependencies' => []]);
+        $agency->modules()->attach($module->id, ['is_enabled' => true]);
+        AgencyModuleEntitlement::create([
+            'agency_id' => $agency->id, 'module_id' => $module->id, 'is_entitled' => true,
+            'capabilities' => ['opportunities.view'], 'starts_at' => today()->toDateString(),
+        ]);
+
+        $viewPermission = Permission::create(['name' => 'مشاهده فرصت', 'slug' => 'opportunities.view', 'module' => 'opportunities', 'description' => 'مشاهده فرصت']);
+        $activityPermission = Permission::create(['name' => 'ثبت فعالیت', 'slug' => 'activities.create', 'module' => 'activities', 'description' => 'ثبت فعالیت']);
+        $role = Role::create([
+            'agency_id' => $agency->id, 'scope' => 'agency', 'scope_key' => 'agency:'.$agency->id,
+            'name' => 'نقش بازاریابی', 'slug' => 'agency.marketing.test', 'is_system' => false,
+        ]);
+        $role->permissions()->attach($viewPermission->id, ['scope' => 'agency']);
+        $role->permissions()->attach($activityPermission->id, ['scope' => 'agency']);
+        $user = User::create([
+            'agency_id' => $agency->id, 'name' => 'Agency', 'last_name' => 'Capability',
+            'employee_code' => 'ACL-00001', 'email' => 'agency-capability@example.test',
+            'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active',
+        ]);
+        $user->roles()->attach($role->id);
+
+        $this->assertSame('agency', $user->permissionScope('opportunities.view'));
+        $this->assertNull($user->permissionScope('activities.create'), 'Capability not granted by the agency entitlement must be denied.');
+        $agency->modules()->updateExistingPivot($module->id, ['is_enabled' => false]);
+        $this->assertNull($user->permissionScope('opportunities.view'), 'Disabled agency module must deny its permission.');
     }
 
     public function test_agency_activity_and_parent_referral_are_persisted(): void
