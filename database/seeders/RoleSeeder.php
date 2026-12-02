@@ -32,14 +32,14 @@ class RoleSeeder extends Seeder
             ['scope' => 'company', 'key' => 'company', 'slug' => 'company.sales_staff', 'name' => 'کارشناس فروش', 'description' => 'ثبت و پیگیری مشتری، پیش‌فاکتور و سفارش', 'parent' => 'company.employee', 'permissions' => [
                 'customers.view', 'customers.create', 'customers.edit', 'quotations.view', 'quotations.create',
                 'quotations.edit', 'quotations.convert', 'orders.view', 'orders.create', 'orders.edit',
-                'opportunities.view', 'activities.view', 'activities.create',
+                'opportunities.view', 'activities.view', 'activities.create', 'activities.edit',
             ]],
             ['scope' => 'company', 'key' => 'company', 'slug' => 'company.sales_manager', 'name' => 'مدیر فروش', 'description' => 'مدیریت تیم فروش و فرایند فروش شرکت', 'parent' => 'company.sales_staff', 'permissions' => [
                 'opportunities.create', 'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage',
                 'opportunities.convert', 'orders.cancel', 'invoices.view', 'marketing.reports',
             ]],
             ['scope' => 'company', 'key' => 'company', 'slug' => 'company.marketing_staff', 'name' => 'کارشناس بازاریابی', 'description' => 'ثبت و پیگیری فرصت‌ها و فعالیت‌های بازاریابی', 'parent' => 'company.employee', 'permissions' => [
-                'opportunities.view', 'opportunities.create', 'opportunities.edit', 'activities.view', 'activities.create',
+                'opportunities.view', 'opportunities.create', 'opportunities.edit', 'activities.view', 'activities.create', 'activities.edit',
             ]],
             ['scope' => 'company', 'key' => 'company', 'slug' => 'company.marketing_manager', 'name' => 'مدیر بازاریابی', 'description' => 'مدیریت فرصت‌ها، فعالیت‌ها و گزارش‌های بازاریابی', 'parent' => 'company.marketing_staff', 'permissions' => [
                 'opportunities.assign', 'opportunities.change_stage', 'opportunities.convert', 'marketing.reports',
@@ -73,7 +73,7 @@ class RoleSeeder extends Seeder
             ]],
             ['scope' => 'agency_definition', 'key' => 'agency-definition', 'slug' => 'agency.manager', 'name' => 'مدیر نمایندگی', 'description' => 'مدیریت کاربران و عملیات همان نمایندگی، بدون دسترسی به سایر نمایندگی‌ها', 'parent' => 'agency.employee', 'permissions' => [
                 'agencies.view', 'agencies.referrals.create', 'agencies.manage_own_users', 'users.view', 'users.create', 'users.edit', 'users.manage_roles', 'users.activate', 'customers.create',
-                'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage', 'activities.create',
+                'opportunities.edit', 'opportunities.assign', 'opportunities.change_stage', 'activities.create', 'activities.edit',
                 'quotations.view', 'quotations.create', 'quotations.edit', 'quotations.convert',
                 'orders.view', 'orders.create', 'orders.edit', 'marketing.reports',
             ]],
