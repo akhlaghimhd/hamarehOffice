@@ -24,7 +24,10 @@ class AgencyBusinessOperationsTest extends TestCase
     {
         parent::setUp();
 
-        $this->company = Company::create(['name' => 'شرکت هماره', 'code' => 'HAMAREH', 'status' => 'active']);
+        $this->company = Company::firstOrCreate(
+            ['code' => 'HAMAREH'],
+            ['name' => 'شرکت هماره', 'status' => 'active'],
+        );
         $this->admin = User::create([
             'name' => 'System', 'last_name' => 'Owner', 'employee_code' => 'SYS-00001',
             'email' => 'agency-admin@example.test', 'password' => 'Password123!',
