@@ -15,19 +15,20 @@ type Contract = {
   terms: string | null; notes: string | null
 }
 type FinancialEntry = { id: string; entry_type: string; direction: string; amount: string; currency: string; occurred_at: string; reference: string | null; description: string }
+type Activity = { id: string; activity_type: string; title: string; description: string | null; occurred_at: string | null; status: string; reference: string | null; recorded_by: string | null }
 type Referral = { id: string; title: string; referral_type: string; status: string; priority: string; due_at: string | null; description: string; company_response: string | null; assigned_to: string | null; assigned_name: string | null }
 type Agency = {
   id: string; name: string; code: string; status: string; legal_name: string | null; contact_name: string | null;
   phone: string | null; email: string | null; address: string | null; region: string | null;
   territory: string[]; activity_domains: string[]; manager: { id: string; name: string; email: string } | null;
-  roles_count: number; users_count: number; open_referrals_count: number; module_ids: string[];
+  roles_count: number; users_count: number; open_referrals_count: number; activities_count: number; module_ids: string[];
   entitlements: { module_id: string; is_entitled: boolean; capabilities: string[]; limits: Record<string, unknown>; starts_at: string | null; ends_at: string | null }[];
   contract: Contract | null; financial_summary: { credits: number; debits: number; balance: number; sales_revenue: number; customer_receipts: number; receivable: number; commission_due: number; agency_payouts: number; commission_payable: number } | null;
-  financial_entries: FinancialEntry[]; referrals: Referral[]
+  financial_entries: FinancialEntry[]; activities: Activity[]; referrals: Referral[]
 }
 const props = defineProps<{
   agencies: Agency[]; modules: Module[]; managerOptions: ManagerOption[]; companyUserOptions: { id: string; name: string; email: string }[];
-  canManage: boolean; canRecordFinance: boolean; canManageReferrals: boolean; canCreateReferral: boolean
+  canManage: boolean; canRecordFinance: boolean; canManageReferrals: boolean; canCreateReferral: boolean; canCreateActivity: boolean
 }>()
 const query = ref('')
 const statusFilter = ref('all')
@@ -65,6 +66,7 @@ const capabilityDrafts = reactive<Record<string, string>>({})
 const limitDrafts = reactive<Record<string, string>>({})
 const contractForms = reactive<Record<string, any>>({})
 const financeForms = reactive<Record<string, any>>({})
+const activityForms = reactive<Record<string, any>>({})
 const referralForms = reactive<Record<string, any>>({})
 const referralResponses = reactive<Record<string, string>>({})
 const referralAssignments = reactive<Record<string, string>>({})
@@ -78,6 +80,9 @@ const contractForm = (id: string) => contractForms[id] ??= useForm({
 const financeForm = (id: string) => financeForms[id] ??= useForm({
   entry_type: 'sales_revenue', direction: 'credit', amount: '', currency: 'IRR',
   occurred_at: new Date().toISOString().slice(0, 10), reference: '', description: '', status: 'posted', contract_id: ''
+})
+const activityForm = (id: string) => activityForms[id] ??= useForm({
+  activity_type: 'call', title: '', description: '', occurred_at: new Date().toISOString().slice(0, 16), status: 'completed', reference: '', related_type: '', related_id: ''
 })
 const referralForm = (id: string) => referralForms[id] ??= useForm({
   referral_type: 'general', title: '', description: '', priority: 'normal', due_at: '', shared_data: {}
@@ -153,6 +158,10 @@ const saveFinance = (agency: Agency) => {
   const form = financeForm(agency.id)
   form.post('/agencies/' + agency.id + '/financial-entries', { preserveScroll: true, onSuccess: () => form.reset('amount', 'reference', 'description') })
 }
+const saveActivity = (agency: Agency) => {
+  const form = activityForm(agency.id)
+  form.post('/agencies/' + agency.id + '/activities', { preserveScroll: true, onSuccess: () => form.reset('title', 'description', 'reference', 'related_type', 'related_id') })
+}
 const saveReferral = (agency: Agency) => {
   const form = referralForm(agency.id)
   form.post('/agencies/' + agency.id + '/referrals', { preserveScroll: true, onSuccess: () => form.reset() })
@@ -169,6 +178,7 @@ const reverseEntry = (agency: Agency, entry: FinancialEntry) => {
   if (reason?.trim()) router.post('/agencies/' + agency.id + '/financial-entries/' + entry.id + '/reverse', { reason }, { preserveScroll: true })
 }
 const modelLabel = (model: string) => (({ commission_percent: 'پورسانت درصدی', fixed_fee: 'مبلغ ثابت', reseller: 'خرید و فروش مجدد', hybrid: 'ترکیبی' }) as Record<string, string>)[model] ?? model
+const activityLabel = (type: string) => (({ call: 'تماس', visit: 'بازدید', meeting: 'جلسه', lead: 'سرنخ', sale: 'فروش', service: 'خدمات', follow_up: 'پیگیری', other: 'سایر' }) as Record<string, string>)[type] ?? type
 const entryLabel = (type: string) => (({ sales_revenue: 'درآمد فروش', customer_receipt: 'وصول مشتری', commission_due: 'پورسانت نمایندگی', agency_payout: 'پرداخت به نمایندگی', agency_expense: 'هزینه نمایندگی', adjustment: 'اصلاح مالی' }) as Record<string, string>)[type] ?? type
 const statusLabel = (status: string) => (({ draft: 'پیش‌نویس', active: 'فعال', inactive: 'غیرفعال', suspended: 'تعلیق', pending: 'در انتظار', submitted: 'ارسال‌شده', received: 'دریافت‌شده', in_review: 'در بررسی', needs_information: 'نیازمند اطلاعات', accepted: 'پذیرفته‌شده', rejected: 'ردشده', completed: 'تکمیل‌شده', superseded: 'جایگزین‌شده' }) as Record<string, string>)[status] ?? status
 </script>
@@ -240,6 +250,7 @@ const statusLabel = (status: string) => (({ draft: 'پیش‌نویس', active: 
           <div class="flex flex-wrap items-center gap-2 text-xs"><span class="rounded-full bg-slate-100 px-2.5 py-1">{{ statusLabel(agency.status) }}</span><span class="rounded-full bg-violet-50 px-2.5 py-1 text-violet-700">{{ agency.users_count.toLocaleString('fa-IR') }} کاربر</span><span class="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">{{ agency.open_referrals_count.toLocaleString('fa-IR') }} ارجاع باز</span><button class="app-button-secondary h-8 px-3" @click="expandedId = expandedId === agency.id ? null : agency.id"><ChevronDown class="size-4" /> جزئیات</button></div>
         </div>
         <div v-if="expandedId === agency.id" class="border-t border-slate-100 bg-slate-50/60 p-4">
+          <div class="mb-4 rounded-xl bg-white p-3"><div class="grid gap-3 sm:grid-cols-2"><div><p class="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-500"><MapPin class="size-3.5" /> محدوده فعالیت</p><div class="flex flex-wrap gap-1"><span v-for="item in agency.territory" :key="item" class="rounded-full bg-slate-100 px-2 py-1 text-xs">{{ item }}</span><span v-if="!agency.territory.length" class="text-xs text-slate-400">تعریف نشده</span></div></div><div><p class="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-500"><Layers3 class="size-3.5" /> دامنه فعالیت</p><div class="flex flex-wrap gap-1"><span v-for="item in agency.activity_domains" :key="item" class="rounded-full bg-violet-50 px-2 py-1 text-xs text-violet-700">{{ item }}</span><span v-if="!agency.activity_domains.length" class="text-xs text-slate-400">تعریف نشده</span></div></div></div><p v-if="agency.address || agency.phone || agency.email" class="mt-2 text-xs text-slate-500">{{ agency.address }} <span v-if="agency.phone">· {{ agency.phone }}</span> <span v-if="agency.email">· {{ agency.email }}</span></p></div>
           <div class="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div class="rounded-xl bg-white p-3"><p class="text-xs text-slate-500">درآمد فروش ثبت‌شده</p><p class="mt-1 font-bold">{{ agency.financial_summary?.sales_revenue?.toLocaleString('fa-IR') ?? '—' }} <small>ریال</small></p></div>
             <div class="rounded-xl bg-white p-3"><p class="text-xs text-slate-500">وصول از مشتری</p><p class="mt-1 font-bold">{{ agency.financial_summary?.customer_receipts?.toLocaleString('fa-IR') ?? '—' }} <small>ریال</small></p></div>
