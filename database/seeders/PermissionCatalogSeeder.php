@@ -95,6 +95,7 @@ class PermissionCatalogSeeder extends Seeder
             ['slug' => "agencies.settings", 'name' => "تنظیم سقف سفارش و نوع همکاری", 'module' => "agencies", 'description' => "تنظیم سقف سفارش و نوع همکاری"],
             ['slug' => "agencies.reports", 'name' => "مشاهده گزارش نمایندگی‌ها", 'module' => "agencies", 'description' => "مشاهده گزارش نمایندگی‌ها"],
             ['slug' => "agencies.manage_own_users", 'name' => "مدیریت کاربران نمایندگی خود", 'module' => "agencies", 'description' => "مدیریت کاربران نمایندگی خود"],
+            ['slug' => "agencies.referrals.create", 'name' => "ارسال ارجاع به شرکت مادر", 'module' => "agencies", 'description' => "ثبت و ارسال درخواست یا اطلاعات به شرکت مادر در محدوده نمایندگی"],
             ['slug' => "opportunities.view", 'name' => "مشاهده فرصت‌ها", 'module' => "opportunities", 'description' => "مشاهده فرصت‌ها"],
             ['slug' => "opportunities.create", 'name' => "ایجاد فرصت", 'module' => "opportunities", 'description' => "ایجاد فرصت"],
             ['slug' => "opportunities.edit", 'name' => "ویرایش فرصت", 'module' => "opportunities", 'description' => "ویرایش فرصت"],
