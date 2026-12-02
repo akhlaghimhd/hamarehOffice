@@ -101,7 +101,7 @@ class AgencyBusinessController extends Controller
             $entry->update(['status' => 'reversed']);
             return $entry->agency->financialEntries()->create([
                 'contract_id' => $entry->contract_id, 'recorded_by' => $actor->id,
-                'entry_type' => 'adjustment', 'direction' => $entry->direction === 'credit' ? 'debit' : 'credit',
+                'entry_type' => $entry->entry_type, 'direction' => $entry->direction === 'credit' ? 'debit' : 'credit',
                 'amount' => $entry->amount, 'currency' => $entry->currency, 'occurred_at' => now()->toDateString(),
                 'reference' => 'REV-'.$entry->id, 'description' => 'اصلاح گردش '.$entry->reference.'؛ '.$data['reason'],
                 'status' => 'posted', 'reversal_of_id' => $entry->id,
