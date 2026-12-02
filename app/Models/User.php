@@ -113,19 +113,20 @@ class User extends Authenticatable implements MustVerifyEmailContract
 
     public function hasPermission(string $permission): bool
     {
-        if ($this->permissions()->where('slug', $permission)->exists()) return true;
-        $permissionId = Permission::query()->where('slug', $permission)->value('id');
-        if (! $permissionId) return false;
+        $permissionRecord = Permission::query()->where('slug', $permission)->first();
+        if (! $permissionRecord || ! $this->permissionModuleEnabled($permissionRecord->module)) return false;
+        if ($this->permissions()->where('permissions.id', $permissionRecord->id)->exists()) return true;
 
-        return $this->roles()->get()->contains(fn (Role $role) => in_array($permissionId, $role->effectivePermissionIds(), true));
+        return $this->roles()->get()->contains(fn (Role $role) => in_array($permissionRecord->id, $role->effectivePermissionIds(), true));
     }
 
     public function permissionScope(string $permission): ?string
     {
         if ($this->user_type === 'admin') return PermissionScope::SYSTEM;
 
-        $permissionId = Permission::query()->where('slug', $permission)->value('id');
-        if (! $permissionId) return null;
+        $permissionRecord = Permission::query()->where('slug', $permission)->first();
+        if (! $permissionRecord || ! $this->permissionModuleEnabled($permissionRecord->module)) return null;
+        $permissionId = $permissionRecord->id;
 
         $scopes = [];
         // Legacy direct grants are temporarily constrained to the user's own organization.
@@ -144,6 +145,29 @@ class User extends Authenticatable implements MustVerifyEmailContract
         // Organization membership is an absolute ceiling, regardless of role grants.
         $ceiling = $this->agency_id ? PermissionScope::AGENCY : PermissionScope::COMPANY;
         return PermissionScope::rank($widest) <= PermissionScope::rank($ceiling) ? $widest : $ceiling;
+    }
+
+    private function permissionModuleEnabled(string $permissionModule): bool
+    {
+        if ($this->agency_id === null) return true;
+
+        $moduleSlug = match ($permissionModule) {
+            'customers', 'quotations', 'orders', 'invoices', 'sales' => 'sales',
+            'opportunities', 'activities', 'marketing' => 'marketing',
+            'warehouses', 'inventory' => 'inventory',
+            'production' => 'production',
+            'procurement' => 'procurement',
+            'quality' => 'quality',
+            'finance' => 'finance',
+            'products' => 'products',
+            'documents' => 'documents',
+            'tasks' => 'tasks',
+            default => null,
+        };
+
+        if ($moduleSlug === null) return true;
+        $agency = Agency::query()->find($this->agency_id);
+        return $agency !== null && $agency->enabledModules()->where('platform_modules.slug', $moduleSlug)->exists();
     }
 
     public function permissionScopeForAny(array $permissions): ?string
