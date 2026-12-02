@@ -113,6 +113,8 @@ class AgencyBusinessController extends Controller
             'description' => ['required', 'string', 'max:500'],
             'contract_id' => ['nullable', 'uuid', Rule::exists('agency_contracts', 'id')->where('agency_id', $agency->id)],
             'status' => ['required', Rule::in(['posted', 'pending'])],
+            'related_type' => ['nullable', Rule::in(['order', 'invoice', 'quotation', 'receipt', 'other'])],
+            'related_id' => ['nullable', 'string', 'max:100'],
         ]);
 
         $expectedDirection = match ($data['entry_type']) {
