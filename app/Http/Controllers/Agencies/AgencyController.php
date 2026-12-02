@@ -32,6 +32,9 @@ class AgencyController extends Controller
 
         $modules = PlatformModule::query()->where('is_active', true)->orderBy('sort_order')
             ->get(['id', 'slug', 'name', 'description', 'dependencies']);
+        $permissionModuleMap = ['customers' => 'sales', 'quotations' => 'sales', 'orders' => 'sales', 'invoices' => 'sales', 'sales' => 'sales', 'opportunities' => 'marketing', 'activities' => 'marketing', 'marketing' => 'marketing', 'warehouses' => 'inventory', 'inventory' => 'inventory', 'production' => 'production', 'procurement' => 'procurement', 'quality' => 'quality', 'finance' => 'finance', 'products' => 'products', 'documents' => 'documents', 'tasks' => 'tasks'];
+        $modulePermissions = Permission::query()->whereIn('module', array_keys($permissionModuleMap))->orderBy('module')->orderBy('name')->get(['slug', 'name', 'module'])
+            ->map(fn (Permission $permission) => ['slug' => $permission->slug, 'name' => $permission->name, 'module' => $permission->module, 'platform_module_slug' => $permissionModuleMap[$permission->module]])->values();
         $query = Agency::query()->with([
             'manager:id,name,last_name,email',
             'modules:id,slug,name',
