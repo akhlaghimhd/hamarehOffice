@@ -28,8 +28,9 @@ class AgencyBusinessOperationsTest extends TestCase
         $this->admin = User::create([
             'name' => 'System', 'last_name' => 'Owner', 'employee_code' => 'SYS-00001',
             'email' => 'agency-admin@example.test', 'password' => 'Password123!',
-            'user_type' => 'admin', 'status' => 'active', 'email_verified_at' => now(),
+            'user_type' => 'admin', 'status' => 'active',
         ]);
+        $this->admin->forceFill(['email_verified_at' => now()])->save();
     }
 
     public function test_agency_creation_records_profile_contract_and_module_entitlements(): void
@@ -96,6 +97,7 @@ class AgencyBusinessOperationsTest extends TestCase
             'employee_code' => 'OWN-00001', 'email' => 'agency-isolation@example.test',
             'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active',
         ]);
+        $manager->forceFill(['email_verified_at' => now()])->save();
         $manager->roles()->attach($role->id);
 
         $this->actingAs($manager)->get(route('agencies.index'))->assertOk()->assertInertia(fn ($page) => $page
@@ -181,6 +183,7 @@ class AgencyBusinessOperationsTest extends TestCase
             'employee_code' => 'REF-00001', 'email' => 'agency-responder@example.test',
             'password' => 'Password123!', 'user_type' => 'employee', 'status' => 'active',
         ]);
+        $manager->forceFill(['email_verified_at' => now()])->save();
         $manager->roles()->attach($role->id);
 
         $this->actingAs($manager)->put(route('agencies.referrals.update', [$agency, $referralRecord]), [
