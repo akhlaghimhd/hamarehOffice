@@ -165,6 +165,7 @@ Route::middleware(['auth', 'account.setup'])->group(function () {
     Route::post('/agencies', [AgencyController::class, 'store'])->name('agencies.store');
     Route::put('/agencies/{agency}', [AgencyController::class, 'update'])->name('agencies.update');
     Route::post('/agencies/{agency}/contracts', [AgencyBusinessController::class, 'storeContract'])->name('agencies.contracts.store');
+    Route::get('/agencies/{agency}/contracts/{contract}/file', [AgencyBusinessController::class, 'downloadContract'])->name('agencies.contracts.download');
     Route::post('/agencies/{agency}/financial-entries', [AgencyBusinessController::class, 'storeFinancialEntry'])->name('agencies.financial-entries.store');
     Route::post('/agencies/{agency}/financial-entries/{entry}/reverse', [AgencyBusinessController::class, 'reverseFinancialEntry'])->name('agencies.financial-entries.reverse');
     Route::post('/agencies/{agency}/activities', [AgencyBusinessController::class, 'storeActivity'])->name('agencies.activities.store');
