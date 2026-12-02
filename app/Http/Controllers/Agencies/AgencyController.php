@@ -45,7 +45,7 @@ class AgencyController extends Controller
         $agencies = $query->get();
         $ids = $agencies->pluck('id');
         $entries = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->where('status', 'posted')
-            ->select('agency_id', 'direction', DB::raw('SUM(amount) as total'))->groupBy('agency_id', 'direction')->get()
+            ->select('agency_id', 'entry_type', 'direction', DB::raw('SUM(amount) as total'))->groupBy('agency_id', 'entry_type', 'direction')->get()
             ->groupBy('agency_id');
         $recentEntries = AgencyFinancialEntry::query()->whereIn('agency_id', $ids)->where('status', 'posted')->latest('occurred_at')->get()
             ->groupBy('agency_id')->map(fn ($items) => $items->take(8)->values());
@@ -54,6 +54,11 @@ class AgencyController extends Controller
             $financial = $entries->get($agency->id, collect());
             $credits = (float) $financial->where('direction', 'credit')->sum('total');
             $debits = (float) $financial->where('direction', 'debit')->sum('total');
+            $revenue = (float) $financial->where('entry_type', 'sales_revenue')->where('direction', 'credit')->sum('total');
+            $receipts = (float) $financial->where('entry_type', 'customer_receipt')->where('direction', 'credit')->sum('total');
+            $commission = (float) $financial->where('entry_type', 'commission_due')->where('direction', 'credit')->sum('total');
+            $payouts = (float) $financial->where('entry_type', 'agency_payout')->where('direction', 'debit')->sum('total');
+            $financeVisible = $this->canViewAgencyFinance(request()->user(), $agency);
             $activeContract = $agency->contracts->firstWhere('status', 'active');
             $latestContract = $activeContract ?? $agency->contracts->first();
 
@@ -84,8 +89,8 @@ class AgencyController extends Controller
                     'territory' => $latestContract->territory ?? [], 'activity_domains' => $latestContract->activity_domains ?? [],
                     'terms' => $latestContract->terms, 'notes' => $latestContract->notes,
                 ] : null,
-                'financial_summary' => ['credits' => round($credits, 2), 'debits' => round($debits, 2), 'balance' => round($credits - $debits, 2)],
-                'financial_entries' => ($recentEntries->get($agency->id, collect()))->map(fn ($entry) => [
+                'financial_summary' => $financeVisible ? ['credits' => round($credits, 2), 'debits' => round($debits, 2), 'balance' => round($credits - $debits, 2), 'sales_revenue' => round($revenue, 2), 'customer_receipts' => round($receipts, 2), 'receivable' => round($revenue - $receipts, 2), 'commission_due' => round($commission, 2), 'agency_payouts' => round($payouts, 2), 'commission_payable' => round($commission - $payouts, 2)] : null,
+                'financial_entries' => ($financeVisible ? $recentEntries->get($agency->id, collect()) : collect())->map(fn ($entry) => [
                     'id' => $entry->id, 'entry_type' => $entry->entry_type, 'direction' => $entry->direction,
                     'amount' => $entry->amount, 'currency' => $entry->currency, 'occurred_at' => $entry->occurred_at?->toDateString(),
                     'reference' => $entry->reference, 'description' => $entry->description,
@@ -108,6 +113,7 @@ class AgencyController extends Controller
             'canManage' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.settings') === 'company',
             'canRecordFinance' => $actor->user_type === 'admin' || $actor->permissionScope('finance.reports.view') === 'company',
             'canManageReferrals' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company',
+            'canCreateReferral' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company' || ($actor->agency_id !== null && $actor->permissionScope('tasks.create') === 'agency'),
         ]);
     }
 
@@ -237,6 +243,12 @@ class AgencyController extends Controller
                 ['contract_id' => $contract?->id, 'is_entitled' => true, 'starts_at' => $contract?->starts_at, 'ends_at' => $contract?->ends_at, 'capabilities' => $capabilities[$moduleId] ?? [], 'limits' => $limits[$moduleId] ?? []]
             );
         }
+    }
+
+    private function canViewAgencyFinance(User $actor, Agency $agency): bool
+    {
+        return $actor->user_type === 'admin' || ($actor->permissionScope('finance.reports.view') !== null
+            && ($actor->agency_id === null ? (string) $actor->companyId() === (string) $agency->company_id : (string) $actor->agency_id === (string) $agency->id));
     }
 
     private function hasCompanyPermission(User $actor, string $permission): bool
