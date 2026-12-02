@@ -200,7 +200,7 @@ class AgencyBusinessController extends Controller
             'activity_type' => ['required', Rule::in(['call', 'visit', 'meeting', 'lead', 'sale', 'service', 'follow_up', 'other'])],
             'title' => ['required', 'string', 'max:190'], 'description' => ['nullable', 'string', 'max:10000'],
             'occurred_at' => ['required', 'date'], 'status' => ['required', Rule::in(['planned', 'completed', 'cancelled'])],
-            'reference' => ['nullable', 'string', 'max:120'], 'related_type' => ['nullable', 'string', 'max:100'],
+            'reference' => ['nullable', 'string', 'max:120'], 'related_type' => ['nullable', Rule::in(['customer', 'opportunity', 'order', 'quotation', 'invoice', 'other'])],
             'related_id' => ['nullable', 'string', 'max:100'],
         ]);
         $old = $activity->only(['activity_type', 'title', 'description', 'occurred_at', 'status', 'reference']);
