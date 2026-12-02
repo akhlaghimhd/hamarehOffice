@@ -15,7 +15,7 @@ type Contract = {
   terms: string | null; notes: string | null
 }
 type FinancialEntry = { id: string; entry_type: string; direction: string; amount: string; currency: string; occurred_at: string; reference: string | null; description: string }
-type Referral = { id: string; title: string; referral_type: string; status: string; priority: string; due_at: string | null; description: string; company_response: string | null }
+type Referral = { id: string; title: string; referral_type: string; status: string; priority: string; due_at: string | null; description: string; company_response: string | null; assigned_to: string | null; assigned_name: string | null }
 type Agency = {
   id: string; name: string; code: string; status: string; legal_name: string | null; contact_name: string | null;
   phone: string | null; email: string | null; address: string | null; region: string | null;
@@ -26,7 +26,7 @@ type Agency = {
   financial_entries: FinancialEntry[]; referrals: Referral[]
 }
 const props = defineProps<{
-  agencies: Agency[]; modules: Module[]; managerOptions: ManagerOption[];
+  agencies: Agency[]; modules: Module[]; managerOptions: ManagerOption[]; companyUserOptions: { id: string; name: string; email: string }[];
   canManage: boolean; canRecordFinance: boolean; canManageReferrals: boolean; canCreateReferral: boolean
 }>()
 const query = ref('')
@@ -66,6 +66,8 @@ const limitDrafts = reactive<Record<string, string>>({})
 const contractForms = reactive<Record<string, any>>({})
 const financeForms = reactive<Record<string, any>>({})
 const referralForms = reactive<Record<string, any>>({})
+const referralResponses = reactive<Record<string, string>>({})
+const referralAssignments = reactive<Record<string, string>>({})
 const contractForm = (id: string) => contractForms[id] ??= useForm({
   contract_number: '', cooperation_model: 'commission_percent', status: 'active', starts_at: '', ends_at: '', signed_at: '',
   commission_rate: '', fixed_fee: '', reseller_margin_rate: '', settlement_period_days: 30,
@@ -155,8 +157,12 @@ const saveReferral = (agency: Agency) => {
   const form = referralForm(agency.id)
   form.post('/agencies/' + agency.id + '/referrals', { preserveScroll: true, onSuccess: () => form.reset() })
 }
+const referralResponse = (referral: Referral) => referralResponses[referral.id] ??= referral.company_response ?? ''
+const referralAssignedTo = (referral: Referral) => referralAssignments[referral.id] ??= referral.assigned_to ?? ''
+const setReferralResponse = (referral: Referral, event: Event) => { referralResponses[referral.id] = (event.target as HTMLTextAreaElement).value }
+const setReferralAssignment = (referral: Referral, event: Event) => { referralAssignments[referral.id] = (event.target as HTMLSelectElement).value }
 const updateReferral = (agency: Agency, referral: Referral, status: string) => router.put('/agencies/' + agency.id + '/referrals/' + referral.id, {
-  status, company_response: referral.company_response ?? '', assigned_to: null, due_at: referral.due_at ?? null
+  status, company_response: referralResponse(referral), assigned_to: referralAssignedTo(referral) || null, due_at: referral.due_at ?? null
 }, { preserveScroll: true })
 const reverseEntry = (agency: Agency, entry: FinancialEntry) => {
   const reason = window.prompt('علت ثبت سند اصلاحی را وارد کنید:')
@@ -278,7 +284,7 @@ const statusLabel = (status: string) => (({ draft: 'پیش‌نویس', active: 
             <section class="rounded-xl bg-white p-4 xl:col-span-2">
               <h4 class="mb-3 flex items-center gap-2 font-bold"><Send class="size-4 text-violet-600" /> ارجاع و پیگیری با شرکت مادر</h4>
               <details v-if="canCreateReferral" class="mb-3 rounded-lg border border-slate-200 p-3"><summary class="cursor-pointer text-sm font-semibold">ارسال درخواست / ارجاع</summary><form class="mt-3 space-y-2" @submit.prevent="saveReferral(agency)"><div class="grid gap-2 sm:grid-cols-3"><div><label class="app-label">نوع درخواست</label><select v-model="referralForm(agency.id).referral_type" class="app-field w-full"><option value="general">عمومی</option><option value="marketing">بازاریابی</option><option value="sales">فروش</option><option value="production">تولید</option><option value="finance">مالی</option><option value="documents">اسناد</option><option value="data_request">درخواست داده</option></select></div><div><label class="app-label">اولویت</label><select v-model="referralForm(agency.id).priority" class="app-field w-full"><option value="low">کم</option><option value="normal">عادی</option><option value="high">زیاد</option><option value="urgent">فوری</option></select></div><div><label class="app-label">مهلت پیگیری</label><input v-model="referralForm(agency.id).due_at" type="datetime-local" class="app-field w-full" /></div></div><div><label class="app-label">عنوان *</label><input v-model="referralForm(agency.id).title" class="app-field w-full" /></div><div><label class="app-label">شرح و اطلاعات مورد ارجاع *</label><textarea v-model="referralForm(agency.id).description" class="app-field w-full" rows="3"></textarea></div><p v-if="Object.keys(referralForm(agency.id).errors).length" class="app-error">{{ Object.values(referralForm(agency.id).errors)[0] }}</p><button class="app-button-primary" :disabled="referralForm(agency.id).processing"><Send class="size-4" /> ارسال به شرکت</button></form></details>
-              <div v-if="agency.referrals.length" class="space-y-3"><div v-for="referral in agency.referrals" :key="referral.id" class="rounded-lg border border-slate-200 p-3"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm">{{ referral.title }}</b><span class="rounded-full bg-slate-100 px-2 py-1 text-xs">{{ statusLabel(referral.status) }}</span></div><p class="mt-2 whitespace-pre-wrap text-sm text-slate-600">{{ referral.description }}</p><p v-if="referral.company_response" class="mt-2 rounded-lg bg-violet-50 p-2 text-sm text-violet-800">پاسخ شرکت: {{ referral.company_response }}</p><div v-if="canManageReferrals && !['completed','rejected'].includes(referral.status)" class="mt-2 flex flex-wrap gap-2"><button class="app-button-secondary h-8 px-2 text-xs" @click="updateReferral(agency, referral, 'in_review')">در حال بررسی</button><button class="app-button-secondary h-8 px-2 text-xs" @click="updateReferral(agency, referral, 'needs_information')">درخواست اطلاعات</button><button class="app-button-primary h-8 px-2 text-xs" @click="updateReferral(agency, referral, 'completed')">تکمیل</button></div></div></div><p v-else class="text-sm text-slate-500">ارجاعی ثبت نشده است.</p>
+              <div v-if="agency.referrals.length" class="space-y-3"><div v-for="referral in agency.referrals" :key="referral.id" class="rounded-lg border border-slate-200 p-3"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm">{{ referral.title }}</b><span class="rounded-full bg-slate-100 px-2 py-1 text-xs">{{ statusLabel(referral.status) }}</span></div><p class="mt-2 whitespace-pre-wrap text-sm text-slate-600">{{ referral.description }}</p><p v-if="referral.company_response" class="mt-2 rounded-lg bg-violet-50 p-2 text-sm text-violet-800">پاسخ شرکت: {{ referral.company_response }}</p><p v-if="referral.assigned_name" class="mt-1 text-xs text-slate-500">مسئول پیگیری: {{ referral.assigned_name }}</p><div v-if="canManageReferrals && !['completed','rejected'].includes(referral.status)" class="mt-3 space-y-2"><textarea :value="referralResponse(referral)" @input="setReferralResponse(referral, $event)" class="app-field w-full" rows="2" placeholder="پاسخ یا توضیح شرکت مادر"></textarea><select :value="referralAssignedTo(referral)" @change="setReferralAssignment(referral, $event)" class="app-field w-full"><option value="">بدون مسئول مشخص</option><option v-for="person in companyUserOptions" :key="person.id" :value="person.id">{{ person.name }} — {{ person.email }}</option></select><div class="flex flex-wrap gap-2"><button class="app-button-secondary h-8 px-2 text-xs" @click="updateReferral(agency, referral, 'in_review')">در حال بررسی</button><button class="app-button-secondary h-8 px-2 text-xs" @click="updateReferral(agency, referral, 'needs_information')">درخواست اطلاعات</button><button class="app-button-primary h-8 px-2 text-xs" @click="updateReferral(agency, referral, 'completed')">تکمیل</button></div></div></div><p v-else class="text-sm text-slate-500">ارجاعی ثبت نشده است.</p>
             </section>
           </div>
         </div>
