@@ -99,12 +99,12 @@ class AgencyController extends Controller
                 'financial_entries' => ($financeVisible ? $recentEntries->get($agency->id, collect()) : collect())->map(fn ($entry) => [
                     'id' => $entry->id, 'entry_type' => $entry->entry_type, 'direction' => $entry->direction,
                     'amount' => $entry->amount, 'currency' => $entry->currency, 'occurred_at' => $entry->occurred_at?->toDateString(),
-                    'reference' => $entry->reference, 'description' => $entry->description, 'status' => $entry->status,
+                    'reference' => $entry->reference, 'description' => $entry->description, 'status' => $entry->status, 'related_type' => $entry->related_type, 'related_id' => $entry->related_id,
                 ])->values(),
                 'activities' => $agency->activities()->with('recorder:id,name,last_name')->latest('occurred_at')->limit(10)->get()->map(fn ($activity) => [
                     'id' => $activity->id, 'activity_type' => $activity->activity_type, 'title' => $activity->title,
                     'description' => $activity->description, 'occurred_at' => $activity->occurred_at?->toDateTimeString(),
-                    'status' => $activity->status, 'reference' => $activity->reference,
+                    'status' => $activity->status, 'reference' => $activity->reference, 'related_type' => $activity->related_type, 'related_id' => $activity->related_id,
                     'recorded_by' => $activity->recorder ? trim($activity->recorder->name.' '.$activity->recorder->last_name) : null,
                 ])->values(),
                 'referrals' => $agency->referrals()->with('assignee:id,name,last_name')->latest()->limit(8)->get()->map(fn ($referral) => [
