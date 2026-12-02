@@ -77,7 +77,7 @@ class AgencyBusinessController extends Controller
     public function storeFinancialEntry(Request $request, Agency $agency)
     {
         $actor = $request->user();
-        $this->authorizeCompanyAgency($actor, $agency, 'finance.reports.view');
+        $this->authorizeCompanyAgency($actor, $agency, 'finance.agency_ledger.manage');
 
         $data = $request->validate([
             'entry_type' => ['required', Rule::in(['sales_revenue', 'customer_receipt', 'commission_due', 'agency_payout', 'agency_expense', 'adjustment'])],
