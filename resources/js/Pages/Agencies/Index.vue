@@ -2,7 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import { computed, reactive, ref, watch } from 'vue'
-import { Building2, Plus, Pencil, Save, X, UsersRound, ShieldCheck, FileText, Wallet, Send, ChevronDown, Search, MapPin, Layers3, RotateCcw } from 'lucide-vue-next'
+import { Building2, Plus, Pencil, Save, X, FileText, Wallet, Send, ChevronDown, Search, MapPin, Layers3, RotateCcw } from 'lucide-vue-next'
 
 type Module = { id: string; slug: string; name: string; description: string | null; dependencies: string[] | null }
 type ManagerOption = { id: string; agency_id: string; name: string; email: string }
@@ -110,6 +110,11 @@ const create = () => {
     }
   }
   createForm.transform(() => payload).post('/agencies', { preserveScroll: true, onSuccess: () => { createForm.reset(); showCreate.value = false } })
+}
+const setListField = (field: 'territory' | 'activity_domains', event: Event) => {
+  const value = lines((event.target as HTMLTextAreaElement).value)
+  if (field === 'territory') editForm.territory = value
+  else editForm.activity_domains = value
 }
 const startEdit = (agency: Agency) => {
   expandedId.value = agency.id; editingId.value = agency.id
@@ -283,8 +288,8 @@ const statusLabel = (status: string) => (({ draft: 'پیش‌نویس', active: 
                 <div><label class="app-label">منطقه</label><input v-model="editForm.region" class="app-field w-full" /></div><div><label class="app-label">وضعیت</label><select v-model="editForm.status" class="app-field w-full"><option value="draft">پیش‌نویس</option><option value="active">فعال</option><option value="inactive">غیرفعال</option><option value="suspended">تعلیق</option></select></div>
                 <div class="sm:col-span-2"><label class="app-label">نشانی</label><input v-model="editForm.address" class="app-field w-full" /></div>
                 <div><label class="app-label">مدیر نمایندگی (حساب کاربری فعال)</label><select v-model="editForm.manager_user_id" class="app-field w-full"><option value="">انتخاب مدیر</option><option v-for="user in managerOptions.filter(u => u.agency_id === agency.id)" :key="user.id" :value="user.id">{{ user.name }} — {{ user.email }}</option></select><p class="mt-1 text-xs text-slate-500"><Link href="/users/create" class="text-violet-700 underline">ایجاد حساب کاربر و اختصاص نقش مدیر</Link>؛ سپس مدیر را اینجا انتخاب کنید.</p></div>
-                <div><label class="app-label">محدوده جغرافیایی (هر خط یک مورد)</label><textarea :value="editForm.territory.join('\n')" @input="editForm.territory = lines(($event.target as HTMLTextAreaElement).value)" class="app-field w-full" rows="3"></textarea></div>
-                <div><label class="app-label">دامنه فعالیت (هر خط یک مورد)</label><textarea :value="editForm.activity_domains.join('\n')" @input="editForm.activity_domains = lines(($event.target as HTMLTextAreaElement).value)" class="app-field w-full" rows="3"></textarea></div>
+                <div><label class="app-label">محدوده جغرافیایی (هر خط یک مورد)</label><textarea :value="editForm.territory.join('\n')" @input="setListField('territory', $event)" class="app-field w-full" rows="3"></textarea></div>
+                <div><label class="app-label">دامنه فعالیت (هر خط یک مورد)</label><textarea :value="editForm.activity_domains.join('\n')" @input="setListField('activity_domains', $event)" class="app-field w-full" rows="3"></textarea></div>
               </div>
               <div class="rounded-xl border border-slate-200 p-3"><h5 class="mb-2 font-semibold">ماژول‌های مجاز و قابلیت‌های اختصاصی</h5><p class="mb-3 text-xs text-slate-500">وابستگی‌ها از کاتالوگ مرکزی می‌آیند. فهرست قابلیت‌ها در صورت خالی بودن، به نقش‌های مجاز همان ماژول واگذار می‌شود؛ اگر فهرست مشخص شود، فقط همان Permissionها برای کاربران نمایندگی قابل استفاده خواهند بود.</p><div class="space-y-3"><div v-for="module in modules" :key="module.id" class="rounded-lg border border-slate-100 p-3"><label class="flex items-center gap-2 text-sm font-semibold"><input v-model="editForm.module_ids" type="checkbox" :value="module.id" class="rounded border-slate-300 text-violet-600" />{{ module.name }}<span v-if="module.dependencies?.length" class="text-xs font-normal text-slate-500">وابسته به {{ module.dependencies.join('، ') }}</span></label><div v-if="editForm.module_ids.includes(module.id)" class="mt-2 grid gap-2 sm:grid-cols-2"><div><label class="app-label">قابلیت‌ها (JSON آرایه)</label><textarea v-model="capabilityDrafts[module.id]" class="app-field w-full font-mono text-xs" rows="2" placeholder='["orders.view","orders.create"]'></textarea></div><div><label class="app-label">محدودیت‌ها (JSON شیء)</label><textarea v-model="limitDrafts[module.id]" class="app-field w-full font-mono text-xs" rows="2" placeholder='{"monthly_order_limit":20}'></textarea></div></div></div></div><p v-if="editForm.errors.module_ids || editForm.errors.status" class="app-error mt-2">{{ editForm.errors.module_ids || editForm.errors.status }}</p>
               <div class="flex justify-end gap-2"><button type="button" class="app-button-secondary" @click="editingId = null">انصراف</button><button class="app-button-primary" :disabled="editForm.processing"><Save class="size-4" /> ذخیره تغییرات</button></div>
