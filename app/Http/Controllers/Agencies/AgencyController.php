@@ -238,12 +238,12 @@ class AgencyController extends Controller
         abort_unless($isAdmin || $this->hasCompanyPermission($actor, 'agencies.settings') || $this->hasCompanyPermission($actor, 'agencies.manage'), Response::HTTP_FORBIDDEN, 'برای تغییر ماژول‌های نمایندگی مجوز تنظیمات لازم است.');
         $this->validateModuleDependencies($moduleIds);
         $contract = $agency->contracts()->where('status', 'active')->latest('version')->first();
-        if ($moduleIds && ! $contract) throw ValidationException::withMessages(['module_ids' => 'برای فعال‌سازی ماژول‌ها باید قرارداد فعال داشته باشید.']);
+        if ($moduleIds && (! $contract || ($contract->starts_at && $contract->starts_at->isFuture()) || ($contract->ends_at && $contract->ends_at->copy()->endOfDay()->isPast()))) throw ValidationException::withMessages(['module_ids' => 'برای فعال‌سازی ماژول‌ها باید قرارداد فعال و در بازه اعتبار داشته باشید.']);
         if (! empty($data['manager_user_id'])) {
             $manager = User::query()->findOrFail($data['manager_user_id']);
             abort_unless($manager->hasVerifiedEmail() && $manager->permissionScope('agencies.manage_own_users') === 'agency' && $manager->permissionScope('agencies.view') === 'agency', Response::HTTP_UNPROCESSABLE_ENTITY, 'مدیر باید حساب تأییدشده و نقش مدیر نمایندگی در همین نمایندگی داشته باشد.');
         }
-        if ($data['status'] === 'active' && (! $contract || empty($data['manager_user_id']) || ($contract->starts_at && $contract->starts_at->isFuture()) || ($contract->ends_at && $contract->ends_at->copy()->endOfDay()->isPast()))) {
+        if ($data['status'] === 'active' && (! $contract || ! $contract->starts_at || ! $contract->signed_at || ! $contract->terms || empty($data['manager_user_id']) || ($contract->starts_at && $contract->starts_at->isFuture()) || ($contract->ends_at && $contract->ends_at->copy()->endOfDay()->isPast()))) {
             throw ValidationException::withMessages(['status' => 'برای فعال‌سازی نمایندگی، قرارداد فعال و مدیر نمایندگی تعیین‌شده لازم است.']);
         }
         unset($data['module_ids'], $data['module_capabilities'], $data['module_limits']);
