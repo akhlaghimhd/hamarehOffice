@@ -68,7 +68,7 @@ class AgencyBusinessController extends Controller
             }
         }
 
-        $contract = DB::transaction(function () use ($agency, $data, $actor) {
+        $contract = DB::transaction(function () use ($agency, $data, $actor, $contractFile) {
             if ($data['status'] === 'active') $agency->contracts()->where('status', 'active')->update(['status' => 'superseded']);
             $version = ((int) $agency->contracts()->withTrashed()->max('version')) + 1;
             $contract = $agency->contracts()->create($data + ['version' => $version, 'created_by' => $actor->id]);
@@ -231,7 +231,7 @@ class AgencyBusinessController extends Controller
         $direction = $actor->agency_id !== null ? 'agency_to_company' : 'company_to_agency';
         $referral = $agency->referrals()->create($data + ['direction' => $direction, 'submitted_by' => $actor->id, 'status' => 'submitted']);
         AuditLogger::record($actor, 'agency.referral.created', 'agency_referral', $referral->id, 'ارجاع نمایندگی به شرکت ثبت شد.', null, ['agency_id' => $agency->id, 'type' => $referral->referral_type, 'title' => $referral->title]);
-        return back()->with('success', 'درخواست برای شرکت مادر ارسال شد.');
+        return back()->with('success', $direction === 'agency_to_company' ? 'درخواست برای شرکت مادر ارسال شد.' : 'درخواست برای نمایندگی ارسال شد.');
     }
 
     public function updateReferral(Request $request, Agency $agency, AgencyReferral $referral)
@@ -259,7 +259,7 @@ class AgencyBusinessController extends Controller
             ]);
             if (isset($data['assigned_to'])) {
                 $assigned = User::query()->findOrFail($data['assigned_to']);
-                abort_unless((string) $assigned->companyId() === (string) $actor->companyId(), Response::HTTP_UNPROCESSABLE_ENTITY, 'مسئول انتخاب‌شده متعلق به شرکت مادر نیست.');
+                abort_unless($assigned->hasVerifiedEmail() && (string) $assigned->companyId() === (string) $actor->companyId(), Response::HTTP_UNPROCESSABLE_ENTITY, 'مسئول انتخاب‌شده متعلق به شرکت مادر نیست.');
             }
             $data['responded_by'] = $actor->id;
             $data['responded_at'] = now();
