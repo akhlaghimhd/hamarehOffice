@@ -114,7 +114,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
     public function hasPermission(string $permission): bool
     {
         $permissionRecord = Permission::query()->where('slug', $permission)->first();
-        if (! $permissionRecord || ! $this->permissionModuleEnabled($permissionRecord->module)) return false;
+        if (! $permissionRecord || ! $this->permissionModuleEnabled($permissionRecord->module, $permissionRecord->slug)) return false;
         if ($this->permissions()->where('permissions.id', $permissionRecord->id)->exists()) return true;
 
         return $this->roles()->get()->contains(fn (Role $role) => in_array($permissionRecord->id, $role->effectivePermissionIds(), true));
@@ -147,7 +147,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
         return PermissionScope::rank($widest) <= PermissionScope::rank($ceiling) ? $widest : $ceiling;
     }
 
-    private function permissionModuleEnabled(string $permissionModule): bool
+    private function permissionModuleEnabled(string $permissionModule, string $permissionSlug): bool
     {
         if ($this->agency_id === null) return true;
 
@@ -167,7 +167,16 @@ class User extends Authenticatable implements MustVerifyEmailContract
 
         if ($moduleSlug === null) return true;
         $agency = Agency::query()->find($this->agency_id);
-        return $agency !== null && $agency->enabledModules()->where('platform_modules.slug', $moduleSlug)->exists();
+        if ($agency === null || ! $agency->enabledModules()->where('platform_modules.slug', $moduleSlug)->exists()) return false;
+        $entitlement = AgencyModuleEntitlement::query()->where('agency_id', $agency->id)
+            ->whereHas('module', fn (Builder $query) => $query->where('slug', $moduleSlug))
+            ->where('is_entitled', true)
+            ->where(fn (Builder $date) => $date->whereNull('starts_at')->orWhereDate('starts_at', '<=', now()->toDateString()))
+            ->where(fn (Builder $date) => $date->whereNull('ends_at')->orWhereDate('ends_at', '>=', now()->toDateString()))
+            ->first();
+        if ($entitlement === null) return false;
+        $allowedCapabilities = $entitlement->capabilities ?? [];
+        return empty($allowedCapabilities) || in_array($permissionSlug, $allowedCapabilities, true);
     }
 
     public function permissionScopeForAny(array $permissions): ?string
