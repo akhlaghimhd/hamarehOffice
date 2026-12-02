@@ -134,7 +134,7 @@ class AgencyController extends Controller
             ]);
 
         return Inertia::render('Agencies/Index', [
-            'agencies' => $agencies, 'modules' => $modules, 'managerOptions' => $managerOptions, 'companyUserOptions' => $companyUserOptions,
+            'agencies' => $agencies, 'modules' => $modules, 'modulePermissions' => $modulePermissions, 'managerOptions' => $managerOptions, 'companyUserOptions' => $companyUserOptions,
             'financePeriod' => ['from' => $period['from'] ?? null, 'to' => $period['to'] ?? null],
             'canManage' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.settings') === 'company',
             'canRecordFinance' => $actor->user_type === 'admin' || $actor->permissionScope('finance.agency_ledger.manage') === 'company',
@@ -295,7 +295,7 @@ class AgencyController extends Controller
         foreach ($moduleIds as $moduleId) {
             AgencyModuleEntitlement::query()->updateOrCreate(
                 ['agency_id' => $agency->id, 'module_id' => $moduleId],
-                ['contract_id' => $contract?->id, 'is_entitled' => true, 'starts_at' => $contract?->starts_at, 'ends_at' => $contract?->ends_at, 'capabilities' => $capabilities[$moduleId] ?? [], 'limits' => $limits[$moduleId] ?? []]
+                ['contract_id' => $contract?->id, 'is_entitled' => true, 'starts_at' => $contract?->starts_at, 'ends_at' => $contract?->ends_at, 'capabilities' => $capabilities[$moduleId] ?? null, 'limits' => $limits[$moduleId] ?? []]
             );
         }
     }
