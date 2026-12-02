@@ -103,7 +103,7 @@ class AgencyController extends Controller
             ];
         });
 
-        $managerOptions = User::query()->whereIn('agency_id', $ids)->where('status', 'active')->whereNull('deleted_at')->orderBy('name')
+        $managerOptions = User::query()->whereIn('agency_id', $ids)->where('status', 'active')->whereNotNull('email_verified_at')->whereNull('deleted_at')->whereHas('roles', fn (Builder $roles) => $roles->where('scope', 'agency')->where('slug', 'agency.manager'))->orderBy('name')
             ->get(['id', 'agency_id', 'name', 'last_name', 'email'])->map(fn (User $user) => [
                 'id' => $user->id, 'agency_id' => $user->agency_id, 'name' => trim($user->name.' '.$user->last_name), 'email' => $user->email,
             ]);
@@ -219,6 +219,10 @@ class AgencyController extends Controller
         $this->validateModuleDependencies($moduleIds);
         $contract = $agency->contracts()->where('status', 'active')->latest('version')->first();
         if ($moduleIds && ! $contract) throw ValidationException::withMessages(['module_ids' => 'برای فعال‌سازی ماژول‌ها باید قرارداد فعال داشته باشید.']);
+        if ($data['manager_user_id']) {
+            $manager = User::query()->findOrFail($data['manager_user_id']);
+            abort_unless($manager->hasVerifiedEmail() && $manager->permissionScope('agencies.manage_own_users') === 'agency' && $manager->permissionScope('agencies.view') === 'agency', Response::HTTP_UNPROCESSABLE_ENTITY, 'مدیر باید حساب تأییدشده و نقش مدیر نمایندگی در همین نمایندگی داشته باشد.');
+        }
         if ($data['status'] === 'active' && (! $contract || ! $data['manager_user_id'] || ($contract->starts_at && $contract->starts_at->isFuture()) || ($contract->ends_at && $contract->ends_at->copy()->endOfDay()->isPast()))) {
             throw ValidationException::withMessages(['status' => 'برای فعال‌سازی نمایندگی، قرارداد فعال و مدیر نمایندگی تعیین‌شده لازم است.']);
         }
