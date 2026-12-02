@@ -230,7 +230,7 @@ class AgencyBusinessController extends Controller
 
         $direction = $actor->agency_id !== null ? 'agency_to_company' : 'company_to_agency';
         $referral = $agency->referrals()->create($data + ['direction' => $direction, 'submitted_by' => $actor->id, 'status' => 'submitted']);
-        AuditLogger::record($actor, 'agency.referral.created', 'agency_referral', $referral->id, 'ارجاع نمایندگی به شرکت ثبت شد.', null, ['agency_id' => $agency->id, 'type' => $referral->referral_type, 'title' => $referral->title]);
+        AuditLogger::record($actor, 'agency.referral.created', 'agency_referral', $referral->id, 'ارجاع بین شرکت و نمایندگی ثبت شد.', null, ['agency_id' => $agency->id, 'type' => $referral->referral_type, 'title' => $referral->title]);
         return back()->with('success', $direction === 'agency_to_company' ? 'درخواست برای شرکت مادر ارسال شد.' : 'درخواست برای نمایندگی ارسال شد.');
     }
 
@@ -247,6 +247,7 @@ class AgencyBusinessController extends Controller
                 'status' => ['required', Rule::in(['submitted', 'received', 'in_review', 'needs_information', 'completed'])],
                 'agency_response' => ['nullable', 'string', 'max:10000'],
             ]);
+            if (in_array($data['status'], ['completed', 'needs_information'], true) && empty($data['agency_response'])) throw ValidationException::withMessages(['agency_response' => 'برای تکمیل یا درخواست اطلاعات، پاسخ نمایندگی الزامی است.']);
             $data['responded_by'] = $actor->id;
             $data['responded_at'] = now();
         } else {
@@ -257,6 +258,7 @@ class AgencyBusinessController extends Controller
                 'assigned_to' => ['nullable', 'uuid', Rule::exists('users', 'id')->whereNull('agency_id')->where('status', 'active')],
                 'due_at' => ['nullable', 'date'],
             ]);
+            if (in_array($data['status'], ['completed', 'rejected', 'needs_information'], true) && empty($data['company_response'])) throw ValidationException::withMessages(['company_response' => 'برای تکمیل، رد یا درخواست اطلاعات، توضیح شرکت الزامی است.']);
             if (isset($data['assigned_to'])) {
                 $assigned = User::query()->findOrFail($data['assigned_to']);
                 abort_unless($assigned->hasVerifiedEmail() && (string) $assigned->companyId() === (string) $actor->companyId(), Response::HTTP_UNPROCESSABLE_ENTITY, 'مسئول انتخاب‌شده متعلق به شرکت مادر نیست.');
