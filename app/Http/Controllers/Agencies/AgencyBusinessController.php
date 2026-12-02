@@ -40,24 +40,28 @@ class AgencyBusinessController extends Controller
             'terms' => ['nullable', 'string', 'max:20000'], 'notes' => ['nullable', 'string', 'max:10000'],
         ]);
 
-        if ($data['cooperation_model'] === 'commission_percent' && ($data['commission_rate'] ?? null) === null) {
-            throw ValidationException::withMessages(['commission_rate' => 'برای مدل پورسانت درصدی، نرخ پورسانت الزامی است.']);
-        }
-        if ($data['cooperation_model'] === 'fixed_fee' && ($data['fixed_fee'] ?? null) === null) {
-            throw ValidationException::withMessages(['fixed_fee' => 'برای مدل مبلغ ثابت، مبلغ قرارداد الزامی است.']);
-        }
-        if ($data['cooperation_model'] === 'reseller' && ($data['reseller_margin_rate'] ?? null) === null) {
-            throw ValidationException::withMessages(['reseller_margin_rate' => 'برای مدل فروش مجدد، حاشیه سود نمایندگی را مشخص کنید.']);
-        }
-        if (! $data['credit_unlimited'] && ($data['credit_limit'] ?? null) === null) {
-            throw ValidationException::withMessages(['credit_limit' => 'سقف اعتبار را وارد کنید یا اعتبار نامحدود را انتخاب کنید.']);
-        }
-        if (! $data['order_limit_unlimited'] && ($data['order_limit_amount'] ?? null) === null && ($data['order_limit_quantity'] ?? null) === null) {
-            throw ValidationException::withMessages(['order_limit_amount' => 'حداقل یکی از سقف مبلغ یا تعداد سفارش را مشخص کنید یا سقف نامحدود را انتخاب کنید.']);
-        }
-
-        if ($data['status'] === 'active' && (empty($data['starts_at']) || empty($data['signed_at']) || empty($data['terms']))) {
-            throw ValidationException::withMessages(['terms' => 'برای قرارداد فعال، تاریخ شروع، تاریخ امضا و متن شرایط قرارداد الزامی است.']);
+        if ($data['status'] === 'active') {
+            if ($data['cooperation_model'] === 'commission_percent' && ($data['commission_rate'] ?? null) === null) {
+                throw ValidationException::withMessages(['commission_rate' => 'برای مدل پورسانت درصدی، نرخ پورسانت الزامی است.']);
+            }
+            if ($data['cooperation_model'] === 'fixed_fee' && ($data['fixed_fee'] ?? null) === null) {
+                throw ValidationException::withMessages(['fixed_fee' => 'برای مدل مبلغ ثابت، مبلغ قرارداد الزامی است.']);
+            }
+            if ($data['cooperation_model'] === 'reseller' && ($data['reseller_margin_rate'] ?? null) === null) {
+                throw ValidationException::withMessages(['reseller_margin_rate' => 'برای مدل فروش مجدد، حاشیه سود نمایندگی الزامی است.']);
+            }
+            if ($data['cooperation_model'] === 'hybrid' && ($data['commission_rate'] ?? null) === null && ($data['fixed_fee'] ?? null) === null && ($data['reseller_margin_rate'] ?? null) === null) {
+                throw ValidationException::withMessages(['commission_rate' => 'برای مدل ترکیبی حداقل یک جزء درآمدی را مشخص کنید.']);
+            }
+            if (! $data['credit_unlimited'] && ($data['credit_limit'] ?? null) === null) {
+                throw ValidationException::withMessages(['credit_limit' => 'سقف اعتبار را وارد کنید یا اعتبار نامحدود را انتخاب کنید.']);
+            }
+            if (! $data['order_limit_unlimited'] && ($data['order_limit_amount'] ?? null) === null && ($data['order_limit_quantity'] ?? null) === null) {
+                throw ValidationException::withMessages(['order_limit_amount' => 'حداقل یکی از سقف مبلغ یا تعداد سفارش را مشخص کنید یا سقف نامحدود را انتخاب کنید.']);
+            }
+            if (empty($data['starts_at']) || empty($data['signed_at']) || empty($data['terms'])) {
+                throw ValidationException::withMessages(['terms' => 'برای قرارداد فعال، تاریخ شروع، تاریخ امضا و متن شرایط قرارداد الزامی است.']);
+            }
         }
 
         $contract = DB::transaction(function () use ($agency, $data, $actor) {
