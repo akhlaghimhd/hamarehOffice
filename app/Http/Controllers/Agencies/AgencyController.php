@@ -60,6 +60,9 @@ class AgencyController extends Controller
             $receipts = (float) $financial->where('entry_type', 'customer_receipt')->where('direction', 'credit')->sum('total') - (float) $financial->where('entry_type', 'customer_receipt')->where('direction', 'debit')->sum('total');
             $commission = (float) $financial->where('entry_type', 'commission_due')->where('direction', 'credit')->sum('total') - (float) $financial->where('entry_type', 'commission_due')->where('direction', 'debit')->sum('total');
             $payouts = (float) $financial->where('entry_type', 'agency_payout')->where('direction', 'debit')->sum('total') - (float) $financial->where('entry_type', 'agency_payout')->where('direction', 'credit')->sum('total');
+            $agencyExpenses = (float) $financial->where('entry_type', 'agency_expense')->where('direction', 'debit')->sum('total') - (float) $financial->where('entry_type', 'agency_expense')->where('direction', 'credit')->sum('total');
+            $adjustments = (float) $financial->where('entry_type', 'adjustment')->where('direction', 'credit')->sum('total') - (float) $financial->where('entry_type', 'adjustment')->where('direction', 'debit')->sum('total');
+            $settlementBalance = $commission - $payouts - $agencyExpenses + $adjustments;
             $financeVisible = $this->canViewAgencyFinance(request()->user(), $agency);
             $activeContract = $agency->contracts->firstWhere('status', 'active');
             $latestContract = $activeContract ?? $agency->contracts->first();
@@ -92,7 +95,7 @@ class AgencyController extends Controller
                     'terms' => $latestContract->terms, 'notes' => ($actor->user_type === 'admin' || $actor->agency_id === null) ? $latestContract->notes : null,
                     'contract_file_url' => $latestContract->contract_file_path ? route('agencies.contracts.download', ['agency' => $agency->id, 'contract' => $latestContract->id]) : null,
                 ] : null,
-                'financial_summary' => $financeVisible ? ['credits' => round($credits, 2), 'debits' => round($debits, 2), 'balance' => round($credits - $debits, 2), 'sales_revenue' => round($revenue, 2), 'customer_receipts' => round($receipts, 2), 'receivable' => round($revenue - $receipts, 2), 'commission_due' => round($commission, 2), 'agency_payouts' => round($payouts, 2), 'commission_payable' => round($commission - $payouts, 2)] : null,
+                'financial_summary' => $financeVisible ? ['credits' => round($credits, 2), 'debits' => round($debits, 2), 'balance' => round($settlementBalance, 2), 'sales_revenue => round($revenue, 2), 'customer_receipts' => round($receipts, 2), 'receivable' => round($revenue - $receipts, 2), 'commission_due' => round($commission, 2), 'agency_payouts' => round($payouts, 2), 'commission_payable' => round($settlementBalance, 2), 'agency_expenses' => round($agencyExpenses, 2), 'net_adjustments' => round($adjustments, 2)] : null,
                 'financial_entries' => ($financeVisible ? $recentEntries->get($agency->id, collect()) : collect())->map(fn ($entry) => [
                     'id' => $entry->id, 'entry_type' => $entry->entry_type, 'direction' => $entry->direction,
                     'amount' => $entry->amount, 'currency' => $entry->currency, 'occurred_at' => $entry->occurred_at?->toDateString(),
