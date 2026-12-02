@@ -115,20 +115,29 @@ class AgencyBusinessOperationsTest extends TestCase
     public function test_agency_ledger_reversal_keeps_auditable_balanced_entries(): void
     {
         $agency = Agency::create(['company_id' => $this->company->id, 'name' => 'نمایندگی مالی', 'code' => 'FIN-01', 'status' => 'active']);
+        $contract = $agency->contracts()->create([
+            'contract_number' => 'FIN-CONTRACT', 'version' => 1, 'cooperation_model' => 'commission_percent', 'status' => 'active',
+            'starts_at' => today(), 'signed_at' => today(), 'commission_rate' => 5, 'settlement_period_days' => 30,
+            'credit_unlimited' => true, 'order_limit_unlimited' => true, 'terms' => 'قرارداد تست', 'created_by' => $this->admin->id,
+        ]);
         $this->actingAs($this->admin)->post(route('agencies.financial-entries.store', $agency), [
-            'entry_type' => 'sales_revenue', 'direction' => 'credit', 'amount' => 125000,
-            'currency' => 'IRR', 'occurred_at' => today()->toDateString(), 'reference' => 'INV-100',
-            'description' => 'درآمد ثبت‌شده تست', 'status' => 'posted',
+            'entry_type' => 'customer_receipt', 'direction' => 'credit', 'amount' => 125000,
+            'currency' => 'IRR', 'occurred_at' => today()->toDateString(), 'reference' => 'RCPT-100',
+            'description' => 'وصول ثبت‌شده تست', 'status' => 'posted', 'contract_id' => $contract->id,
         ])->assertRedirect();
 
-        $entry = AgencyFinancialEntry::query()->where('agency_id', $agency->id)->firstOrFail();
+        $entry = AgencyFinancialEntry::query()->where('agency_id', $agency->id)->where('entry_type', 'customer_receipt')->firstOrFail();
+        $commission = AgencyFinancialEntry::query()->where('agency_id', $agency->id)->where('entry_type', 'commission_due')->firstOrFail();
+        $this->assertSame('6250.00', $commission->amount);
         $this->actingAs($this->admin)->post(route('agencies.financial-entries.reverse', [$agency, $entry]), [
             'reason' => 'ابطال سند آزمایشی',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('agency_financial_entries', ['id' => $entry->id, 'status' => 'reversed']);
         $this->assertDatabaseHas('agency_financial_entries', ['reversal_of_id' => $entry->id, 'direction' => 'debit', 'amount' => 125000]);
-        $this->assertSame(2, AgencyFinancialEntry::query()->where('agency_id', $agency->id)->count());
+        $this->assertDatabaseHas('agency_financial_entries', ['id' => $commission->id, 'status' => 'reversed']);
+        $this->assertDatabaseHas('agency_financial_entries', ['reversal_of_id' => $commission->id, 'entry_type' => 'commission_due', 'direction' => 'debit', 'amount' => 6250]);
+        $this->assertSame(4, AgencyFinancialEntry::query()->where('agency_id', $agency->id)->count());
     }
 
     public function test_agency_permission_requires_enabled_module_and_entitled_capability(): void
