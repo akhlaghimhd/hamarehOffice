@@ -40,7 +40,7 @@ const page = ref(1)
 const pageSize = ref(10)
 const expandedId = ref<string | null>(null)
 const agencyTabs = reactive<Record<string, string>>({})
-const activeAgencyTab = (id: string) => agencyTabs[id] ??= 'overview'
+const activeAgencyTab = (id: string) => agencyTabs[id] ?? 'overview'
 const setAgencyTab = (id: string, tab: string) => { agencyTabs[id] = tab }
 const editingId = ref<string | null>(null)
 const showCreate = ref(false)
