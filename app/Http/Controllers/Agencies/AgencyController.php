@@ -125,8 +125,8 @@ class AgencyController extends Controller
             'canManage' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.settings') === 'company',
             'canRecordFinance' => $actor->user_type === 'admin' || $actor->permissionScope('finance.agency_ledger.manage') === 'company',
             'canManageReferrals' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company',
-            'canCreateActivity' => $actor->user_type === 'admin' || $actor->permissionScope('activities.create') !== null,
-            'canEditActivities' => $actor->user_type === 'admin' || $actor->permissionScope('activities.edit') !== null,
+            'canCreateActivity' => $actor->user_type === 'admin' || ($actor->agency_id !== null ? $actor->permissionScope('activities.create') === 'agency' : $actor->permissionScope('activities.create') === 'company'),
+            'canEditActivities' => $actor->user_type === 'admin' || ($actor->agency_id !== null ? $actor->permissionScope('activities.edit') === 'agency' : $actor->permissionScope('activities.edit') === 'company'),
             'canCreateReferral' => $actor->user_type === 'admin' || $actor->permissionScope('agencies.manage') === 'company' || ($actor->agency_id !== null && ($actor->permissionScope('agencies.referrals.create') === 'agency' || $actor->permissionScope('tasks.create') === 'agency')),
         ]);
     }
@@ -282,8 +282,12 @@ class AgencyController extends Controller
 
     private function canViewAgencyFinance(User $actor, Agency $agency): bool
     {
-        return $actor->user_type === 'admin' || ($actor->permissionScope('finance.reports.view') !== null
-            && ($actor->agency_id === null ? (string) $actor->companyId() === (string) $agency->company_id : (string) $actor->agency_id === (string) $agency->id));
+        if ($actor->user_type === 'admin') return true;
+        if ($actor->agency_id !== null) {
+            return (string) $actor->agency_id === (string) $agency->id && $actor->permissionScope('finance.reports.view') === 'agency';
+        }
+        return $actor->permissionScope('finance.reports.view') === 'company'
+            && (string) $actor->companyId() === (string) $agency->company_id;
     }
 
     private function hasCompanyPermission(User $actor, string $permission): bool
