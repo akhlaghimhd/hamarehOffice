@@ -646,3 +646,11 @@ Vite manifest not found at: /var/www/public/build/manifest.json
 - Commit تکمیل تب‌های جزئیات: cda9a2a67ad9751b6dae501a75f7d5e8d6c5b47e.
 
 - اصلاح نهایی state تب‌ها برای جلوگیری از تغییر reactive state حین render انجام شد؛ آخرین commit صفحه: cc618b498d187d723fc19230f7c71da7e4398a09.
+
+
+## رفع خطای Build صفحه مدیریت نمایندگی‌ها (۲ دسامبر ۲۰۲۶)
+
+- گزارش اجرای محلی کاربر نشان داد Vite به دلیل خطای Vue template در `resources/js/Pages/Agencies/Index.vue:334` متوقف می‌شود: `Element is missing end tag`؛ در نتیجه فایل‌های Build قدیمی باقی می‌مانند و رابط جدید نمایش داده نمی‌شود.
+- علت در بخش ویرایش پروفایل/ماژول‌ها بود: یک تگ بسته‌شونده `</div>` برای ظرف تو‌در‌توی محدودیت‌ها جا افتاده بود.
+- تگ بسته‌شونده در سورس اصلاح شد. Commit اصلاح: `bec33d5fa6ec6f40d218a5f52cddf9a7db45d1bd`.
+- **اعتبارسنجی:** اصلاح در GitHub ثبت شده است؛ Vite build پس از دریافت commit هنوز در Docker محلی کاربر اجرا نشده و باید تأیید شود.
