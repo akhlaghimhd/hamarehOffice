@@ -38,7 +38,7 @@ const closeMenu = () => { mobileMenuOpen.value = false }
     <div v-if="mobileMenuOpen" class="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-[2px] lg:hidden" @click="closeMenu" />
 
     <aside :class="mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'"
-      class="fixed inset-y-0 right-0 z-50 flex w-[min(84vw,19rem)] flex-col border-l border-white/70 bg-white/95 shadow-2xl shadow-slate-900/10 backdrop-blur-xl transition-transform duration-300 ease-out lg:w-72 lg:translate-x-0 lg:shadow-none">
+      class="fixed inset-y-0 right-0 z-50 flex w-[min(84vw,19rem)] flex-col overflow-hidden border-l border-white/70 bg-white/95 shadow-2xl shadow-slate-900/10 backdrop-blur-xl transition-transform duration-300 ease-out lg:w-72 lg:translate-x-0 lg:shadow-none">
       <div class="flex h-[92px] items-center justify-between border-b border-slate-100/90 px-5">
         <div class="flex items-center gap-3">
           <div class="flex size-11 items-center justify-center rounded-[15px] border border-violet-100 bg-white shadow-sm shadow-violet-900/5">
