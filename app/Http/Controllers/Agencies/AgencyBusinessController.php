@@ -121,6 +121,12 @@ class AgencyBusinessController extends Controller
             $activeContract = $agency->contracts()->where('status', 'active')->latest('version')->first();
             if ($activeContract) $data['contract_id'] = $activeContract->id;
         }
+        if ($data['entry_type'] === 'commission_due' && ! empty($data['contract_id'])) {
+            $contractForEntry = $agency->contracts()->whereKey($data['contract_id'])->first();
+            if ($contractForEntry && in_array($contractForEntry->cooperation_model, ['commission_percent', 'hybrid'], true) && (float) ($contractForEntry->commission_rate ?? 0) > 0) {
+                throw ValidationException::withMessages(['entry_type' => 'پورسانت درصدی/ترکیبی از وصول مشتری خودکار محاسبه می‌شود؛ برای اصلاح از سند اصلاح استفاده کنید.']);
+            }
+        }
 
         $expectedDirection = match ($data['entry_type']) {
             'sales_revenue', 'customer_receipt', 'commission_due' => 'credit',
