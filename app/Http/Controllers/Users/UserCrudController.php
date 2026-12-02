@@ -201,10 +201,10 @@ class UserCrudController extends Controller
     private function agencyOptions(User $actor)
     {
         if ($actor->user_type === 'admin') {
-            return Agency::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']);
+            return Agency::query()->whereIn('status', ['draft', 'active'])->orderBy('name')->get(['id', 'name', 'code']);
         }
         if (! $this->canAssignAgency($actor)) return [];
-        return Agency::query()->where('company_id', $actor->companyId())->where('status', 'active')
+        return Agency::query()->where('company_id', $actor->companyId())->whereIn('status', ['draft', 'active'])
             ->orderBy('name')->get(['id', 'name', 'code']);
     }
 
