@@ -334,5 +334,20 @@ class AgencyController extends Controller
             ->reject(fn (string $dependency) => in_array($dependency, $selectedSlugs, true))
             ->map(fn (string $dependency) => $module->name.' ← '.$dependency))->values()->all();
         if ($missing) throw ValidationException::withMessages(['module_ids' => 'برای فعال‌سازی این ماژول‌ها ابتدا وابستگی‌های زیر را انتخاب کنید: '.implode('، ', $missing)]);
+
+        $catalog = PlatformModule::query()->where('is_active', true)->get(['slug', 'dependencies'])->keyBy('slug');
+        $visiting = [];
+        $visited = [];
+        $visit = function (string $slug) use (&$visit, &$visiting, &$visited, $catalog): void {
+            if (isset($visiting[$slug])) {
+                throw ValidationException::withMessages(['module_ids' => 'در کاتالوگ ماژول‌ها وابستگی چرخه‌ای شناسایی شد: '.$slug]);
+            }
+            if (isset($visited[$slug]) || ! $catalog->has($slug)) return;
+            $visiting[$slug] = true;
+            foreach (($catalog->get($slug)->dependencies ?? []) as $dependency) $visit($dependency);
+            unset($visiting[$slug]);
+            $visited[$slug] = true;
+        };
+        foreach ($selectedSlugs as $slug) $visit($slug);
     }
 }
