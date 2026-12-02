@@ -34,8 +34,9 @@ class Agency extends Model
     }
     public function enabledModules(): BelongsToMany
     {
-        return $this->modules()->wherePivot('is_enabled', true)->where('platform_modules.is_active', true)
-            ->whereHas('agencyEntitlements', fn (Builder $query) => $query->where('agency_module_entitlements.agency_id', $this->id)
+        $query = $this->modules()->wherePivot('is_enabled', true)->where('platform_modules.is_active', true);
+        if ($this->status !== 'active') return $query->whereRaw('1 = 0');
+        return $query->whereHas('agencyEntitlements', fn (Builder $query) => $query->where('agency_module_entitlements.agency_id', $this->id)
                 ->where('is_entitled', true)
                 ->where(fn (Builder $date) => $date->whereNull('starts_at')->orWhereDate('starts_at', '<=', now()->toDateString()))
                 ->where(fn (Builder $date) => $date->whereNull('ends_at')->orWhereDate('ends_at', '>=', now()->toDateString())));
