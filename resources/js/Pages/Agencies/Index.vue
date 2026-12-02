@@ -205,7 +205,7 @@ const reverseEntry = (agency: Agency, entry: FinancialEntry) => {
 const modelLabel = (model: string) => (({ commission_percent: 'پورسانت درصدی', fixed_fee: 'مبلغ ثابت', reseller: 'خرید و فروش مجدد', hybrid: 'ترکیبی' }) as Record<string, string>)[model] ?? model
 const activityLabel = (type: string) => (({ call: 'تماس', visit: 'بازدید', meeting: 'جلسه', lead: 'سرنخ', sale: 'فروش', service: 'خدمات', follow_up: 'پیگیری', other: 'سایر' }) as Record<string, string>)[type] ?? type
 const entryLabel = (type: string) => (({ sales_revenue: 'درآمد فروش', customer_receipt: 'وصول مشتری', commission_due: 'پورسانت نمایندگی', agency_payout: 'پرداخت به نمایندگی', agency_expense: 'هزینه نمایندگی', adjustment: 'اصلاح مالی' }) as Record<string, string>)[type] ?? type
-const statusLabel = (status: string) => (({ draft: 'پیش‌نویس', active: 'فعال', inactive: 'غیرفعال', suspended: 'تعلیق', pending: 'در انتظار', submitted: 'ارسال‌شده', received: 'دریافت‌شده', in_review: 'در بررسی', needs_information: 'نیازمند اطلاعات', accepted: 'پذیرفته‌شده', rejected: 'ردشده', completed: 'تکمیل‌شده', superseded: 'جایگزین‌شده' }) as Record<string, string>)[status] ?? status
+const statusLabel = (status: string) => (({ draft: 'پیش‌نویس', active: 'فعال', inactive: 'غیرفعال', suspended: 'تعلیق', pending: 'در انتظار', submitted: 'ارسال‌شده', received: 'دریافت‌شده', in_review: 'در بررسی', needs_information: 'نیازمند اطلاعات', accepted: 'پذیرفته‌شده', rejected: 'ردشده', completed: 'تکمیل‌شده', superseded: 'جایگزین‌شده', expired: 'منقضی', scheduled: 'شروع آتی' }) as Record<string, string>)[status] ?? status
 </script>
 
 <template>
