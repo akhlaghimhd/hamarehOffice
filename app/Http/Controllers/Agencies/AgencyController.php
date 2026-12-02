@@ -287,7 +287,7 @@ class AgencyController extends Controller
         }
         unset($data['module_ids'], $data['module_capabilities'], $data['module_limits']);
 
-        DB::transaction(function () use ($agency, $data, $moduleIds, $moduleCapabilities, $moduleLimits, $contract) {
+        DB::transaction(function () use ($agency, $data, $moduleIds, $moduleCapabilities, $moduleLimits) {
             $agency->fill($data)->save();
             $this->syncModulesAndEntitlements($agency, $moduleIds, $moduleCapabilities, $moduleLimits);
         });
