@@ -146,7 +146,8 @@ return new class extends Migration
             $table->softDeletes();
             $table->foreign('agency_id')->references('id')->cascadeOnDelete();
             $table->foreign('submitted_by')->references('id')->nullOnDelete();
-            $table->foreign('assigned_to')->references('id')->nullOnDelete();
+            $table->foreign('assigned_to')->references('id')->on('users')->nullOnDelete();
+            $table->foreign('responded_by')->references('id')->on('users')->nullOnDelete();
         });
     }
 
